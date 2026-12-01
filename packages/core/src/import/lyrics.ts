@@ -427,15 +427,13 @@ function firstLyricLine(sections: Section[], lang: string): string | undefined {
   return l?.replace(/\[[^\]]*\]/g, '').replace(/[,.;:!?]+$/, '').trim();
 }
 
-// Common Albanian words that are almost always written with ë; seeing them
-// without it suggests the text was typed without the diaeresis. Flag only,
-// never change silently.
-const NEEDS_E = ['je', 'ne', 'te', 'qe', 'me', 'nje', 'eshte', 'zemer', 'kenge', 'perendi', 'jete', 'gezim'];
-const HAS_E = ['ë', 'Ë'];
+// Common Albanian words that are almost always written with ë; seeing several
+// of them without it suggests the text was typed without the diaeresis.
+// Flag only, never change silently.
+const USUALLY_WITH_E = new Set(['eshte', 'zemer', 'kenge', 'perendi', 'jete', 'gezim', 'nje', 'qe', 'te', 'per']);
 function looksAlbanianWithMissingDiaeresis(lines: string[]): boolean {
   const text = lines.join(' ');
-  if (HAS_E.some((c) => text.includes(c))) return false;
-  const words = text.toLowerCase().split(/[^a-zçë]+/);
-  const hits = words.filter((w) => ['eshte', 'zemer', 'kenge', 'perendi', 'jete', 'gezim', 'nje', 'qe'].includes(w)).length;
-  return hits >= 2 && NEEDS_E.length > 0;
+  if (/[ëË]/.test(text)) return false;
+  const words = text.toLowerCase().split(/[^a-zç]+/);
+  return words.filter((w) => USUALLY_WITH_E.has(w)).length >= 3;
 }

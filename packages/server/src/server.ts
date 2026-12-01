@@ -33,6 +33,7 @@ import { Auth, type Principal } from './auth.js';
 import { BibleStore } from './bible.js';
 import { ConflictError, Library } from './db.js';
 import { seedLibrary } from './seed.js';
+import { installBundledBibles } from './bundled.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -43,6 +44,8 @@ export interface HostOptions {
   host?: string;
   /** Allow output and stage pages without pairing (read-only). Default true. */
   publicOutputs?: boolean;
+  /** Folder with bundled Bibles (resources/bibles), installed on first start. */
+  resourcesDir?: string;
   /** Seed demo content into an empty library. Default true. */
   seed?: boolean;
   logger?: boolean;
@@ -71,6 +74,7 @@ export class HostServer {
   constructor(private opts: HostOptions) {
     this.library = new Library(opts.dataDir);
     this.bibles = new BibleStore(join(opts.dataDir, 'bibles'));
+    if (opts.resourcesDir) installBundledBibles(this.bibles, join(opts.resourcesDir, 'bibles'));
     if (opts.seed !== false) seedLibrary(this.library);
     this.auth = new Auth(this.library);
 
@@ -248,7 +252,10 @@ export class HostServer {
     });
 
     app.put<{ Params: { id: string }; Body: Song & { expectedVersion?: number } }>('/api/songs/:id', async (req, reply) => {
-      if (!this.require(req, reply, EDIT_ROLES)) return;
+      // Operators may add a new song mid-service (paste lyrics, show in a minute);
+      // changing an existing song needs an editor.
+      const exists = !!this.library.getSong(req.params.id);
+      if (!this.require(req, reply, exists ? EDIT_ROLES : ['admin', 'editor', 'operator'])) return;
       const body = req.body;
       if (!body || typeof body.title !== 'string' || !Array.isArray(body.sections)) {
         return reply.code(400).send({ error: 'bad-request' });

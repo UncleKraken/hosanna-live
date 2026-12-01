@@ -19,6 +19,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const server = new HostServer({
   dataDir: resolve(arg('data', './data')),
   webRoot: resolve(here, '../../web/dist'),
+  resourcesDir: resolve(here, '../../../resources'),
   port: Number(arg('port', '7070')),
 });
 await server.start();

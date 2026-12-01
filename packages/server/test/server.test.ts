@@ -145,3 +145,14 @@ describe('HostServer', () => {
     expect(r.passage[0].verses[0].text).toBe('For God so loved the world,');
   });
 });
+
+describe('operator permissions', () => {
+  it('lets an operator add a new song but not edit an existing one', async () => {
+    const pair = await (await api('/api/pair', { method: 'POST', body: JSON.stringify({ pin: server.auth.currentPin, deviceName: 'Op' }) })).json();
+    const analysed = await (await api('/api/import/lyrics', { method: 'POST', token: pair.token, body: JSON.stringify({ text: '[Verse 1]\nNew line one\nNew line two', language: 'en' }) })).json();
+    const created = await api(`/api/songs/${analysed.song.id}`, { method: 'PUT', token: pair.token, body: JSON.stringify(analysed.song) });
+    expect(created.status).toBe(200);
+    const again = await api(`/api/songs/${analysed.song.id}`, { method: 'PUT', token: pair.token, body: JSON.stringify(analysed.song) });
+    expect(again.status).toBe(403);
+  });
+});

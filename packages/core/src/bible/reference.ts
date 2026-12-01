@@ -48,7 +48,8 @@ function buildIndex(): NameEntry[] {
 /** Find the book for a typed name. Exact name/abbreviation first, then unique prefix. */
 export function findBook(typed: string): { code?: BookCode; candidates: BookCode[] } {
   index ??= buildIndex();
-  const key = foldCompact(typed);
+  // Roman numerals for numbered books: "II Kings" -> "2 Kings".
+  const key = foldCompact(typed.trim().replace(/^(i{1,3})\s+/i, (_, r: string) => `${r.length} `));
   if (!key) return { candidates: [] };
   const exact = new Set(index.filter((e) => e.key === key).map((e) => e.code));
   if (exact.size === 1) return { code: [...exact][0], candidates: [...exact] };
@@ -64,9 +65,7 @@ const REF_RE =
 export function parseReference(input: string): ParseResult {
   const m = input.normalize('NFC').match(REF_RE);
   if (!m) return {};
-  let bookPart = m[1]!.trim();
-  // Roman numerals for numbered books: "II Kings" -> "2 Kings".
-  bookPart = bookPart.replace(/^(i{1,3})\s+/i, (_, r: string) => `${r.length} `);
+  const bookPart = m[1]!.trim();
   const found = findBook(bookPart);
   if (!found.code) return found.candidates.length ? { candidates: found.candidates } : {};
   const chapter = Number(m[2]);

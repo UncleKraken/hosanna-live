@@ -72,3 +72,14 @@ describe('parseUsfm', () => {
     ]);
   });
 });
+
+import { parseBibleCsv } from '../src/bible/csv.js';
+describe('parseBibleCsv', () => {
+  it('reads quoted CSV and maps books', () => {
+    const v = parseBibleCsv('Book,Chapter,Verse,Text\nJohn,3,16,"For God so loved the world, that he gave"\nI John,4,8,God is love.\n');
+    expect(v).toEqual([
+      { book: 'JHN', chapter: 3, verse: 16, text: 'For God so loved the world, that he gave' },
+      { book: '1JN', chapter: 4, verse: 8, text: 'God is love.' },
+    ]);
+  });
+});
