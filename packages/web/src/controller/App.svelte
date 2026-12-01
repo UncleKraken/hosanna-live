@@ -104,8 +104,8 @@
 <style>
   .shell {
     height: 100%;
-    display: grid;
-    grid-template-rows: auto auto 1fr auto;
+    display: flex;
+    flex-direction: column;
     padding-top: env(safe-area-inset-top);
   }
   header {
@@ -124,6 +124,7 @@
   .status.offline, .status.unauthorized { background: var(--live); }
   .banner { background: #5a1d1d; padding: 8px 16px; font-size: 14px; }
   main {
+    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;

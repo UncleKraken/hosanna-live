@@ -1,0 +1,260 @@
+/**
+ * Hosanna Live desktop shell (Electron). Thin on purpose: it starts the host
+ * server, opens the operator window and puts output windows on the chosen
+ * displays. Everything else lives in @hosanna/core and @hosanna/server, so a
+ * headless host or another shell can replace this file (design doc section 4).
+ *
+ * Screen setups (design doc section 9):
+ *  - one screen:  operator window; F5 shows the audience output full screen,
+ *                 Esc (or F5 again) brings the operator back. Phones control.
+ *  - two screens: audience full screen on the second display automatically.
+ *  - three+:      audience and stage, each remembered by display.
+ */
+import { app, BrowserWindow, dialog, Menu, powerSaveBlocker, screen, shell, type Display, type MenuItemConstructorOptions } from 'electron';
+import { join } from 'node:path';
+import { HostServer } from '@hosanna/server';
+
+type OutputRole = 'audience' | 'stage';
+/** "auto", "off", "window" or a display id. */
+type Assignment = string;
+
+const isDev = !app.isPackaged;
+const resources = isDev ? join(__dirname, '../../..') : process.resourcesPath;
+const webRoot = isDev ? join(resources, 'packages/web/dist') : join(resources, 'web');
+const resourcesDir = isDev ? join(resources, 'resources') : join(resources, 'resources');
+
+let server: HostServer;
+let adminToken = '';
+let operator: BrowserWindow | null = null;
+const outputs: Record<OutputRole, BrowserWindow | null> = { audience: null, stage: null };
+let assignments: Record<OutputRole, Assignment> = { audience: 'auto', stage: 'off' };
+let sleepBlocker: number | null = null;
+/** Single-screen mode: audience output temporarily covers the operator's screen. */
+let singleScreenOutput = false;
+
+// Stable data folder name on every OS (%APPDATA%\Hosanna Live, ~/Library/Application Support/Hosanna Live).
+app.setName('Hosanna Live');
+app.setPath('userData', join(app.getPath('appData'), 'Hosanna Live'));
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (operator) {
+      if (operator.isMinimized()) operator.restore();
+      operator.focus();
+    }
+  });
+  app.whenReady().then(start).catch((err) => {
+    dialog.showErrorBox('Hosanna Live', `Could not start: ${err instanceof Error ? err.message : String(err)}`);
+    app.quit();
+  });
+}
+
+async function start() {
+  const dataDir = join(app.getPath('userData'), 'library');
+  // Try 7070 first so phones can bookmark the address; fall back if it is taken.
+  let lastErr: unknown;
+  for (let port = 7070; port < 7080; port++) {
+    try {
+      server = new HostServer({ dataDir, webRoot, resourcesDir, port });
+      await server.start();
+      lastErr = undefined;
+      break;
+    } catch (err) {
+      lastErr = err;
+      await server?.stop().catch(() => {});
+    }
+  }
+  if (lastErr) throw lastErr;
+
+  adminToken = server.auth.createSessionToken('admin', 'Church computer');
+  assignments = server.library.getSetting('displays', assignments);
+
+  openOperator();
+  applyOutputs();
+  buildMenu();
+
+  screen.on('display-added', () => applyOutputs());
+  screen.on('display-removed', () => applyOutputs());
+  screen.on('display-metrics-changed', () => applyOutputs());
+}
+
+function base(): string {
+  return `http://127.0.0.1:${server.port}`;
+}
+
+function openOperator() {
+  operator = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 360,
+    minHeight: 500,
+    title: 'Hosanna Live',
+    backgroundColor: '#14161c',
+    autoHideMenuBar: process.platform !== 'darwin',
+    webPreferences: { contextIsolation: true, sandbox: true },
+  });
+  operator.loadURL(`${base()}/#token=${adminToken}`);
+  operator.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  operator.on('closed', () => {
+    operator = null;
+    app.quit();
+  });
+}
+
+/** Pick the display for an output, never the operator's screen unless asked. */
+function resolveDisplay(role: OutputRole): Display | 'window' | null {
+  const a = assignments[role];
+  if (a === 'off') return null;
+  if (a === 'window') return 'window';
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  if (a !== 'auto') {
+    const chosen = displays.find((d) => String(d.id) === a);
+    // A remembered projector that is unplugged: fall back to a window and say so,
+    // instead of putting lyrics on the wrong screen.
+    return chosen ?? 'window';
+  }
+  const others = displays.filter((d) => d.id !== primary.id);
+  if (role === 'audience') return others[0] ?? null;
+  return others[1] ?? null;
+}
+
+function applyOutputs() {
+  for (const role of ['audience', 'stage'] as const) {
+    const target = singleScreenOutput && role === 'audience' ? screen.getPrimaryDisplay() : resolveDisplay(role);
+    const win = outputs[role];
+    if (!target) {
+      win?.close();
+      outputs[role] = null;
+      continue;
+    }
+    const w = win ?? createOutputWindow(role);
+    outputs[role] = w;
+    if (target === 'window') {
+      if (w.isFullScreen()) w.setFullScreen(false);
+      w.setBounds({ width: 960, height: 540 });
+    } else {
+      w.setFullScreen(false);
+      w.setBounds(target.bounds);
+      w.setFullScreen(true);
+    }
+    w.showInactive();
+  }
+  if (singleScreenOutput) outputs.audience?.focus();
+  else operator?.focus();
+  updateSleepBlocker();
+  reportOutputs();
+}
+
+function createOutputWindow(role: OutputRole): BrowserWindow {
+  const w = new BrowserWindow({
+    show: false,
+    frame: false,
+    backgroundColor: '#000000',
+    title: role === 'audience' ? 'Hosanna Live – Audience' : 'Hosanna Live – Stage',
+    webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false },
+  });
+  w.setMenuBarVisibility(false);
+  w.loadURL(`${base()}${role === 'audience' ? '/output/main' : '/stage'}#token=${adminToken}`);
+  w.webContents.on('before-input-event', (_e, input) => {
+    if (input.type !== 'keyDown' || !singleScreenOutput) return;
+    if (input.key === 'Escape' || input.key === 'F5') toggleSingleScreen();
+  });
+  w.on('closed', () => {
+    if (outputs[role] === w) outputs[role] = null;
+    updateSleepBlocker();
+  });
+  return w;
+}
+
+function toggleSingleScreen() {
+  singleScreenOutput = !singleScreenOutput;
+  if (!singleScreenOutput && resolveDisplay('audience') === null) {
+    outputs.audience?.close();
+    outputs.audience = null;
+  }
+  applyOutputs();
+}
+
+/** Keep the projector from going to sleep in the middle of a sermon. */
+function updateSleepBlocker() {
+  const anyOutput = Object.values(outputs).some(Boolean);
+  if (anyOutput && sleepBlocker === null) sleepBlocker = powerSaveBlocker.start('prevent-display-sleep');
+  if (!anyOutput && sleepBlocker !== null) {
+    powerSaveBlocker.stop(sleepBlocker);
+    sleepBlocker = null;
+  }
+}
+
+function reportOutputs() {
+  server.engine.setOutputs(
+    (Object.entries(outputs) as Array<[OutputRole, BrowserWindow | null]>)
+      .filter(([, w]) => w)
+      .map(([role, w]) => {
+        const b = w!.getBounds();
+        return { id: role, role, kind: 'window' as const, name: w!.getTitle(), width: b.width, height: b.height };
+      }),
+  );
+}
+
+function assign(role: OutputRole, value: Assignment) {
+  assignments = { ...assignments, [role]: value };
+  server.library.setSetting('displays', assignments);
+  applyOutputs();
+  buildMenu();
+}
+
+function buildMenu() {
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  const displayItems = (role: OutputRole): MenuItemConstructorOptions[] => [
+    { label: 'Automatic', type: 'radio', checked: assignments[role] === 'auto', click: () => assign(role, 'auto') },
+    { label: 'In a window', type: 'radio', checked: assignments[role] === 'window', click: () => assign(role, 'window') },
+    { label: 'Off', type: 'radio', checked: assignments[role] === 'off', click: () => assign(role, 'off') },
+    { type: 'separator' },
+    ...displays.map<MenuItemConstructorOptions>((d, i) => ({
+      label: `Display ${i + 1}: ${d.label || `${d.size.width}×${d.size.height}`}${d.id === primary.id ? ' (main)' : ''}`,
+      type: 'radio',
+      checked: assignments[role] === String(d.id),
+      click: () => assign(role, String(d.id)),
+    })),
+  ];
+
+  const template: MenuItemConstructorOptions[] = [
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+    {
+      label: 'Screens',
+      submenu: [
+        { label: 'Audience screen', submenu: displayItems('audience') },
+        { label: 'Stage screen', submenu: displayItems('stage') },
+        { type: 'separator' },
+        { label: 'Show audience output on this screen', accelerator: 'F5', click: toggleSingleScreen },
+        { label: 'Open output in browser', click: () => shell.openExternal(`${server.urls[0] ?? base()}/output/main`) },
+      ],
+    },
+    {
+      label: 'Connect',
+      submenu: [
+        { label: `Phones: ${server.urls[0] ?? base()}`, enabled: false },
+        { label: 'PIN and QR code: Settings tab', enabled: false },
+      ],
+    },
+    { role: 'viewMenu' },
+    { role: 'windowMenu' },
+    {
+      role: 'help',
+      submenu: [{ label: 'Hosanna Live on GitHub', click: () => shell.openExternal('https://github.com/UncleKraken/hosanna-live') }],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => {
+  server?.stop().catch(() => {});
+});

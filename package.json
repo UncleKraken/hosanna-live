@@ -12,7 +12,7 @@
     "apps/desktop"
   ],
   "scripts": {
-    "build": "npm run build -w @hosanna/core -w @hosanna/i18n -w @hosanna/server -w @hosanna/web -w @hosanna/desktop",
+    "build": "tsc -b packages/core packages/i18n packages/server && npm run build -w @hosanna/web && npm run build -w @hosanna/desktop",
     "test": "vitest run",
     "typecheck": "tsc -b",
     "dev:server": "npm run build && node packages/server/dist/cli.js",

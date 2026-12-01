@@ -6,3 +6,5 @@ out/
 data/
 *.log
 .DS_Store
+release/
+dist-types/
