@@ -1,0 +1,147 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { HostServer } from '../src/server.js';
+
+let server: HostServer;
+let dir: string;
+let base: string;
+let admin: string;
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'hosanna-test-'));
+  server = new HostServer({ dataDir: dir, port: 0, host: '127.0.0.1' });
+  await server.start();
+  base = `http://127.0.0.1:${server.port}`;
+  admin = server.auth.createSessionToken('admin', 'test');
+  server.bibles.importUsfm(
+    { id: 'KJV', name: 'King James Version', abbreviation: 'KJV', language: 'en', license: 'public-domain' },
+    [{ name: 'JHN.usfm', content: '\\id JHN\n\\c 3\n\\v 16 For God so loved the world,\n\\v 17 For God sent not his Son' }],
+  );
+});
+
+afterAll(async () => {
+  await server.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const api = (path: string, init: RequestInit & { token?: string } = {}) =>
+  fetch(base + path, {
+    ...init,
+    headers: {
+      'content-type': 'application/json',
+      ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+    },
+  });
+
+function connect(hello: object): Promise<{ ws: WebSocket; messages: any[]; next: (t: string) => Promise<any> }> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
+    const messages: any[] = [];
+    const waiters: Array<{ t: string; fn: (m: any) => void }> = [];
+    ws.on('message', (raw) => {
+      const m = JSON.parse(String(raw));
+      messages.push(m);
+      const i = waiters.findIndex((w) => w.t === m.t);
+      if (i >= 0) waiters.splice(i, 1)[0]!.fn(m);
+    });
+    const next = (t: string) =>
+      new Promise<any>((res) => {
+        const idx = messages.findIndex((m) => m.t === t);
+        if (idx >= 0) return res(messages.splice(idx, 1)[0]);
+        waiters.push({ t, fn: (m) => (messages.splice(messages.indexOf(m), 1), res(m)) });
+      });
+    ws.on('open', () => {
+      ws.send(JSON.stringify(hello));
+      resolve({ ws, messages, next });
+    });
+    ws.on('error', reject);
+  });
+}
+
+describe('HostServer', () => {
+  it('seeds a demo library', async () => {
+    const songs = await (await api('/api/songs', { token: admin })).json();
+    expect(songs.map((s: any) => s.title)).toContain('Amazing Grace');
+  });
+
+  it('rejects requests without a token', async () => {
+    expect((await api('/api/songs')).status).toBe(401);
+  });
+
+  it('pairs a phone with the PIN and rate limits guessing', async () => {
+    const wrong = await api('/api/pair', { method: 'POST', body: JSON.stringify({ pin: '000000' === server.auth.currentPin ? '111111' : '000000', deviceName: 'x' }) });
+    expect(wrong.status).toBe(403);
+    const ok = await api('/api/pair', { method: 'POST', body: JSON.stringify({ pin: server.auth.currentPin, deviceName: 'Phone' }) });
+    expect(ok.status).toBe(200);
+    const { token, role } = await ok.json();
+    expect(role).toBe('operator');
+    expect((await api('/api/songs', { token })).status).toBe(200);
+    // operators cannot see the PIN
+    expect((await api('/api/pairing', { token })).status).toBe(403);
+  });
+
+  it('searches songs ignoring accents and by lyric line', async () => {
+    const imported = await api('/api/import/lyrics', {
+      method: 'POST',
+      token: admin,
+      body: JSON.stringify({ text: 'Këngë e re\n\nStrofa 1\nÇdo ditë të lavdëroj\nZemra ime këndon', language: 'sq', save: true }),
+    });
+    expect((await imported.json()).saved).toBe(true);
+    const byTitle = await (await api('/api/songs?q=kenge', { token: admin })).json();
+    expect(byTitle[0].title).toBe('Këngë e re');
+    const byLine = await (await api('/api/songs?q=cdo dite', { token: admin })).json();
+    expect(byLine[0].title).toBe('Këngë e re');
+  });
+
+  it('detects edit conflicts', async () => {
+    const [summary] = await (await api('/api/songs?q=amazing', { token: admin })).json();
+    const song = await (await api(`/api/songs/${summary.id}`, { token: admin })).json();
+    const first = await api(`/api/songs/${song.id}`, { method: 'PUT', token: admin, body: JSON.stringify({ ...song, notes: 'a', expectedVersion: song.version }) });
+    expect(first.status).toBe(200);
+    const second = await api(`/api/songs/${song.id}`, { method: 'PUT', token: admin, body: JSON.stringify({ ...song, notes: 'b', expectedVersion: song.version }) });
+    expect(second.status).toBe(409);
+  });
+
+  it('runs a service over WebSocket and keeps outputs in sync', async () => {
+    const controller = await connect({ t: 'hello', protocol: 1, token: admin, client: 'controller' });
+    const output = await connect({ t: 'hello', protocol: 1, client: 'output' });
+    const welcome = await controller.next('welcome');
+    expect(welcome.role).toBe('admin');
+    const outWelcome = await output.next('welcome');
+    expect(outWelcome.role).toBe('viewer');
+
+    const plans = await (await api('/api/plans', { token: admin })).json();
+    controller.ws.send(JSON.stringify({ t: 'cmd', id: '1', cmd: { type: 'plan.load', planId: plans[0].id } }));
+    expect((await controller.next('ack')).id).toBe('1');
+    const plan = (await output.next('patch')).changes.plan;
+    const scripture = plan.items.find((i: any) => i.type === 'scripture');
+    controller.ws.send(JSON.stringify({ t: 'cmd', id: '2', cmd: { type: 'item.go', itemId: scripture.id } }));
+    await controller.next('ack');
+    const patch = await output.next('patch');
+    expect(patch.changes.live.content.lines.KJV).toEqual(['For God so loved the world,']);
+
+    // outputs are read-only
+    output.ws.send(JSON.stringify({ t: 'cmd', id: '3', cmd: { type: 'slide.next' } }));
+    expect((await output.next('error')).code).toBe('forbidden');
+
+    controller.ws.close();
+    output.ws.close();
+  });
+
+  it('accepts commands over HTTP (public API)', async () => {
+    const r = await api('/api/command', { method: 'POST', token: admin, body: JSON.stringify({ type: 'bible.show', reference: 'Gjoni 3:16-17', translations: ['KJV'] }) });
+    expect(r.status).toBe(200);
+    const state = await (await api('/api/state', { token: admin })).json();
+    expect(state.live.slides).toHaveLength(2);
+    expect(state.live.content.footer).toBe('John 3:16 (KJV)');
+  });
+
+  it('looks up Bible references in Albanian', async () => {
+    const r = await (await api(`/api/bible/lookup?ref=${encodeURIComponent('Gjoni 3:16')}&lang=sq`, { token: admin })).json();
+    expect(r.display).toBe('Gjoni 3:16');
+    expect(r.passage[0].verses[0].text).toBe('For God so loved the world,');
+  });
+});

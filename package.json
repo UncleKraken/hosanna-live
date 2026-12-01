@@ -1,0 +1,29 @@
+{
+  "name": "hosanna-live",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Free, open-source church presentation software. Run it on one computer, control it from any phone or tablet.",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/i18n",
+    "packages/server",
+    "packages/web",
+    "apps/desktop"
+  ],
+  "scripts": {
+    "build": "npm run build -w @hosanna/core -w @hosanna/i18n -w @hosanna/server -w @hosanna/web -w @hosanna/desktop",
+    "test": "vitest run",
+    "typecheck": "tsc -b",
+    "dev:server": "npm run build && node packages/server/dist/cli.js",
+    "start": "npm run build && npm start -w @hosanna/desktop"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.0"
+  }
+}

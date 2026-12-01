@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { Engine, type ContentSource, type PassageTranslation } from '../src/engine.js';
+import { importLyrics } from '../src/import/lyrics.js';
+import type { Plan, Song } from '../src/model.js';
+import type { ScriptureRef } from '../src/bible/reference.js';
+
+function setup() {
+  const song = importLyrics(
+    '[Verse 1]\nLine one\nLine two\nLine three\nLine four\nLine five\nLine six\n\n[Chorus]\nSing it\nLoud',
+    { language: 'en' },
+  ).song;
+  const plan: Plan = {
+    id: 'plan1', version: 1, createdAt: '', updatedAt: '', name: 'Sunday',
+    items: [
+      { id: 'h', type: 'header', title: 'Worship' },
+      { id: 'i1', type: 'song', title: song.title, refId: song.id },
+      { id: 'i2', type: 'custom', title: 'Welcome', text: 'Welcome\n\nMirë se vini' },
+    ],
+  };
+  const source: ContentSource = {
+    getPlan: (id) => (id === plan.id ? plan : undefined),
+    getSong: (id): Song | undefined => (id === song.id ? song : undefined),
+    getPassage: (ref: ScriptureRef, translations: string[]): PassageTranslation[] =>
+      translations.map((t) => ({
+        id: t,
+        abbreviation: t,
+        language: t === 'ALB' ? 'sq' : 'en',
+        verses: ref.book === 'JHN' ? [{ chapter: 3, verse: 16, text: `${t} text` }] : [],
+      })),
+  };
+  const engine = new Engine(source, { languages: ['en'], translations: ['KJV'] });
+  return { engine, song, plan };
+}
+
+describe('Engine', () => {
+  it('loads a plan and steps through slides into the next item', () => {
+    const { engine } = setup();
+    const patches: number[] = [];
+    engine.subscribe((p) => patches.push(p.rev));
+    expect(engine.dispatch({ type: 'plan.load', planId: 'plan1' })).toEqual({ ok: true, rev: 1 });
+    engine.dispatch({ type: 'item.go', itemId: 'i1' });
+    expect(engine.state.live.slides).toHaveLength(3); // verse 4+2, chorus
+    expect(engine.state.live.content!.lines.en).toEqual(['Line one', 'Line two', 'Line three', 'Line four']);
+    expect(engine.state.live.next!.lines.en).toEqual(['Line five', 'Line six']);
+    engine.dispatch({ type: 'slide.next' });
+    engine.dispatch({ type: 'slide.next' });
+    expect(engine.state.live.content!.lines.en).toEqual(['Sing it', 'Loud']);
+    engine.dispatch({ type: 'slide.next' });
+    expect(engine.state.live.itemId).toBe('i2');
+    engine.dispatch({ type: 'slide.prev' });
+    expect(engine.state.live.itemId).toBe('i1');
+    expect(engine.state.live.slideIndex).toBe(2);
+    expect(patches).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('applies commands one by one: two "next" presses move two slides', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'plan.load', planId: 'plan1' });
+    engine.dispatch({ type: 'item.go', itemId: 'i1' });
+    engine.dispatch({ type: 'slide.next' });
+    engine.dispatch({ type: 'slide.next' });
+    expect(engine.state.live.slideIndex).toBe(2);
+  });
+
+  it('enforces roles', () => {
+    const { engine } = setup();
+    expect(engine.dispatch({ type: 'slide.next' }, 'stage')).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(engine.dispatch({ type: 'output.black' }, 'viewer')).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(engine.state.rev).toBe(0);
+  });
+
+  it('black screen, clear and undo', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'plan.load', planId: 'plan1' });
+    engine.dispatch({ type: 'item.go', itemId: 'i1' });
+    engine.dispatch({ type: 'output.black' });
+    expect(engine.state.layers.black).toBe(true);
+    engine.dispatch({ type: 'history.undo' });
+    expect(engine.state.layers.black).toBe(false);
+    engine.dispatch({ type: 'layer.clear', layer: 'content' });
+    expect(engine.state.layers.contentVisible).toBe(false);
+    engine.dispatch({ type: 'slide.next' });
+    expect(engine.state.layers.contentVisible).toBe(true);
+  });
+
+  it('shows Bible verses in two translations', () => {
+    const { engine } = setup();
+    expect(engine.dispatch({ type: 'bible.show', reference: 'Gjoni 3:16', translations: ['ALB', 'KJV'] }).ok).toBe(true);
+    const c = engine.state.live.content!;
+    expect(c.languages).toEqual(['ALB', 'KJV']);
+    expect(c.lines.ALB).toEqual(['ALB text']);
+    expect(c.footer).toBe('Gjoni 3:16 (ALB)  ·  John 3:16 (KJV)');
+    expect(engine.dispatch({ type: 'bible.show', reference: 'not a ref' })).toMatchObject({ ok: false });
+    expect(engine.dispatch({ type: 'bible.show', reference: 'rom 8:28' })).toMatchObject({ ok: false, code: 'not-found' });
+  });
+
+  it('emits only changed keys in patches', () => {
+    const { engine } = setup();
+    let last: string[] = [];
+    engine.subscribe((p) => (last = Object.keys(p.changes)));
+    engine.dispatch({ type: 'message.show', text: 'Parent of child 12' });
+    expect(last.sort()).toEqual(['hostTime', 'layers']);
+  });
+
+  it('does not bump the revision when nothing changes', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'message.clear' });
+    expect(engine.state.rev).toBe(0);
+  });
+});
