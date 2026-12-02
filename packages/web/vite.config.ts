@@ -1,11 +1,15 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
+const version = JSON.parse(readFileSync(r('../../package.json'), 'utf8')).version as string;
+
 export default defineConfig({
   plugins: [svelte()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: {
     alias: {
       '@hosanna/core': r('../core/src/index.ts'),
@@ -28,6 +32,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:7070',
+      '/media': 'http://localhost:7070',
       '/ws': { target: 'ws://localhost:7070', ws: true },
     },
   },

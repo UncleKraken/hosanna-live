@@ -4,7 +4,7 @@
   import { app, api, ApiError } from './store.svelte';
   import { addToPlan } from './planActions';
 
-  let { onShown }: { onShown: () => void } = $props();
+  let { onShown = () => {} }: { onShown?: () => void } = $props();
 
   type Bible = { id: string; name: string; abbreviation: string; language: string };
   let bibles = $state<Bible[]>([]);
@@ -103,7 +103,7 @@
   .chip { min-height: 40px; }
   .chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
   .tr { margin-top: 10px; }
-  .abbr { font-size: 12px; color: var(--accent); }
+  .abbr { font-size: 12px; color: var(--chord); }
   p { margin: 4px 0; line-height: 1.45; }
   sup { color: var(--muted); }
 </style>

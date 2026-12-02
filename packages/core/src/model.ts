@@ -117,6 +117,8 @@ export interface PlanItem {
   text?: string;
   /** Private notes for the operator. */
   notes?: string;
+  /** Countdown length in seconds (countdown items). */
+  durationSec?: number;
   themeId?: UUID;
 }
 

@@ -5,6 +5,30 @@ import { Connection, type ConnStatus } from '../lib/connection';
 import { readToken, saveToken } from '../lib/token';
 
 const LOCALE_KEY = 'hosanna.locale';
+const VIEW_KEY = 'hosanna.view';
+const THEME_KEY = 'hosanna.theme';
+export type Theme = 'dark' | 'light';
+
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+/** What this device shows. Chosen on first connect; changeable any time. */
+export type View = 'singer' | 'musician' | 'preacher' | 'operator';
+const VIEWS: View[] = ['singer', 'musician', 'preacher', 'operator'];
+
+function readView(): View | null {
+  try {
+    const v = localStorage.getItem(VIEW_KEY) as View | null;
+    return v && VIEWS.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 function initialLocale(): string {
   try {
@@ -16,12 +40,39 @@ function initialLocale(): string {
   return negotiateLocale(navigator.languages ?? [navigator.language]);
 }
 
+function readNumber(key: string, fallback: number): number {
+  try {
+    const v = Number(localStorage.getItem(key));
+    return localStorage.getItem(key) !== null && Number.isFinite(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function applyScale(scale: number) {
+  // Root font size drives rem-free layouts through zoom; supported by Safari, Chrome and Firefox 126+.
+  (document.documentElement.style as CSSStyleDeclaration & { zoom: string }).zoom = scale === 1 ? '' : String(scale);
+}
+
 class AppStore {
   token = $state<string | null>(readToken());
   status = $state<ConnStatus>('connecting');
   role = $state<Role | null>(null);
   live = $state.raw<LiveState | null>(null);
   locale = $state(initialLocale());
+  /** Chosen view; the church computer's own window is always the operator. */
+  chosenView = $state<View | null>(readView());
+  view = $derived<View | null>(this.role === 'admin' && !this.chosenView ? 'operator' : this.chosenView);
+  /** Dark or light controller theme (per device). */
+  theme = $state<Theme>(readTheme());
+  /** Interface size on this device (1 = normal). */
+  uiScale = $state(readNumber('hosanna.uiScale', 1));
+  /** Vibrate on taps (Android). */
+  haptics = $state(readNumber('hosanna.haptics', 1) === 1);
+  /** Keep the screen awake on remotes. */
+  stayAwake = $state(readNumber('hosanna.stayAwake', 1) === 1);
+  /** Operator screen mode: get things ready, or run the service. */
+  mode = $state<'live' | 'prepare'>('live');
   t = $derived<Translator>(createTranslator(this.locale));
   /** Bumped when the host says the library changed, so lists reload. */
   libraryVersion = $state({ songs: 0, plans: 0, bibles: 0 });
@@ -72,6 +123,51 @@ class AppStore {
     } catch {
       /* ignore */
     }
+  }
+
+  setPref(key: 'uiScale' | 'haptics' | 'stayAwake', value: number | boolean) {
+    if (key === 'uiScale') {
+      this.uiScale = Number(value);
+      applyScale(this.uiScale);
+    } else this[key] = Boolean(value);
+    try {
+      localStorage.setItem(`hosanna.${key}`, String(typeof value === 'boolean' ? Number(value) : value));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setTheme(theme: Theme) {
+    this.theme = theme;
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setView(view: View | null) {
+    this.chosenView = view;
+    try {
+      if (view) localStorage.setItem(VIEW_KEY, view);
+      else localStorage.removeItem(VIEW_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  next() {
+    return this.send({ type: 'slide.next' });
+  }
+
+  prev() {
+    return this.send({ type: 'slide.prev' });
+  }
+
+  /** Jump to the first slide of a song part occurrence. */
+  goToSlide(index: number) {
+    return this.send({ type: 'slide.go', index });
   }
 
   async send(cmd: Parameters<Connection['send']>[0]) {

@@ -1,0 +1,148 @@
+<script lang="ts">
+  /**
+   * Prepare: build the service and the look. Selecting and editing here
+   * never changes the screen; only "Show now" and "Use this look" do.
+   */
+  import type { Background, Look, Slide, SlideContent } from '@hosanna/core';
+  import { app, api } from '../store.svelte';
+  import SlideView from '../shared/SlideView.svelte';
+  import SlideThumb from './SlideThumb.svelte';
+  import ServiceList from './ServiceList.svelte';
+  import LibraryPanel from './LibraryPanel.svelte';
+  import LookPanel from './LookPanel.svelte';
+  import SongEditor from './SongEditor.svelte';
+  import { colorFor } from '../shared/sections';
+  import { defaultLook } from '@hosanna/core';
+
+  let selectedId = $state<string | null>(null);
+  let slides = $state<Slide[]>([]);
+  let slideIndex = $state(0);
+  let editingSong = $state<string | null>(null);
+
+  let look = $state<Look>(app.live?.look ? { ...app.live.look } : defaultLook());
+  let background = $state<Background>(app.live?.layers.background ? { ...app.live.layers.background } : { kind: 'color', color: '#000000' });
+  const liveLook = $derived(app.live?.look);
+  const liveBg = $derived(app.live?.layers.background);
+  const dirty = $derived(JSON.stringify(look) !== JSON.stringify(liveLook) || JSON.stringify(background) !== JSON.stringify(liveBg));
+
+  const plan = $derived(app.live?.plan);
+  const item = $derived(plan?.items.find((i) => i.id === selectedId));
+
+  // Select the first real item once a plan is loaded.
+  $effect(() => {
+    if (plan && (!selectedId || !plan.items.some((i) => i.id === selectedId))) {
+      selectedId = plan.items.find((i) => i.type !== 'header')?.id ?? null;
+    }
+  });
+
+  $effect(() => {
+    void app.libraryVersion.songs;
+    void app.libraryVersion.plans;
+    void app.live?.settings;
+    const id = selectedId;
+    const pid = plan?.id;
+    if (!id || !pid) {
+      slides = [];
+      return;
+    }
+    api<Slide[]>(`/api/plans/${pid}/items/${id}/slides`)
+      .then((s) => {
+        if (selectedId !== id) return;
+        slides = s;
+        if (slideIndex >= s.length) slideIndex = 0;
+      })
+      .catch(() => (slides = []));
+  });
+
+  function select(id: string) {
+    selectedId = id;
+    slideIndex = 0;
+    editingSong = null;
+  }
+
+  const content = $derived<SlideContent | null>(slides[slideIndex] ?? null);
+  const primary = (s: Slide) => s.lines[s.languages[0] ?? ''] ?? [];
+</script>
+
+<div class="prepare">
+  <aside class="col left">
+    <div class="service-box"><ServiceList editable {selectedId} onselect={select} /></div>
+    <div class="library-box"><LibraryPanel onedit={(id) => (editingSong = id)} /></div>
+  </aside>
+
+  <main class="col center">
+    {#if editingSong}
+      <SongEditor songId={editingSong} onclose={() => (editingSong = null)} />
+    {:else if item}
+      <div class="toolbar">
+        <div class="t-title">
+          <h1>{item.title || app.t(`item.${item.type}`)}</h1>
+          <span class="muted">{app.t(`item.${item.type}`)} · {app.t('plan.slideCount', { count: slides.length })}</span>
+        </div>
+        {#if item.type === 'song' && item.refId}
+          <button onclick={() => (editingSong = item.refId ?? null)}>✎ {app.t('prepare.editSong')}</button>
+        {/if}
+        <button class="primary" onclick={() => app.send({ type: 'item.go', itemId: item.id, slide: slideIndex })}>▶ {app.t('prepare.showNow')}</button>
+      </div>
+
+      <div class="stage">
+        <SlideView {content} {look} {background} kind="plain" label={app.t('prepare.preview')} />
+        <div class="stage-note">
+          {#if dirty}<span class="draft">● {app.t('look.draft')}</span>{:else}<span class="muted">{app.t('prepare.previewHint')}</span>{/if}
+        </div>
+      </div>
+
+      <div class="strip">
+        {#each slides as s, i (s.id + i)}
+          <SlideThumb
+            text={primary(s)}
+            label={app.label(s.labelKey, s.labelNumber) || item.title}
+            color={colorFor(s.labelKey, item.type)}
+            num={i + 1}
+            selected={i === slideIndex}
+            live={app.live?.live.itemId === item.id && app.live.live.slideIndex === i}
+            countdownSec={s.countdown?.seconds}
+            onclick={() => (slideIndex = i)} />
+        {/each}
+      </div>
+    {:else}
+      <div class="nothing muted">
+        <p>{plan ? app.t('prepare.selectItem') : app.t('live.noPlanHelp')}</p>
+      </div>
+    {/if}
+  </main>
+
+  <aside class="col right">
+    <LookPanel bind:look bind:background {dirty} />
+  </aside>
+</div>
+
+<style>
+  .prepare { height: 100%; display: grid; grid-template-columns: 330px minmax(0, 1fr) 320px; }
+  .col { min-height: 0; overflow-y: auto; }
+  .left { background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+  .service-box { flex: 0 1 auto; max-height: 45%; overflow-y: auto; padding: 14px 10px 10px; border-bottom: 1px solid var(--line); }
+  .library-box { flex: 1; overflow-y: auto; padding: 12px 10px; }
+  .center { padding: 16px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .right { background: var(--bg-2); border-left: 1px solid var(--line); padding: 16px 16px 0; }
+  .toolbar { display: flex; align-items: center; gap: 10px; }
+  .t-title { flex: 1; min-width: 0; }
+  h1 { margin: 0; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-title .muted { font-size: 13px; }
+  .stage { max-width: 980px; width: 100%; margin: 0 auto; }
+  .stage :global(.slide-view) { box-shadow: var(--shadow); border-width: 1px; }
+  .stage-note { margin-top: 8px; font-size: 13px; text-align: center; }
+  .draft { color: var(--chord); font-weight: 600; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .nothing { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; }
+  @media (max-width: 1180px) {
+    .prepare { grid-template-columns: 290px minmax(0, 1fr) 290px; }
+  }
+  @media (max-width: 960px) {
+    .prepare { display: flex; flex-direction: column; overflow-y: auto; }
+    .col, .left, .service-box, .library-box { overflow: visible; max-height: none; }
+    .center { order: 1; }
+    .left { order: 2; }
+    .right { order: 3; padding-bottom: 16px; }
+  }
+</style>

@@ -1,6 +1,6 @@
 {
   "name": "@hosanna/i18n",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hosanna Live UI translations (ICU message format). Add a language by adding locales/<code>.json.",
   "type": "module",
   "main": "dist/src/index.js",

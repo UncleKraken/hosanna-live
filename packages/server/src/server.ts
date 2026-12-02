@@ -5,7 +5,8 @@
  * Runs inside the Electron main process, or headless from the CLI. Nothing in
  * here depends on Electron.
  */
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -28,6 +29,8 @@ import {
   type Role,
   type ServerMessage,
   type Song,
+  type Background,
+  type Look,
 } from '@hosanna/core';
 import { Auth, type Principal } from './auth.js';
 import { BibleStore } from './bible.js';
@@ -70,6 +73,7 @@ export class HostServer {
   private clients = new Set<Client>();
   private heartbeat?: NodeJS.Timeout;
   private _port = 0;
+  readonly mediaDir: string;
 
   constructor(private opts: HostOptions) {
     this.library = new Library(opts.dataDir);
@@ -80,19 +84,26 @@ export class HostServer {
 
     const settings = this.library.getSetting('live', {
       languages: [] as string[],
+      maxLines: 4,
       translations: this.bibles.list().slice(0, 1).map((b) => b.id),
     });
+    const saved = this.library.getSetting<{ look?: Partial<Look>; background?: Background }>('look', {});
+    this.mediaDir = join(opts.dataDir, 'media');
+    mkdirSync(this.mediaDir, { recursive: true });
     this.engine = new Engine(
       {
         getPlan: (id) => this.library.getPlan(id),
         getSong: (id) => this.library.getSong(id),
         getPassage: (ref, translations) => this.bibles.getPassage(ref, this.defaultTranslations(translations)),
       },
-      settings,
+      { ...settings, look: saved.look, background: saved.background },
     );
     this.engine.subscribe((patch, state) => {
       this.broadcast({ t: 'patch', rev: patch.rev, baseRev: patch.baseRev, changes: patch.changes, serverTime: Date.now() });
       if (patch.changes.settings) this.library.setSetting('live', state.settings);
+      if (patch.changes.look || patch.changes.layers) {
+        this.library.setSetting('look', { look: state.look, background: state.layers.background });
+      }
     });
 
     this.app = Fastify({ logger: opts.logger ?? false, bodyLimit: 20 * 1024 * 1024 });
@@ -344,6 +355,54 @@ export class HostServer {
       return { ok: this.library.deletePlan(req.params.id) };
     });
 
+    app.get<{ Params: { id: string; itemId: string } }>('/api/plans/:id/items/:itemId/slides', async (req, reply) => {
+      if (!this.require(req, reply, READ_ROLES)) return;
+      const slides = this.engine.slidesForPlanItem(req.params.id, req.params.itemId);
+      return slides ?? reply.code(404).send({ error: 'not-found' });
+    });
+
+    // ---- media (backgrounds) ----------------------------------------------
+    const MEDIA_TYPES: Record<string, { ext: string; kind: 'image' | 'video' }> = {
+      'image/jpeg': { ext: 'jpg', kind: 'image' },
+      'image/png': { ext: 'png', kind: 'image' },
+      'image/webp': { ext: 'webp', kind: 'image' },
+      'image/gif': { ext: 'gif', kind: 'image' },
+      'video/mp4': { ext: 'mp4', kind: 'video' },
+      'video/webm': { ext: 'webm', kind: 'video' },
+    };
+    const EXT_TYPES = Object.fromEntries(Object.entries(MEDIA_TYPES).map(([type, v]) => [v.ext, { type, kind: v.kind }]));
+    app.addContentTypeParser(Object.keys(MEDIA_TYPES), { parseAs: 'buffer', bodyLimit: 300 * 1024 * 1024 }, (_req, body, done) =>
+      done(null, body),
+    );
+    const listMedia = () =>
+      readdirSync(this.mediaDir)
+        .filter((f) => EXT_TYPES[f.split('.').pop() ?? ''])
+        .map((f) => ({ url: `/media/${f}`, mediaType: EXT_TYPES[f.split('.').pop()!]!.kind, size: statSync(join(this.mediaDir, f)).size }));
+
+    app.get('/api/media', async (req, reply) => {
+      if (!this.require(req, reply, READ_ROLES)) return;
+      return listMedia();
+    });
+
+    app.post('/api/media', async (req, reply) => {
+      if (!this.require(req, reply, ['admin', 'editor', 'operator'])) return;
+      const type = MEDIA_TYPES[(req.headers['content-type'] ?? '').split(';')[0]!.trim()];
+      const body = req.body;
+      if (!type || !Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: 'bad-request' });
+      // Content-addressed: the same file uploaded twice is stored once.
+      const name = `${createHash('sha256').update(body).digest('hex').slice(0, 24)}.${type.ext}`;
+      const file = join(this.mediaDir, name);
+      if (!existsSync(file)) writeFileSync(file, body);
+      return { url: `/media/${name}`, mediaType: type.kind };
+    });
+
+    app.get<{ Params: { file: string } }>('/media/:file', async (req, reply) => {
+      const f = req.params.file;
+      const info = EXT_TYPES[f.split('.').pop() ?? ''];
+      if (!/^[A-Za-z0-9._-]+$/.test(f) || !info || !existsSync(join(this.mediaDir, f))) return reply.code(404).send({ error: 'not-found' });
+      return reply.header('content-type', info.type).header('cache-control', 'public, max-age=31536000, immutable').send(createReadStream(join(this.mediaDir, f)));
+    });
+
     // ---- bible -----------------------------------------------------------
     app.get('/api/bibles', async (req, reply) => {
       if (!this.require(req, reply, READ_ROLES)) return;
@@ -401,6 +460,13 @@ export class HostServer {
     });
   }
 
+  /** Phones and tablets (paired devices) currently connected. */
+  private countDevices(): void {
+    let n = 0;
+    for (const c of this.clients) if (c.kind === 'controller' && c.principal?.deviceId) n++;
+    this.engine.setDevices(n);
+  }
+
   private dropRevokedClients(): void {
     for (const c of this.clients) {
       if (c.principal?.deviceId && !this.library.listDevices().some((d) => d.id === c.principal!.deviceId)) {
@@ -414,7 +480,10 @@ export class HostServer {
     this.clients.add(client);
     const send = (m: ServerMessage) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
     ws.on('pong', () => (client.alive = true));
-    ws.on('close', () => this.clients.delete(client));
+    ws.on('close', () => {
+      this.clients.delete(client);
+      this.countDevices();
+    });
     ws.on('message', (raw) => {
       client.alive = true;
       let msg: ClientMessage;
@@ -436,6 +505,7 @@ export class HostServer {
             return ws.close(4001, 'unauthorized');
           }
           client.principal = principal;
+          this.countDevices();
           return send({ t: 'welcome', protocol: PROTOCOL_VERSION, role: principal.role, state: this.engine.state, serverTime: Date.now() });
         }
         case 'snapshot':

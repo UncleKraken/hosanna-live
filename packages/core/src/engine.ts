@@ -15,7 +15,16 @@ import { newId } from './ids.js';
 import type { Plan, PlanItem, Song } from './model.js';
 import { canSend, type Command, type ErrorCode, type Role } from './protocol.js';
 import { generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
-import { initialState, type LiveState, type OutputInfo, type SlideSummary } from './state.js';
+import {
+  initialState,
+  sanitizeBackground,
+  sanitizeLook,
+  type Background,
+  type LiveState,
+  type Look,
+  type OutputInfo,
+  type SlideSummary,
+} from './state.js';
 import { formatReference, parseReference, refToString, type ScriptureRef } from './bible/reference.js';
 
 export interface PassageVerse {
@@ -50,7 +59,7 @@ type Listener = (patch: Patch, state: LiveState) => void;
 /** Commands that change what is on screen are recorded for undo and the show log. */
 const UNDOABLE = new Set<Command['type']>([
   'item.go', 'item.next', 'item.prev', 'slide.next', 'slide.prev', 'slide.go', 'bible.show', 'song.show',
-  'text.show', 'layer.clear', 'output.black', 'output.logo', 'message.show', 'message.clear', 'plan.load',
+  'text.show', 'countdown.show', 'look.set', 'background.set', 'layer.clear', 'output.black', 'output.logo', 'message.show', 'message.clear', 'plan.load',
   'plan.unload',
 ]);
 
@@ -64,20 +73,26 @@ export interface ShowLogEntry {
 
 export class Engine {
   private s: LiveState = initialState();
+  /** State being built by the command in progress (settings apply to it). */
+  private working: LiveState | null = null;
   private listeners = new Set<Listener>();
   private plan: Plan | null = null;
   /** Items shown without being in the plan (quick Bible lookup, song search). */
   private adhoc = new Map<string, PlanItem>();
   private slideCache = new Map<string, Slide[]>();
-  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs'>> = [];
+  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices'>> = [];
   readonly log: ShowLogEntry[] = [];
 
   constructor(
     private source: ContentSource,
-    opts: { languages?: string[]; translations?: string[] } = {},
+    opts: { languages?: string[]; translations?: string[]; maxLines?: number; look?: Partial<Look>; background?: Background } = {},
   ) {
     this.s.settings.languages = opts.languages ?? [];
     this.s.settings.translations = opts.translations ?? [];
+    if (opts.maxLines && opts.maxLines >= 1 && opts.maxLines <= 8) this.s.settings.maxLines = Math.round(opts.maxLines);
+    if (opts.look) this.s.look = sanitizeLook(opts.look);
+    const bg = sanitizeBackground(opts.background);
+    if (bg) this.s.layers.background = bg;
   }
 
   get state(): LiveState {
@@ -100,9 +115,12 @@ export class Engine {
     if (UNDOABLE.has(cmd.type)) this.pushHistory(before);
     let result: true | { code: ErrorCode; message?: string };
     try {
+      this.working = next;
       result = this.apply(next, cmd);
     } catch (err) {
       result = { code: 'internal', message: err instanceof Error ? err.message : String(err) };
+    } finally {
+      this.working = null;
     }
     if (result !== true) {
       if (UNDOABLE.has(cmd.type)) this.history.pop();
@@ -119,6 +137,23 @@ export class Engine {
     const next = structuredClone(this.s);
     next.outputs = outputs;
     this.commit(this.s, next);
+  }
+
+  /** Host-only: number of connected controller devices. */
+  setDevices(count: number): void {
+    if (count === this.s.devices) return;
+    const next = structuredClone(this.s);
+    next.devices = count;
+    this.commit(this.s, next);
+  }
+
+  /** Slides of an item in the loaded plan, for previews in Prepare mode. */
+  slidesForPlanItem(planId: string, itemId: string): Slide[] | undefined {
+    const plan = this.plan?.id === planId ? this.plan : this.source.getPlan(planId);
+    const item = plan?.items.find((i) => i.id === itemId);
+    if (!item) return undefined;
+    // Items of a plan that is not loaded must not pollute the cache.
+    return this.plan?.id === planId ? this.slidesFor(item) : this.buildSlides(item);
   }
 
   /** Library content changed (song edited, plan saved): re-resolve what is live. */
@@ -247,6 +282,23 @@ export class Engine {
         this.resolveLive(s, item.id, 0);
         return true;
       }
+      case 'countdown.show': {
+        const seconds = Math.round(Number(cmd.seconds));
+        if (!Number.isFinite(seconds) || seconds < 1 || seconds > 24 * 3600) return { code: 'bad-request', message: 'seconds' };
+        const item: PlanItem = { id: `adhoc:${newId()}`, type: 'countdown', title: cmd.title ?? '', durationSec: seconds };
+        this.addAdhoc(item);
+        this.resolveLive(s, item.id, 0);
+        return true;
+      }
+      case 'look.set':
+        s.look = sanitizeLook(cmd.look, s.look);
+        return true;
+      case 'background.set': {
+        const bg = sanitizeBackground(cmd.background);
+        if (!bg) return { code: 'bad-request', message: 'background' };
+        s.layers.background = bg;
+        return true;
+      }
       case 'layer.clear':
         if (cmd.layer === 'content' || cmd.layer === 'all') s.layers.contentVisible = false;
         if (cmd.layer === 'message' || cmd.layer === 'all') s.layers.message = null;
@@ -281,6 +333,14 @@ export class Engine {
         this.slideCache.clear();
         if (s.live.itemId) this.resolveLive(s, s.live.itemId, s.live.slideIndex);
         return true;
+      case 'settings.maxLines': {
+        const n = Math.round(Number(cmd.maxLines));
+        if (!(n >= 1 && n <= 8)) return { code: 'bad-request', message: 'maxLines' };
+        s.settings.maxLines = n;
+        this.slideCache.clear();
+        if (s.live.itemId) this.resolveLive(s, s.live.itemId, s.live.slideIndex);
+        return true;
+      }
       case 'history.undo': {
         const prev = this.history.pop();
         if (!prev) return true;
@@ -315,8 +375,15 @@ export class Engine {
   slidesFor(item: PlanItem): Slide[] {
     const cached = this.slideCache.get(item.id);
     if (cached) return cached;
+    const slides = this.buildSlides(item);
+    this.slideCache.set(item.id, slides);
+    return slides;
+  }
+
+  private buildSlides(item: PlanItem): Slide[] {
     let slides: Slide[] = [];
-    const langs = item.languages?.length ? item.languages : this.s.settings.languages;
+    const settings = (this.working ?? this.s).settings;
+    const langs = item.languages?.length ? item.languages : settings.languages;
     switch (item.type) {
       case 'song': {
         const song = item.refId ? this.source.getSong(item.refId) : undefined;
@@ -324,6 +391,7 @@ export class Engine {
           slides = generateSongSlides(song, {
             arrangementId: item.arrangementId,
             languages: langs.length ? langs : undefined,
+            maxLines: settings.maxLines,
           });
         }
         break;
@@ -331,7 +399,7 @@ export class Engine {
       case 'scripture': {
         const parsed = item.reference ? parseReference(item.reference) : {};
         if (parsed.ref) {
-          const translations = item.translations?.length ? item.translations : this.s.settings.translations;
+          const translations = item.translations?.length ? item.translations : settings.translations;
           slides = scriptureSlides(parsed.ref, this.source.getPassage(parsed.ref, translations));
         }
         break;
@@ -343,10 +411,22 @@ export class Engine {
       case 'header':
         slides = [];
         break;
+      case 'countdown': {
+        const seconds = item.durationSec && item.durationSec > 0 ? item.durationSec : 300;
+        slides = [
+          {
+            id: 'countdown',
+            groupIndex: 0,
+            languages: ['und'],
+            lines: { und: item.title ? [item.title] : [] },
+            countdown: { to: 0, seconds },
+          },
+        ];
+        break;
+      }
       default:
         slides = item.title ? generateTextSlides(item.title) : [];
     }
-    this.slideCache.set(item.id, slides);
     return slides;
   }
 
@@ -360,6 +440,7 @@ export class Engine {
     const index = Math.max(0, Math.min(slideIndex, slides.length - 1));
     const current = slides[index];
     const following = slides[index + 1];
+    const previous = s.live;
     s.live = {
       itemId,
       itemTitle: item.title,
@@ -369,6 +450,12 @@ export class Engine {
       content: current ? toContent(current) : null,
       next: following ? toContent(following) : this.nextItemFirstSlide(itemId),
     };
+    const cd = s.live.content?.countdown;
+    if (cd) {
+      // A countdown starts when it goes live and keeps running across refreshes.
+      const keep = previous.itemId === itemId && previous.content?.countdown?.to ? previous.content.countdown.to : 0;
+      cd.to = keep || Date.now() + cd.seconds * 1000;
+    }
     s.layers.contentVisible = true;
   }
 
@@ -389,7 +476,7 @@ export class Engine {
   }
 
   private pushHistory(state: LiveState): void {
-    const { rev: _rev, hostTime: _t, outputs: _o, ...rest } = state;
+    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, ...rest } = state;
     this.history.push(structuredClone(rest));
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }
@@ -418,7 +505,7 @@ function summarizePlan(plan: Plan): NonNullable<LiveState['plan']> {
   return {
     id: plan.id,
     name: plan.name,
-    items: plan.items.map((i) => ({ id: i.id, type: i.type, title: i.title, notes: i.notes })),
+    items: plan.items.map((i) => ({ id: i.id, type: i.type, title: i.title, notes: i.notes, ...(i.refId ? { refId: i.refId } : {}) })),
   };
 }
 
@@ -431,12 +518,22 @@ function summarizeSlide(slide: Slide): SlideSummary {
     labelNumber: slide.labelNumber,
     groupIndex: slide.groupIndex,
     preview: lines.slice(0, 2).join(' / '),
+    text: lines,
+    ...(slide.countdown ? { countdownSec: slide.countdown.seconds } : {}),
   };
 }
 
 function toContent(slide: Slide): SlideContent {
-  const { lines, languages, labelKey, labelNumber, footer } = slide;
-  return { lines, languages, labelKey, labelNumber, footer };
+  const { lines, languages, labelKey, labelNumber, footer, chords, countdown } = slide;
+  return {
+    lines,
+    languages,
+    labelKey,
+    labelNumber,
+    footer,
+    ...(chords ? { chords } : {}),
+    ...(countdown ? { countdown: { ...countdown } } : {}),
+  };
 }
 
 /** One verse per slide; parallel translations side by side. */

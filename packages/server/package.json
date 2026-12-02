@@ -1,6 +1,6 @@
 {
   "name": "@hosanna/server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hosanna Live host server: library storage, pairing, HTTP + WebSocket API. Runs inside Electron or headless.",
   "type": "module",
   "main": "dist/index.js",

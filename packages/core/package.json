@@ -1,6 +1,6 @@
 {
   "name": "@hosanna/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hosanna Live core: engine, data model, slide generation, importers, scripture parser. No Electron or Node server dependencies.",
   "type": "module",
   "main": "dist/index.js",

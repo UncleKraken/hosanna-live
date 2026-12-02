@@ -1,6 +1,7 @@
 /**
  * Demo content for a fresh library, so the app shows something on first run.
- * Only public-domain text is used here (Amazing Grace, John Newton, 1779).
+ * Only public-domain text is used here (Amazing Grace, John Newton, 1779,
+ * with the common traditional chords).
  * The real songbooks are imported separately.
  */
 import { importLyrics, newId, nowIso } from '@hosanna/core';
@@ -9,28 +10,28 @@ import type { Library } from './db.js';
 const AMAZING_GRACE = `Amazing Grace
 
 Verse 1
-Amazing grace! How sweet the sound
-That saved a wretch like me!
-I once was lost, but now am found;
-Was blind, but now I see.
+[G]Amazing [G7]grace! How [C]sweet the [G]sound
+That saved a wretch like [D]me!
+I [G]once was [G7]lost, but [C]now am [G]found;
+Was [Em]blind, but [D]now I [G]see.
 
 Verse 2
-'Twas grace that taught my heart to fear,
-And grace my fears relieved;
-How precious did that grace appear
-The hour I first believed.
+'Twas [G]grace that [G7]taught my [C]heart to [G]fear,
+And grace my fears re[D]lieved;
+How [G]precious [G7]did that [C]grace ap[G]pear
+The [Em]hour I [D]first be[G]lieved.
 
 Verse 3
-Through many dangers, toils and snares,
-I have already come;
-'Tis grace hath brought me safe thus far,
-And grace will lead me home.
+Through [G]many [G7]dangers, [C]toils and [G]snares,
+I have al[D]ready come;
+'Tis [G]grace hath [G7]brought me [C]safe thus [G]far,
+And [Em]grace will [D]lead me [G]home.
 
 Verse 4
-When we've been there ten thousand years,
-Bright shining as the sun,
-We've no less days to sing God's praise
-Than when we'd first begun.
+When [G]we've been [G7]there ten [C]thousand [G]years,
+Bright shining as the [D]sun,
+We've [G]no less [G7]days to [C]sing God's [G]praise
+Than [Em]when we'd [D]first be[G]gun.
 
 Words: John Newton`;
 
@@ -52,6 +53,8 @@ export function seedLibrary(library: Library): void {
     updatedAt: now,
     name: 'Demo service',
     items: [
+      { id: newId(), type: 'header', title: 'Before the service' },
+      { id: newId(), type: 'countdown', title: 'Service starts in', durationSec: 300 },
       { id: newId(), type: 'announcement', title: 'Welcome', text: 'Welcome\nMirë se vini' },
       { id: newId(), type: 'header', title: 'Worship' },
       { id: newId(), type: 'song', title: saved.title, refId: saved.id },

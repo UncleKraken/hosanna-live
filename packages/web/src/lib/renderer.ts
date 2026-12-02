@@ -7,7 +7,7 @@
  * change independently: moving to the next verse cross-fades only the text,
  * the background keeps playing.
  */
-import type { LiveState, SlideContent } from '@hosanna/core';
+import { defaultLook, type LiveState, type Look, type SlideContent } from '@hosanna/core';
 
 export type Profile = 'audience' | 'stage' | 'lower-third' | 'preview';
 
@@ -26,8 +26,16 @@ const H = 1080;
 const STYLE = `
 .hl-root{position:absolute;inset:0;overflow:hidden;background:transparent}
 .hl-canvas{position:absolute;left:50%;top:50%;width:${W}px;height:${H}px;transform-origin:0 0;overflow:hidden;
-  font-family:"Segoe UI","Helvetica Neue",Helvetica,Arial,"Noto Sans",sans-serif;color:#fff}
-.hl-layer{position:absolute;inset:0;transition:opacity var(--hl-fade,300ms) ease}
+  font-family:var(--hl-font);color:var(--hl-color,#fff)}
+.hl-layer{position:absolute;inset:0;transition:opacity var(--hl-fade,300ms) ease,transform var(--hl-fade,300ms) ease}
+.tr-rise .hl-content{transform:translateY(60px)}
+.tr-rise .hl-content.on{transform:none}
+.no-shadow .hl-lines,.no-shadow .hl-footer{text-shadow:none}
+.upper .hl-lines{text-transform:uppercase}
+.pos-bottom .hl-box{top:auto;height:360px;bottom:110px}
+.hl-countdown{font-size:300px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;text-shadow:0 4px 20px rgba(0,0,0,.8)}
+.hl-countdown-title{font-size:72px;font-weight:500;margin-bottom:30px;text-shadow:0 3px 12px rgba(0,0,0,.85)}
+.no-shadow .hl-countdown,.no-shadow .hl-countdown-title{text-shadow:none}
 .hl-bg{background:#000}
 .hl-bg video,.hl-bg img{width:100%;height:100%;object-fit:cover}
 .hl-content{opacity:0}
@@ -65,6 +73,23 @@ const STYLE = `
 .hl-stage-black.on{display:block}
 `;
 
+/** System font stacks only: the show must never wait for the internet. */
+export const FONT_STACKS: Record<Look['font'], string> = {
+  sans: '"Segoe UI","Helvetica Neue",Helvetica,Arial,"Noto Sans",sans-serif',
+  serif: 'Georgia,"Times New Roman",Cambria,"Noto Serif",serif',
+  rounded: '"Arial Rounded MT Bold","SF Pro Rounded",Nunito,"Varela Round","Segoe UI",sans-serif',
+  condensed: '"Arial Narrow","Roboto Condensed","Helvetica Neue Condensed","Segoe UI",sans-serif-condensed,sans-serif',
+};
+
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const mm = h ? String(m).padStart(2, '0') : String(m);
+  return `${h ? `${h}:` : ''}${mm}:${String(sec).padStart(2, '0')}`;
+}
+
 let styleInjected = false;
 
 export class Renderer {
@@ -82,6 +107,9 @@ export class Renderer {
   private stageBlack?: HTMLDivElement;
   private lastKey = '';
   private lastBg = '';
+  private lastLook = '';
+  private look: Look = defaultLook();
+  private countdownTimer?: ReturnType<typeof setInterval>;
   private resizeObserver: ResizeObserver;
   private clockTimer?: ReturnType<typeof setInterval>;
 
@@ -98,6 +126,7 @@ export class Renderer {
     this.root = el('div', `hl-root p-${opts.profile}`);
     this.canvas = el('div', 'hl-canvas');
     this.canvas.style.setProperty('--hl-fade', `${opts.fade ?? 300}ms`);
+    this.canvas.style.setProperty('--hl-font', FONT_STACKS.sans);
     this.bg = el('div', 'hl-layer hl-bg');
     this.buffers = [this.makeBuffer(), this.makeBuffer()];
     this.logo = el('div', 'hl-layer hl-logo');
@@ -142,13 +171,36 @@ export class Renderer {
 
   update(state: LiveState) {
     const { layers, live } = state;
+    // Look (font, colour, transition). A change re-fits the text.
+    const look = state.look ?? defaultLook();
+    const lookKey = JSON.stringify(look);
+    if (lookKey !== this.lastLook) {
+      this.lastLook = lookKey;
+      this.look = look;
+      const c = this.canvas;
+      c.style.setProperty('--hl-font', FONT_STACKS[look.font] ?? FONT_STACKS.sans);
+      c.style.setProperty('--hl-color', look.color);
+      if (this.opts.fade === undefined) c.style.setProperty('--hl-fade', `${look.transition === 'cut' ? 0 : look.transitionMs}ms`);
+      c.classList.toggle('no-shadow', !look.shadow);
+      c.classList.toggle('upper', look.uppercase);
+      c.classList.toggle('pos-bottom', look.position === 'bottom' && this.opts.profile !== 'stage');
+      c.classList.toggle('tr-rise', look.transition === 'rise');
+      this.lastKey = '';
+    }
     // Background
     const bgKey = JSON.stringify(layers.background);
     if (bgKey !== this.lastBg) {
       this.lastBg = bgKey;
       this.bg.replaceChildren();
       const b = layers.background;
-      this.bg.style.background = this.opts.profile === 'lower-third' ? 'transparent' : b.kind === 'color' ? b.color : '#000';
+      this.bg.style.background =
+        this.opts.profile === 'lower-third'
+          ? 'transparent'
+          : b.kind === 'color'
+            ? b.color
+            : b.kind === 'gradient'
+              ? `linear-gradient(160deg, ${b.from}, ${b.to})`
+              : '#000';
       if (b.kind === 'media' && this.opts.profile !== 'lower-third') {
         const m = b.mediaType === 'video' ? Object.assign(document.createElement('video'), { autoplay: true, loop: true, muted: true, playsInline: true }) : document.createElement('img');
         m.src = b.url;
@@ -188,7 +240,22 @@ export class Renderer {
     const footer = buf.children[1] as HTMLDivElement;
     box.replaceChildren();
     footer.textContent = content?.footer ?? '';
+    clearInterval(this.countdownTimer);
+    this.countdownTimer = undefined;
     if (!content) return;
+    if (content.countdown) {
+      const cd = content.countdown;
+      const title = (content.lines[content.languages[0]!] ?? []).join(' ');
+      if (title) box.append(Object.assign(el('div', 'hl-countdown-title'), { textContent: title }));
+      const clock = el('div', 'hl-countdown');
+      const tick = () => {
+        clock.textContent = formatCountdown(cd.to ? cd.to - (Date.now() + (this.opts.clockOffset?.() ?? 0)) : cd.seconds * 1000);
+      };
+      tick();
+      box.append(clock);
+      if (cd.to) this.countdownTimer = setInterval(tick, 250);
+      return;
+    }
     const langs = this.opts.profile === 'stage' ? content.languages.slice(0, 1) : content.languages.slice(0, 2);
     langs.forEach((lang, i) => {
       const block = el('div', `hl-lines${i > 0 ? ' secondary' : ''}`);
@@ -200,12 +267,14 @@ export class Renderer {
       }
       box.append(block);
     });
-    fitText(box, this.opts.profile === 'lower-third' ? 64 : this.opts.profile === 'stage' ? 110 : 96, 24);
+    const max = this.opts.profile === 'lower-third' ? 64 : this.opts.profile === 'stage' ? 110 : 96;
+    fitText(box, this.opts.profile === 'stage' ? max : Math.round(max * this.look.scale), 24);
   }
 
   destroy() {
     this.resizeObserver.disconnect();
     clearInterval(this.clockTimer);
+    clearInterval(this.countdownTimer);
     this.root.remove();
   }
 }

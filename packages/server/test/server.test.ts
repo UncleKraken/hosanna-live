@@ -156,3 +156,22 @@ describe('operator permissions', () => {
     expect(again.status).toBe(403);
   });
 });
+
+describe('media and look', () => {
+  it('stores uploaded backgrounds and remembers the look', async () => {
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+    const up = await fetch(base + '/api/media', { method: 'POST', body: png, headers: { 'content-type': 'image/png', authorization: `Bearer ${admin}` } });
+    expect(up.status).toBe(200);
+    const media = (await up.json()) as { url: string; mediaType: string };
+    expect(media.url).toMatch(/^\/media\/[0-9a-f]{24}\.png$/);
+    const got = await fetch(base + media.url);
+    expect(got.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await got.arrayBuffer()).equals(png)).toBe(true);
+    const anon = await fetch(base + '/api/media', { method: 'POST', body: png, headers: { 'content-type': 'image/png' } });
+    expect(anon.status).toBe(401);
+
+    server.engine.dispatch({ type: 'background.set', background: { kind: 'media', url: media.url, mediaType: 'image' } }, 'admin');
+    server.engine.dispatch({ type: 'look.set', look: { font: 'serif' } }, 'admin');
+    expect(server.library.getSetting<any>('look', {})).toMatchObject({ look: { font: 'serif' }, background: { url: media.url } });
+  });
+});

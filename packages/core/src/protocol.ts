@@ -4,7 +4,7 @@
  * / Companion integrations all send these same commands. Add commands freely;
  * never change the meaning of an existing one without bumping PROTOCOL_VERSION.
  */
-import type { LiveState } from './state.js';
+import type { Background, LiveState, Look } from './state.js';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -25,6 +25,9 @@ export type Command =
   | { type: 'bible.show'; reference: string; translations?: string[] }
   | { type: 'song.show'; songId: string; arrangementId?: string; slide?: number }
   | { type: 'text.show'; text: string; title?: string }
+  | { type: 'countdown.show'; seconds: number; title?: string }
+  | { type: 'look.set'; look: Partial<Look> }
+  | { type: 'background.set'; background: Background }
   | { type: 'layer.clear'; layer: LayerName | 'all' }
   | { type: 'output.black'; on?: boolean }
   | { type: 'output.logo'; on?: boolean }
@@ -32,6 +35,7 @@ export type Command =
   | { type: 'message.clear' }
   | { type: 'settings.languages'; languages: string[] }
   | { type: 'settings.translations'; translations: string[] }
+  | { type: 'settings.maxLines'; maxLines: number }
   | { type: 'history.undo' };
 
 export type CommandType = Command['type'];
@@ -51,6 +55,9 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'bible.show': OPERATE,
   'song.show': OPERATE,
   'text.show': OPERATE,
+  'countdown.show': OPERATE,
+  'look.set': OPERATE,
+  'background.set': OPERATE,
   'layer.clear': OPERATE,
   'output.black': OPERATE,
   'output.logo': OPERATE,
@@ -58,6 +65,7 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'message.clear': OPERATE,
   'settings.languages': OPERATE,
   'settings.translations': OPERATE,
+  'settings.maxLines': OPERATE,
   'history.undo': OPERATE,
 };
 

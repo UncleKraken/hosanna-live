@@ -2,7 +2,7 @@
   import { app, api } from './store.svelte';
   import { addToPlan } from './planActions';
 
-  let { onShown }: { onShown: () => void } = $props();
+  let { onShown = () => {}, onedit }: { onShown?: () => void; onedit?: (id: string) => void } = $props();
 
   type SongSummary = { id: string; title: string; firstLine?: string; songbooks: Array<{ book: string; number: string }> };
   let q = $state('');
@@ -43,7 +43,8 @@
           {#if s.firstLine}<div class="muted first">{s.firstLine}</div>{/if}
         </div>
         <div class="actions">
-          <button onclick={() => addToPlan({ type: 'song', title: s.title, refId: s.id })} aria-label={app.t('plan.addToPlan')}>＋</button>
+          {#if onedit}<button class="ghost" onclick={() => onedit(s.id)} aria-label={app.t('prepare.editSong')} title={app.t('prepare.editSong')}>✎</button>{/if}
+          <button onclick={() => addToPlan({ type: 'song', title: s.title, refId: s.id })} aria-label={app.t('plan.addToPlan')} title={app.t('plan.addToPlan')}>＋</button>
           <button class="primary" onclick={() => show(s.id)}>{app.t('songs.showNow')}</button>
         </div>
       </li>
@@ -56,7 +57,8 @@
   .list { list-style: none; padding: 0; margin: 0; }
   .song { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; padding: 10px 12px; }
   .title { font-weight: 600; }
-  .num { color: var(--accent); margin-right: 6px; }
+  .num { color: var(--chord); margin-right: 6px; }
+  .actions button { padding: 0 12px; }
   .first { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions { display: flex; gap: 6px; flex: none; }
 </style>

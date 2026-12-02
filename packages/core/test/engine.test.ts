@@ -107,4 +107,51 @@ describe('Engine', () => {
     engine.dispatch({ type: 'message.clear' });
     expect(engine.state.rev).toBe(0);
   });
+
+  it('validates and applies look and background changes', () => {
+    const { engine } = setup();
+    expect(engine.dispatch({ type: 'look.set', look: { font: 'serif', scale: 9, color: 'red' as string } }).ok).toBe(true);
+    expect(engine.state.look.font).toBe('serif');
+    expect(engine.state.look.scale).toBe(1.4);
+    expect(engine.state.look.color).toBe('#ffffff');
+    expect(engine.dispatch({ type: 'background.set', background: { kind: 'gradient', from: '#112233', to: '#445566' } }).ok).toBe(true);
+    expect(engine.state.layers.background).toEqual({ kind: 'gradient', from: '#112233', to: '#445566' });
+    const bad = engine.dispatch({ type: 'background.set', background: { kind: 'media', url: 'http://evil/x.png', mediaType: 'image' } });
+    expect(bad.ok).toBe(false);
+    expect(engine.dispatch({ type: 'look.set', look: { font: 'serif' } }, 'viewer').ok).toBe(false);
+  });
+
+  it('starts a countdown when it goes live', () => {
+    const { engine } = setup();
+    const before = Date.now();
+    expect(engine.dispatch({ type: 'countdown.show', seconds: 300, title: 'Service starts in' }).ok).toBe(true);
+    const cd = engine.state.live.content!.countdown!;
+    expect(cd.seconds).toBe(300);
+    expect(cd.to).toBeGreaterThanOrEqual(before + 300_000);
+    expect(engine.state.live.slides[0]!.countdownSec).toBe(300);
+    expect(engine.dispatch({ type: 'countdown.show', seconds: 0 }).ok).toBe(false);
+  });
+
+  it('carries chords for musicians and full text for thumbnails', () => {
+    const song = importLyrics('[Verse 1]\n[G]Amazing [C]grace\nHow [D]sweet the sound', { language: 'en' }).song;
+    const plan: Plan = { id: 'p', version: 1, createdAt: '', updatedAt: '', name: 'x', items: [{ id: 's', type: 'song', title: 't', refId: song.id }] };
+    const engine = new Engine({ getPlan: () => plan, getSong: () => song, getPassage: () => [] });
+    engine.dispatch({ type: 'plan.load', planId: 'p' });
+    engine.dispatch({ type: 'item.go', itemId: 's' });
+    expect(engine.state.live.content!.lines.en).toEqual(['Amazing grace', 'How sweet the sound']);
+    expect(engine.state.live.content!.chords).toEqual(['[G]Amazing [C]grace', 'How [D]sweet the sound']);
+    expect(engine.state.live.slides[0]!.text).toEqual(['Amazing grace', 'How sweet the sound']);
+    expect(engine.slidesForPlanItem('p', 's')).toHaveLength(1);
+  });
+
+  it('re-flows the live song when lines per slide changes', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'plan.load', planId: 'plan1' });
+    engine.dispatch({ type: 'item.go', itemId: 'i1' });
+    expect(engine.state.live.slides).toHaveLength(3);
+    expect(engine.dispatch({ type: 'settings.maxLines', maxLines: 2 }).ok).toBe(true);
+    expect(engine.state.live.slides).toHaveLength(4);
+    expect(engine.state.live.content!.lines.en).toEqual(['Line one', 'Line two']);
+    expect(engine.dispatch({ type: 'settings.maxLines', maxLines: 0 }).ok).toBe(false);
+  });
 });

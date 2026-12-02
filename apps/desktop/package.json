@@ -1,7 +1,7 @@
 {
   "name": "@hosanna/desktop",
   "productName": "Hosanna Live",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hosanna Live desktop app (Electron) for Windows and macOS.",
   "private": true,
   "main": "dist/main.cjs",

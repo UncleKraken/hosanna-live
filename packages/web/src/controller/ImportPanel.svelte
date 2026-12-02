@@ -3,7 +3,7 @@
   import { stripChords } from '@hosanna/core';
   import { app, api } from './store.svelte';
 
-  let { onShown }: { onShown: () => void } = $props();
+  let { onShown = () => {} }: { onShown?: () => void } = $props();
 
   type Result = { song: Song; confidence: number; needsReview: boolean; issues: Array<{ code: string; section?: number }>; orderSource: 'source' | 'generated'; saved: boolean };
   let text = $state('');
@@ -121,7 +121,7 @@
   h2 { margin: 4px 0 0; font-size: 18px; }
   .small { font-size: 14px; margin: 0; }
   .warn { color: #ffc46b; }
-  .order { color: var(--accent); }
+  .order { color: var(--chord); }
   .block { display: block; width: 100%; text-align: left; border-left: 6px solid; padding: 10px 12px; min-height: auto; }
   .kind { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 6px; margin-bottom: 6px; color: #fff; }
   .line { display: block; font-size: 15px; }

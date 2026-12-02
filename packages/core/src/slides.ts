@@ -15,6 +15,13 @@ export interface SlideContent {
   labelNumber?: number;
   /** Bottom line such as a Bible reference or copyright. */
   footer?: string;
+  /**
+   * Primary-language lines with inline ChordPro chords ("[G]Amazing [C]grace"),
+   * present only when the song has chords. Musicians' view shows these.
+   */
+  chords?: string[];
+  /** Countdown slide: counts down to this host time (ms since epoch). */
+  countdown?: { to: number; seconds: number };
 }
 
 export interface Slide extends SlideContent {
@@ -83,7 +90,9 @@ export function generateSongSlides(song: Song, opts: SlideOptions = {}): Slide[]
     const occurrence = seen.get(sectionId) ?? 0;
     seen.set(sectionId, occurrence + 1);
 
-    const primaryLines = (section.lines[primary] ?? []).map(stripChords).filter((l) => l !== '');
+    const rawPrimary = (section.lines[primary] ?? []).filter((l) => stripChords(l) !== '');
+    const primaryLines = rawPrimary.map(stripChords);
+    const hasChords = rawPrimary.some((l) => /\[[^\]]+\]/.test(l));
     const sizes = splitSizes(primaryLines.length, maxLines);
     let offset = 0;
     sizes.forEach((size, part) => {
@@ -105,6 +114,7 @@ export function generateSongSlides(song: Song, opts: SlideOptions = {}): Slide[]
         languages,
         labelKey: section.label ? undefined : `section.${section.kind}`,
         labelNumber: section.number,
+        ...(hasChords ? { chords: rawPrimary.slice(offset, offset + size) } : {}),
       });
       offset += size;
     });
