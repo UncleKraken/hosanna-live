@@ -4,7 +4,7 @@
 
 *Softuer falas dhe me burim të hapur për prezantime në kishë. Një kompjuter në kishë drejton ekranet; çdokush nga ekipi e kontrollon nga telefoni ose tableti përmes Wi-Fi-së, pa instaluar asgjë.*
 
-> Status: **prototype (v0.2)**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges. Not yet signed or released as an installer.
+> Status: **prototype (v0.2)**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges. Installers for Windows and Mac are on the [Releases page](https://github.com/UncleKraken/hosanna-live/releases) (not code-signed yet, see [Install](#install)).
 
 ![Live mode on the church computer](docs/screenshots/live.jpg)
 
@@ -42,6 +42,48 @@
 | Controllers | Any modern browser: Chrome on Android, Safari on iPhone/iPad, Edge/Chrome on Windows, Safari/Chrome on Mac. Can be added to the home screen like an app. |
 | Extra screens | Any browser (smart TV, second laptop) or OBS Browser Source. |
 
+## Install
+
+Download the newest version from the **[Releases page](https://github.com/UncleKraken/hosanna-live/releases/latest)**. Only the church computer needs it. Phones and tablets install nothing: they open the address shown in the app.
+
+| Computer | Download |
+| --- | --- |
+| Windows 10/11 | `Hosanna-Live-Setup-<version>.exe` (installs, adds Start menu and desktop shortcuts) |
+| Windows, no install | `Hosanna-Live-Portable-<version>.exe` (runs from a folder or USB stick) |
+| Mac, Intel or Apple Silicon, macOS 12 or newer | `Hosanna-Live-<version>-mac.dmg` |
+
+`SHA256SUMS.txt` on the same page lets you check the download is complete.
+
+### Windows
+
+1. Run `Hosanna-Live-Setup-<version>.exe`.
+2. The app is not code-signed yet, so Windows may show **"Windows protected your PC"**. Click **More info**, then **Run anyway**. This happens once.
+3. Accept the administrator prompt. The installer lets Hosanna Live through Windows Firewall on private (church/home) networks, so phones and tablets can connect straight away. It does not open anything on public networks.
+4. Open **Hosanna Live** from the Start menu or desktop.
+
+Using the portable version instead? Windows asks *"Allow access?"* the first time it runs: tick **Private networks** and click **Allow**, or phones will not be able to connect. Make sure the church Wi-Fi is set as a *Private* network in Windows settings.
+
+Uninstall from **Settings → Apps**. Your songs and settings stay in `%APPDATA%\Hosanna Live` (delete that folder to remove them too).
+
+### Mac
+
+1. Open `Hosanna-Live-<version>-mac.dmg` and drag **Hosanna Live** into **Applications**.
+2. Open Hosanna Live. Because it is not signed by Apple yet, macOS says it *cannot be opened* or *cannot check it for malicious software*. Click **Done** (or **OK**).
+3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Hosanna Live. Confirm with your password. This happens once. (On macOS 14 and older, *right-click → Open* also works.)
+4. If macOS asks to allow Hosanna Live to *find devices on your local network* or to *accept incoming connections*, click **Allow**. That is how phones and tablets reach it.
+
+If macOS ever says the app *is damaged*, it is the download quarantine, not a broken app. Run this once in Terminal, then open it again:
+
+```bash
+xattr -cr "/Applications/Hosanna Live.app"
+```
+
+Your songs and settings are kept in `~/Library/Application Support/Hosanna Live`.
+
+### Updating
+
+Download the new version and install it over the old one. Your songs, Bibles and settings are kept.
+
 ## Quick start (development)
 
 Requires Node.js 22.13 or newer.
@@ -69,7 +111,42 @@ npm test
 
 ### Building installers
 
-Installers for Windows (setup + portable) and macOS (universal .dmg) are built by GitHub Actions: open **Actions → Build desktop apps → Run workflow**, then download the files from the finished run. Builds are not code-signed yet, so Windows shows "Windows protected your PC" (choose *More info → Run anyway*) and macOS needs *right-click → Open* the first time.
+Installers are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) on real Windows and macOS machines:
+
+- **Make a release:** push a version tag, for example `git tag v0.3.0 && git push origin v0.3.0` (or create a Release with a new `v…` tag on GitHub). The workflow builds the Windows setup, the Windows portable app and the macOS universal `.dmg`, and attaches them with a `SHA256SUMS.txt` to the GitHub Release for that tag. The version number in the apps comes from the tag. Tags with a dash, like `v0.3.0-beta.1`, become pre-releases.
+- **Test build without a release:** **Actions → Build desktop apps → Run workflow**, then download the files under *Artifacts* on the finished run.
+
+To build on your own computer: `npm install`, then `npm run build` and `npm run dist:win -w @hosanna/desktop` on Windows or `npm run dist:mac -w @hosanna/desktop` on a Mac. Files appear in `apps/desktop/release/`. Packaging settings are in [`apps/desktop/electron-builder.config.cjs`](apps/desktop/electron-builder.config.cjs).
+
+### Code signing (optional, not set up yet)
+
+Unsigned builds work, but people see the one-time warnings described under [Install](#install). Signing removes them. Nothing needs to change in the code: add the secrets below under **Settings → Secrets and variables → Actions** and the next release is signed automatically.
+
+**macOS: Apple Developer Program** (about **US$99 per year**; registered non-profits can [ask Apple for a fee waiver](https://developer.apple.com/support/membership-fee-waivers/) in some countries).
+
+1. Enroll as an individual or organization, then create a **Developer ID Application** certificate and export it from Keychain as a `.p12` file with a password.
+2. Create an [app-specific password](https://support.apple.com/en-us/102654) for your Apple ID (used for notarization).
+3. Add these secrets:
+
+| Secret | Value |
+| --- | --- |
+| `MAC_CERT_P12_BASE64` | The `.p12` file, base64-encoded (`base64 -i cert.p12 \| pbcopy`) |
+| `MAC_CERT_PASSWORD` | The `.p12` password |
+| `APPLE_ID` | Your Apple ID email |
+| `APPLE_APP_SPECIFIC_PASSWORD` | The app-specific password |
+| `APPLE_TEAM_ID` | Your 10-character Team ID (developer.apple.com → Membership) |
+
+With these the `.dmg` is signed and notarized, and Macs open it with no warning.
+
+**Windows: a code-signing certificate.** Since 2023, new certificates must live on a hardware token or a cloud signing service, so they cannot simply be stored as a file in GitHub. The practical options are:
+
+| Option | Cost | Notes |
+| --- | --- | --- |
+| [SignPath Foundation](https://signpath.org/) | **Free** for open-source projects | Best fit for Hosanna Live. Apply with the GitHub repo; they sign releases built by GitHub Actions. |
+| [Azure Trusted Signing](https://learn.microsoft.com/azure/trusted-signing/) | About US$10 per month | Cheapest paid option, but only for organizations and individuals in certain countries; check if yours is eligible. |
+| OV certificate from a certificate authority (Sectigo, SSL.com, Certum…) | About US$100–400 per year | Comes on a USB token or the CA's cloud signer. Certum has a cheaper open-source developer certificate. |
+
+Signing builds trust with Windows SmartScreen over time; the warning fades as more people download the signed app. Any of the services above needs one small extra step in the workflow, added once the account exists. If you have an older certificate that can be exported as a `.pfx`/`.p12` file, it works today: add it as `WIN_CERT_P12_BASE64` (base64) and `WIN_CERT_PASSWORD`.
 
 ## How it is built
 
