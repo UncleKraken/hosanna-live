@@ -37,6 +37,7 @@ import { BibleStore } from './bible.js';
 import { ConflictError, Library } from './db.js';
 import { seedLibrary } from './seed.js';
 import { installBundledBibles } from './bundled.js';
+import { installBundledSongbooks } from './songbooks.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -47,7 +48,7 @@ export interface HostOptions {
   host?: string;
   /** Allow output and stage pages without pairing (read-only). Default true. */
   publicOutputs?: boolean;
-  /** Folder with bundled Bibles (resources/bibles), installed on first start. */
+  /** Folder with bundled Bibles and songbooks (resources/bibles, resources/songbooks), installed on first start. */
   resourcesDir?: string;
   /** Seed demo content into an empty library. Default true. */
   seed?: boolean;
@@ -80,6 +81,7 @@ export class HostServer {
     this.bibles = new BibleStore(join(opts.dataDir, 'bibles'));
     if (opts.resourcesDir) installBundledBibles(this.bibles, join(opts.resourcesDir, 'bibles'));
     if (opts.seed !== false) seedLibrary(this.library);
+    if (opts.resourcesDir) installBundledSongbooks(this.library, join(opts.resourcesDir, 'songbooks'));
     this.auth = new Auth(this.library);
 
     const settings = this.library.getSetting('live', {
