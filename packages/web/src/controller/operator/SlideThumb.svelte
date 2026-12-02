@@ -10,6 +10,8 @@
     next = false,
     selected = false,
     countdownSec = undefined,
+    image = undefined,
+    imageOnly = false,
     onclick,
   }: {
     text: string[];
@@ -20,16 +22,21 @@
     next?: boolean;
     selected?: boolean;
     countdownSec?: number;
+    /** Picture of an imported presentation slide. */
+    image?: string;
+    /** The picture is the whole slide: do not draw the text over it. */
+    imageOnly?: boolean;
     onclick: () => void;
   } = $props();
 </script>
 
 <button class="thumb" class:live class:next class:selected {onclick} aria-current={live ? 'true' : undefined} aria-label="{label} {num}: {text[0] ?? ''}">
-  <div class="screen">
+  <div class="screen" class:pic={!!image}>
+    {#if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
     {#if countdownSec}
       <div class="cd">{formatCountdown(countdownSec * 1000)}</div>
     {/if}
-    <div class="txt">{#each text as line, i (i)}<span>{line}</span>{/each}</div>
+    {#if !imageOnly}<div class="txt">{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
     {#if live}<span class="tag live-tag">LIVE</span>{:else if next}<span class="tag next-tag">NEXT</span>{/if}
   </div>
   <div class="strip" style="background: {color}">
@@ -69,6 +76,10 @@
   }
   .txt { display: flex; flex-direction: column; align-items: center; text-align: center; font-weight: 600; line-height: 1.3; font-size: clamp(10px, 5.6cqw, 19px); overflow: hidden; }
   .txt span { display: block; }
+  .screen.pic { background: #000; }
+  .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .screen img.contain { object-fit: contain; }
+  .screen.pic .txt { position: relative; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
   .cd { font-size: clamp(18px, 16cqw, 54px); font-weight: 700; font-variant-numeric: tabular-nums; }
   .tag { position: absolute; top: 7px; left: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; border-radius: 5px; padding: 2px 7px; }
   .live-tag { background: var(--live); color: #fff; }

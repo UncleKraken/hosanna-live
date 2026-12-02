@@ -126,6 +126,10 @@
         {/if}
         {#if view === 'preacher'}
           <div class="clock" aria-label={app.t('remote.clock')}>{clock}</div>
+          {#if live?.content?.notes}
+            <div class="cap">{app.t('remote.slideNotes')}</div>
+            <p class="notes">{live.content.notes}</p>
+          {/if}
           {#if item?.notes}
             <div class="cap">{app.t('remote.notes')}</div>
             <p class="notes">{item.notes}</p>

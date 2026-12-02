@@ -5,10 +5,20 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "bin": { "hosanna-server": "dist/cli.js" },
-  "scripts": { "build": "tsc -b" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "hosanna-server": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
   "dependencies": {
+    "@fastify/multipart": "^9.4.0",
     "@fastify/static": "^8.2.0",
     "@fastify/websocket": "^11.0.0",
     "@hosanna/core": "0.2.0",

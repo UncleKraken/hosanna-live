@@ -51,7 +51,7 @@ export interface LyricsImportResult {
 
 export const REVIEW_THRESHOLD = 0.75;
 
-interface Label {
+export interface Label {
   kind: SectionKind;
   number?: number;
   /** "Chorus x2" / "(Refren 2 herë)" */
@@ -71,17 +71,22 @@ const LABEL_WORDS: Array<[SectionKind, string[]]> = [
   ['ending', ['ending', 'end', 'fund', 'fundi', 'mbyllja', 'perfundim']],
 ];
 
-const CHORD_TOKEN = /^\(?[A-H](?:#|b)?(?:maj|min|m|sus|dim|aug|add|M)?\d{0,2}(?:sus\d|add\d|b\d|#\d)*(?:\/[A-H](?:#|b)?)?\)?$/;
+export const CHORD_TOKEN = /^\(?[A-H](?:#|b)?(?:maj|min|m|sus|dim|aug|add|M)?\d{0,2}(?:sus\d|add\d|b\d|#\d)*(?:\/[A-H](?:#|b)?)?\)?$/;
 
-function isChordLine(line: string): boolean {
+export function isChordLine(line: string): boolean {
   const tokens = line.trim().split(/\s+/).filter((t) => t !== '|' && t !== '-');
   if (tokens.length === 0) return false;
   return tokens.every((t) => CHORD_TOKEN.test(t));
 }
 
-/** Parse a label line such as "[Verse 1]", "Strofa 2:", "Refren x2", "(Chorus)", "V1". */
-export function parseLabel(raw: string): Label | null {
-  let s = raw.trim();
+/**
+ * Parse a label line such as "[Verse 1]", "Strofa 2:", "Refren x2", "(Chorus)", "V1".
+ * `lenient` accepts single-letter codes without brackets ("C", "B"): use it
+ * for group names that are known to be labels (ProPresenter groups,
+ * OpenSong / OpenLyrics codes), never for lines of pasted text.
+ */
+export function parseLabel(raw: string, lenient = false): Label | null {
+  let s = raw.trim().replace(/[_]+/g, ' ');
   if (s.length === 0 || s.length > 40) return null;
   s = s.replace(/^[[({<*#]+|[\])}>*:.\-–]+$/g, '').trim();
   s = s.replace(/[\])}>]+\s*$/, '').trim();
@@ -98,7 +103,7 @@ export function parseLabel(raw: string): Label | null {
       const re = new RegExp(`^${w.replace(/ /g, '\\s?')}\\s?(\\d{1,2})?$`);
       const m = f.match(re);
       if (!m) continue;
-      if (w.length === 1 && !m[1] && !/^[[(]/.test(raw.trim())) continue;
+      if (w.length === 1 && !m[1] && !lenient && !/^[[(]/.test(raw.trim())) continue;
       return { kind, number: m[1] ? Number(m[1]) : undefined, repeat };
     }
   }
@@ -147,7 +152,7 @@ export function mergeChords(chordLine: string, lyric: string): string {
 function preprocess(text: string): string[] {
   return repairMojibake(text)
     .replace(/\r\n?/g, '\n')
-    .replace(/ /g, ' ')
+    .replace(/\u00a0/g, ' ')
     .replace(/\t/g, '    ')
     .split('\n')
     .map((l) => l.replace(/\s+$/, ''));
@@ -343,31 +348,7 @@ export function importLyrics(text: string, opts: LyricsImportOptions = {}): Lyri
   }
 
   // ---- 4. arrangement ----------------------------------------------------
-  const chorus = sections.find((s) => s.kind === 'chorus');
-  const verses = sections.filter((s) => s.kind === 'verse');
-  const chorusPlays = order.filter((id) => id === chorus?.id).length;
-  let orderSource: 'source' | 'generated' = 'source';
-  let defaultOrder = order;
-  if (chorus && verses.length >= 2 && chorusPlays <= 1) {
-    // Source lists the chorus once: build the usual order V1 C V2 C ... B C C.
-    orderSource = 'generated';
-    defaultOrder = [];
-    const pre = sections.find((s) => s.kind === 'prechorus');
-    for (const s of sections) {
-      if (s.kind === 'chorus' || s.kind === 'prechorus') continue;
-      if (s.kind === 'verse') {
-        defaultOrder.push(s.id);
-        if (pre) defaultOrder.push(pre.id);
-        defaultOrder.push(chorus.id);
-      } else if (s.kind === 'bridge') {
-        defaultOrder.push(s.id, chorus.id, chorus.id);
-      } else defaultOrder.push(s.id);
-    }
-  }
-  const arrangements: Arrangement[] = [{ id: newId(), name: 'Default', order: defaultOrder }];
-  if (chorus && verses[0] && defaultOrder.length > 4) {
-    arrangements.push({ id: newId(), name: 'Short', order: [verses[0].id, chorus.id, chorus.id] });
-  }
+  const { arrangements, orderSource } = autoArrange(sections, order);
 
   // ---- 5. confidence -----------------------------------------------------
   let confidence = 1;
@@ -422,6 +403,44 @@ export function importLyrics(text: string, opts: LyricsImportOptions = {}): Lyri
   return { song, confidence, needsReview: confidence < REVIEW_THRESHOLD, issues, orderSource };
 }
 
+/**
+ * Build the arrangements from the play order found in the source. When the
+ * source lists the chorus only once (the usual way songs are printed), the
+ * usual order V1 C V2 C ... B C C is generated instead. A "Short" arrangement
+ * (V1 C C) is added for long songs.
+ */
+export function autoArrange(
+  sections: Section[],
+  order: string[],
+  opts: { explicit?: boolean } = {},
+): { arrangements: Arrangement[]; orderSource: 'source' | 'generated' } {
+  const chorus = sections.find((s) => s.kind === 'chorus');
+  const verses = sections.filter((s) => s.kind === 'verse');
+  const chorusPlays = order.filter((id) => id === chorus?.id).length;
+  let orderSource: 'source' | 'generated' = 'source';
+  let defaultOrder = order.length ? order : sections.map((s) => s.id);
+  if (!opts.explicit && chorus && verses.length >= 2 && chorusPlays <= 1) {
+    orderSource = 'generated';
+    defaultOrder = [];
+    const pre = sections.find((s) => s.kind === 'prechorus');
+    for (const s of sections) {
+      if (s.kind === 'chorus' || s.kind === 'prechorus') continue;
+      if (s.kind === 'verse') {
+        defaultOrder.push(s.id);
+        if (pre) defaultOrder.push(pre.id);
+        defaultOrder.push(chorus.id);
+      } else if (s.kind === 'bridge') {
+        defaultOrder.push(s.id, chorus.id, chorus.id);
+      } else defaultOrder.push(s.id);
+    }
+  }
+  const arrangements: Arrangement[] = [{ id: newId(), name: 'Default', order: defaultOrder }];
+  if (chorus && verses[0] && defaultOrder.length > 4) {
+    arrangements.push({ id: newId(), name: 'Short', order: [verses[0].id, chorus.id, chorus.id] });
+  }
+  return { arrangements, orderSource };
+}
+
 function firstLyricLine(sections: Section[], lang: string): string | undefined {
   const l = sections[0]?.lines[lang]?.[0];
   return l?.replace(/\[[^\]]*\]/g, '').replace(/[,.;:!?]+$/, '').trim();
@@ -431,7 +450,7 @@ function firstLyricLine(sections: Section[], lang: string): string | undefined {
 // of them without it suggests the text was typed without the diaeresis.
 // Flag only, never change silently.
 const USUALLY_WITH_E = new Set(['eshte', 'zemer', 'kenge', 'perendi', 'jete', 'gezim', 'nje', 'qe', 'te', 'per']);
-function looksAlbanianWithMissingDiaeresis(lines: string[]): boolean {
+export function looksAlbanianWithMissingDiaeresis(lines: string[]): boolean {
   const text = lines.join(' ');
   if (/[ëË]/.test(text)) return false;
   const words = text.toLowerCase().split(/[^a-zç]+/);

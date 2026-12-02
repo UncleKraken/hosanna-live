@@ -38,6 +38,8 @@ const STYLE = `
 .no-shadow .hl-countdown,.no-shadow .hl-countdown-title{text-shadow:none}
 .hl-bg{background:#000}
 .hl-bg video,.hl-bg img{width:100%;height:100%;object-fit:cover}
+.hl-slide-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.hl-slide-img.cover{object-fit:cover}
 .hl-content{opacity:0}
 .hl-content.on{opacity:1}
 .hl-box{position:absolute;left:120px;right:120px;top:90px;bottom:150px;display:flex;flex-direction:column;
@@ -239,6 +241,7 @@ export class Renderer {
     const box = buf.children[0] as HTMLDivElement;
     const footer = buf.children[1] as HTMLDivElement;
     box.replaceChildren();
+    buf.querySelector('.hl-slide-img')?.remove();
     footer.textContent = content?.footer ?? '';
     clearInterval(this.countdownTimer);
     this.countdownTimer = undefined;
@@ -256,6 +259,17 @@ export class Renderer {
       if (cd.to) this.countdownTimer = setInterval(tick, 250);
       return;
     }
+    // Imported presentation slide: the picture is the slide, or a background under the text.
+    const img = content.image;
+    const lowerThird = this.opts.profile === 'lower-third';
+    if (img && !lowerThird && (img.cover || this.opts.profile !== 'stage' || !(content.lines[content.languages[0]!] ?? []).length)) {
+      const pic = el('img', `hl-slide-img${img.cover ? ' cover' : ''}`);
+      pic.src = img.url;
+      pic.alt = '';
+      buf.insertBefore(pic, box);
+      if (!img.cover && this.opts.profile !== 'stage') return;
+    }
+    if (img && !img.cover && lowerThird) return;
     const langs = this.opts.profile === 'stage' ? content.languages.slice(0, 1) : content.languages.slice(0, 2);
     langs.forEach((lang, i) => {
       const block = el('div', `hl-lines${i > 0 ? ' secondary' : ''}`);

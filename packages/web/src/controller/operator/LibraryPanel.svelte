@@ -10,6 +10,10 @@
 
   type Tab = 'songs' | 'bible' | 'text' | 'countdown' | 'import';
   let tab = $state<Tab>('songs');
+  // Files dropped anywhere on the window open the import tab.
+  $effect(() => {
+    if (app.droppedFiles?.length) tab = 'import';
+  });
   const tabs: Array<{ id: Tab; icon: string; key: string }> = [
     { id: 'songs', icon: '♪', key: 'tab.songs' },
     { id: 'bible', icon: '✝', key: 'tab.bible' },

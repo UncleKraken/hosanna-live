@@ -75,7 +75,9 @@ class AppStore {
   mode = $state<'live' | 'prepare'>('live');
   t = $derived<Translator>(createTranslator(this.locale));
   /** Bumped when the host says the library changed, so lists reload. */
-  libraryVersion = $state({ songs: 0, plans: 0, bibles: 0 });
+  libraryVersion = $state({ songs: 0, plans: 0, bibles: 0, presentations: 0 });
+  /** Files dropped anywhere on the operator screen, waiting for the import panel. */
+  droppedFiles = $state.raw<File[] | null>(null);
   toast = $state<string | null>(null);
   conn: Connection | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -208,6 +210,19 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'error', data);
   return data as T;
+}
+
+/** Fetch from the host API with this device's token, returning the raw response (files, PDFs). */
+export async function apiRaw(path: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { ...(app.token ? { authorization: `Bearer ${app.token}` } : {}), ...(init.headers ?? {}) },
+  });
+  if (res.status === 401) {
+    app.logout();
+    throw new ApiError(401, 'unauthorized');
+  }
+  return res;
 }
 
 export class ApiError extends Error {
