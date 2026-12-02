@@ -2,8 +2,9 @@
 #
 #  - Push a tag like v0.2.0 (or publish a GitHub Release with that tag) and the
 #    installers are built and attached to the Release on GitHub, ready to download.
-#  - "Run workflow" on the Actions tab builds them as a test, without a Release;
-#    download them from the finished run's "Artifacts".
+#  - "Run workflow" on the Actions tab (or a pull request that changes the
+#    packaging) builds them as a test, without a Release; download them from
+#    the finished run's "Artifacts".
 #
 # The version in the installers comes from the tag (v0.3.0 -> 0.3.0).
 # Code signing is optional: add the secrets listed in the README ("Code signing")
@@ -14,13 +15,18 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+  # Test-build the installers when a pull request changes the packaging.
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
