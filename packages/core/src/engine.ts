@@ -1,0 +1,563 @@
+/**
+ * The core engine: the single authority over live state.
+ *
+ * Clients send commands; the engine validates the sender's role, applies the
+ * command, increments the revision and emits a patch with only the top-level
+ * keys that changed. Commands are applied in arrival order by one authority,
+ * so two operators pressing "next" together move exactly one slide each,
+ * never overwriting each other (design doc section 5).
+ *
+ * The engine has no I/O: content comes in through a ContentSource, and
+ * changes go out through listeners. The server, tests and any future host
+ * (headless box, Raspberry Pi) drive the same engine.
+ */
+import { newId } from './ids.js';
+import type { Plan, PlanItem, Song } from './model.js';
+import { canSend, type Command, type ErrorCode, type Role } from './protocol.js';
+import { generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
+import {
+  initialState,
+  sanitizeBackground,
+  sanitizeLook,
+  type Background,
+  type LiveState,
+  type Look,
+  type OutputInfo,
+  type SlideSummary,
+} from './state.js';
+import { formatReference, parseReference, refToString, type ScriptureRef } from './bible/reference.js';
+
+export interface PassageVerse {
+  chapter: number;
+  verse: number;
+  text: string;
+}
+
+export interface PassageTranslation {
+  id: string;
+  abbreviation: string;
+  language: string;
+  verses: PassageVerse[];
+}
+
+export interface ContentSource {
+  getPlan(id: string): Plan | undefined;
+  getSong(id: string): Song | undefined;
+  getPassage(ref: ScriptureRef, translations: string[]): PassageTranslation[];
+}
+
+export type DispatchResult = { ok: true; rev: number } | { ok: false; code: ErrorCode; message?: string };
+
+export interface Patch {
+  rev: number;
+  baseRev: number;
+  changes: Partial<LiveState>;
+}
+
+type Listener = (patch: Patch, state: LiveState) => void;
+
+/** Commands that change what is on screen are recorded for undo and the show log. */
+const UNDOABLE = new Set<Command['type']>([
+  'item.go', 'item.next', 'item.prev', 'slide.next', 'slide.prev', 'slide.go', 'bible.show', 'song.show',
+  'text.show', 'countdown.show', 'look.set', 'background.set', 'layer.clear', 'output.black', 'output.logo', 'message.show', 'message.clear', 'plan.load',
+  'plan.unload',
+]);
+
+const HISTORY_LIMIT = 100;
+
+export interface ShowLogEntry {
+  at: number;
+  role: Role;
+  cmd: Command;
+}
+
+export class Engine {
+  private s: LiveState = initialState();
+  /** State being built by the command in progress (settings apply to it). */
+  private working: LiveState | null = null;
+  private listeners = new Set<Listener>();
+  private plan: Plan | null = null;
+  /** Items shown without being in the plan (quick Bible lookup, song search). */
+  private adhoc = new Map<string, PlanItem>();
+  private slideCache = new Map<string, Slide[]>();
+  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices'>> = [];
+  readonly log: ShowLogEntry[] = [];
+
+  constructor(
+    private source: ContentSource,
+    opts: { languages?: string[]; translations?: string[]; maxLines?: number; look?: Partial<Look>; background?: Background } = {},
+  ) {
+    this.s.settings.languages = opts.languages ?? [];
+    this.s.settings.translations = opts.translations ?? [];
+    if (opts.maxLines && opts.maxLines >= 1 && opts.maxLines <= 8) this.s.settings.maxLines = Math.round(opts.maxLines);
+    if (opts.look) this.s.look = sanitizeLook(opts.look);
+    const bg = sanitizeBackground(opts.background);
+    if (bg) this.s.layers.background = bg;
+  }
+
+  get state(): LiveState {
+    return this.s;
+  }
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  dispatch(cmd: Command, role: Role = 'operator'): DispatchResult {
+    if (!cmd || typeof cmd !== 'object' || typeof (cmd as { type?: unknown }).type !== 'string') {
+      return { ok: false, code: 'bad-request', message: 'command.type missing' };
+    }
+    if (!canSend(role, cmd.type)) return { ok: false, code: 'forbidden', message: cmd.type };
+
+    const before = this.s;
+    const next: LiveState = structuredClone(before);
+    if (UNDOABLE.has(cmd.type)) this.pushHistory(before);
+    let result: true | { code: ErrorCode; message?: string };
+    try {
+      this.working = next;
+      result = this.apply(next, cmd);
+    } catch (err) {
+      result = { code: 'internal', message: err instanceof Error ? err.message : String(err) };
+    } finally {
+      this.working = null;
+    }
+    if (result !== true) {
+      if (UNDOABLE.has(cmd.type)) this.history.pop();
+      return { ok: false, ...result };
+    }
+    this.log.push({ at: Date.now(), role, cmd });
+    if (this.log.length > 10_000) this.log.splice(0, this.log.length - 10_000);
+    this.commit(before, next);
+    return { ok: true, rev: this.s.rev };
+  }
+
+  /** Host-only: the desktop shell reports which outputs exist. */
+  setOutputs(outputs: OutputInfo[]): void {
+    const next = structuredClone(this.s);
+    next.outputs = outputs;
+    this.commit(this.s, next);
+  }
+
+  /** Host-only: number of connected controller devices. */
+  setDevices(count: number): void {
+    if (count === this.s.devices) return;
+    const next = structuredClone(this.s);
+    next.devices = count;
+    this.commit(this.s, next);
+  }
+
+  /** Slides of an item in the loaded plan, for previews in Prepare mode. */
+  slidesForPlanItem(planId: string, itemId: string): Slide[] | undefined {
+    const plan = this.plan?.id === planId ? this.plan : this.source.getPlan(planId);
+    const item = plan?.items.find((i) => i.id === itemId);
+    if (!item) return undefined;
+    // Items of a plan that is not loaded must not pollute the cache.
+    return this.plan?.id === planId ? this.slidesFor(item) : this.buildSlides(item);
+  }
+
+  /** Library content changed (song edited, plan saved): re-resolve what is live. */
+  refresh(changed?: { planId?: string; songId?: string }): void {
+    const next = structuredClone(this.s);
+    this.slideCache.clear();
+    if (this.plan && (!changed || changed.planId === this.plan.id)) {
+      const plan = this.source.getPlan(this.plan.id);
+      if (plan) {
+        this.plan = plan;
+        next.plan = summarizePlan(plan);
+      }
+    }
+    if (next.live.itemId) this.resolveLive(next, next.live.itemId, next.live.slideIndex);
+    this.commit(this.s, next);
+  }
+
+  // ---------------------------------------------------------------------
+
+  private apply(s: LiveState, cmd: Command): true | { code: ErrorCode; message?: string } {
+    switch (cmd.type) {
+      case 'plan.load': {
+        const plan = this.source.getPlan(cmd.planId);
+        if (!plan) return { code: 'not-found', message: 'plan' };
+        this.plan = plan;
+        this.slideCache.clear();
+        s.plan = summarizePlan(plan);
+        s.preview = { itemId: plan.items[0]?.id ?? null, slideIndex: 0 };
+        return true;
+      }
+      case 'plan.unload':
+        this.plan = null;
+        s.plan = null;
+        s.preview = { itemId: null, slideIndex: 0 };
+        return true;
+      case 'item.go': {
+        if (!this.findItem(cmd.itemId)) return { code: 'not-found', message: 'item' };
+        this.resolveLive(s, cmd.itemId, cmd.slide ?? 0);
+        this.advancePreview(s);
+        return true;
+      }
+      case 'item.next':
+      case 'item.prev': {
+        const items = this.plan?.items.filter((i) => i.type !== 'header') ?? [];
+        if (items.length === 0) return { code: 'not-found', message: 'plan' };
+        const idx = items.findIndex((i) => i.id === s.live.itemId);
+        const target = cmd.type === 'item.next' ? (idx < 0 ? 0 : idx + 1) : idx - 1;
+        const item = items[target];
+        if (!item) return true; // at either end: stay
+        this.resolveLive(s, item.id, 0);
+        this.advancePreview(s);
+        return true;
+      }
+      case 'slide.next':
+      case 'slide.prev': {
+        if (!s.live.itemId) {
+          if (cmd.type === 'slide.next' && s.preview.itemId) {
+            this.resolveLive(s, s.preview.itemId, s.preview.slideIndex);
+            this.advancePreview(s);
+          }
+          return true;
+        }
+        const delta = cmd.type === 'slide.next' ? 1 : -1;
+        const target = s.live.slideIndex + delta;
+        if (target >= 0 && target < s.live.slides.length) {
+          this.resolveLive(s, s.live.itemId, target);
+          s.layers.contentVisible = true;
+        } else if (target >= s.live.slides.length) {
+          // End of item: continue into the next plan item, like PowerPoint.
+          return this.apply(s, { type: 'item.next' });
+        } else if (target < 0 && this.plan) {
+          const items = this.plan.items.filter((i) => i.type !== 'header');
+          const idx = items.findIndex((i) => i.id === s.live.itemId);
+          const prev = items[idx - 1];
+          if (prev) this.resolveLive(s, prev.id, this.slidesFor(prev).length - 1);
+        }
+        return true;
+      }
+      case 'slide.go': {
+        if (!s.live.itemId) return { code: 'not-found', message: 'live item' };
+        if (!Number.isInteger(cmd.index) || cmd.index < 0 || cmd.index >= s.live.slides.length) {
+          return { code: 'bad-request', message: 'index' };
+        }
+        this.resolveLive(s, s.live.itemId, cmd.index);
+        s.layers.contentVisible = true;
+        return true;
+      }
+      case 'preview.set':
+        if (!this.findItem(cmd.itemId)) return { code: 'not-found', message: 'item' };
+        s.preview = { itemId: cmd.itemId, slideIndex: cmd.slide ?? 0 };
+        return true;
+      case 'bible.show': {
+        const parsed = parseReference(cmd.reference);
+        if (!parsed.ref) return { code: 'bad-request', message: 'reference' };
+        const translations = cmd.translations?.length ? cmd.translations : s.settings.translations;
+        const item: PlanItem = {
+          id: `adhoc:${newId()}`,
+          type: 'scripture',
+          title: formatReference(parsed.ref, 'en'),
+          reference: refToString(parsed.ref),
+          translations,
+        };
+        if (this.slidesFor(item).length === 0) return { code: 'not-found', message: 'verses' };
+        this.addAdhoc(item);
+        this.resolveLive(s, item.id, 0);
+        return true;
+      }
+      case 'song.show': {
+        const song = this.source.getSong(cmd.songId);
+        if (!song) return { code: 'not-found', message: 'song' };
+        const item: PlanItem = {
+          id: `adhoc:${newId()}`,
+          type: 'song',
+          title: song.title,
+          refId: song.id,
+          arrangementId: cmd.arrangementId,
+        };
+        this.addAdhoc(item);
+        this.resolveLive(s, item.id, cmd.slide ?? 0);
+        return true;
+      }
+      case 'text.show': {
+        if (!cmd.text?.trim()) return { code: 'bad-request', message: 'text' };
+        const item: PlanItem = { id: `adhoc:${newId()}`, type: 'custom', title: cmd.title ?? '', text: cmd.text };
+        this.addAdhoc(item);
+        this.resolveLive(s, item.id, 0);
+        return true;
+      }
+      case 'countdown.show': {
+        const seconds = Math.round(Number(cmd.seconds));
+        if (!Number.isFinite(seconds) || seconds < 1 || seconds > 24 * 3600) return { code: 'bad-request', message: 'seconds' };
+        const item: PlanItem = { id: `adhoc:${newId()}`, type: 'countdown', title: cmd.title ?? '', durationSec: seconds };
+        this.addAdhoc(item);
+        this.resolveLive(s, item.id, 0);
+        return true;
+      }
+      case 'look.set':
+        s.look = sanitizeLook(cmd.look, s.look);
+        return true;
+      case 'background.set': {
+        const bg = sanitizeBackground(cmd.background);
+        if (!bg) return { code: 'bad-request', message: 'background' };
+        s.layers.background = bg;
+        return true;
+      }
+      case 'layer.clear':
+        if (cmd.layer === 'content' || cmd.layer === 'all') s.layers.contentVisible = false;
+        if (cmd.layer === 'message' || cmd.layer === 'all') s.layers.message = null;
+        if (cmd.layer === 'background' || cmd.layer === 'all') s.layers.background = { kind: 'color', color: '#000000' };
+        if (cmd.layer === 'all') {
+          s.layers.logo = false;
+          s.layers.black = false;
+        }
+        return true;
+      case 'output.black':
+        s.layers.black = cmd.on ?? !s.layers.black;
+        return true;
+      case 'output.logo':
+        s.layers.logo = cmd.on ?? !s.layers.logo;
+        return true;
+      case 'message.show':
+        if (!cmd.text?.trim()) return { code: 'bad-request', message: 'text' };
+        s.layers.message = cmd.text.trim().slice(0, 300);
+        return true;
+      case 'message.clear':
+        s.layers.message = null;
+        return true;
+      case 'settings.languages':
+        if (!Array.isArray(cmd.languages)) return { code: 'bad-request' };
+        s.settings.languages = cmd.languages.filter((l) => typeof l === 'string').slice(0, 2);
+        this.slideCache.clear();
+        if (s.live.itemId) this.resolveLive(s, s.live.itemId, s.live.slideIndex);
+        return true;
+      case 'settings.translations':
+        if (!Array.isArray(cmd.translations)) return { code: 'bad-request' };
+        s.settings.translations = cmd.translations.filter((l) => typeof l === 'string').slice(0, 2);
+        this.slideCache.clear();
+        if (s.live.itemId) this.resolveLive(s, s.live.itemId, s.live.slideIndex);
+        return true;
+      case 'settings.maxLines': {
+        const n = Math.round(Number(cmd.maxLines));
+        if (!(n >= 1 && n <= 8)) return { code: 'bad-request', message: 'maxLines' };
+        s.settings.maxLines = n;
+        this.slideCache.clear();
+        if (s.live.itemId) this.resolveLive(s, s.live.itemId, s.live.slideIndex);
+        return true;
+      }
+      case 'history.undo': {
+        const prev = this.history.pop();
+        if (!prev) return true;
+        Object.assign(s, structuredClone(prev));
+        if (s.plan) this.plan = this.source.getPlan(s.plan.id) ?? this.plan;
+        else this.plan = null;
+        return true;
+      }
+      default: {
+        const unknown: never = cmd;
+        return { code: 'bad-request', message: `unknown command ${(unknown as { type: string }).type}` };
+      }
+    }
+  }
+
+  private findItem(id: string): PlanItem | undefined {
+    return this.plan?.items.find((i) => i.id === id) ?? this.adhoc.get(id);
+  }
+
+  private addAdhoc(item: PlanItem): void {
+    this.adhoc.set(item.id, item);
+    // Keep only recent ad-hoc items (they back undo history).
+    if (this.adhoc.size > HISTORY_LIMIT + 10) {
+      const first = this.adhoc.keys().next().value;
+      if (first) {
+        this.adhoc.delete(first);
+        this.slideCache.delete(first);
+      }
+    }
+  }
+
+  slidesFor(item: PlanItem): Slide[] {
+    const cached = this.slideCache.get(item.id);
+    if (cached) return cached;
+    const slides = this.buildSlides(item);
+    this.slideCache.set(item.id, slides);
+    return slides;
+  }
+
+  private buildSlides(item: PlanItem): Slide[] {
+    let slides: Slide[] = [];
+    const settings = (this.working ?? this.s).settings;
+    const langs = item.languages?.length ? item.languages : settings.languages;
+    switch (item.type) {
+      case 'song': {
+        const song = item.refId ? this.source.getSong(item.refId) : undefined;
+        if (song) {
+          slides = generateSongSlides(song, {
+            arrangementId: item.arrangementId,
+            languages: langs.length ? langs : undefined,
+            maxLines: settings.maxLines,
+          });
+        }
+        break;
+      }
+      case 'scripture': {
+        const parsed = item.reference ? parseReference(item.reference) : {};
+        if (parsed.ref) {
+          const translations = item.translations?.length ? item.translations : settings.translations;
+          slides = scriptureSlides(parsed.ref, this.source.getPassage(parsed.ref, translations));
+        }
+        break;
+      }
+      case 'custom':
+      case 'announcement':
+        slides = generateTextSlides(item.text ?? item.title);
+        break;
+      case 'header':
+        slides = [];
+        break;
+      case 'countdown': {
+        const seconds = item.durationSec && item.durationSec > 0 ? item.durationSec : 300;
+        slides = [
+          {
+            id: 'countdown',
+            groupIndex: 0,
+            languages: ['und'],
+            lines: { und: item.title ? [item.title] : [] },
+            countdown: { to: 0, seconds },
+          },
+        ];
+        break;
+      }
+      default:
+        slides = item.title ? generateTextSlides(item.title) : [];
+    }
+    return slides;
+  }
+
+  private resolveLive(s: LiveState, itemId: string, slideIndex: number): void {
+    const item = this.findItem(itemId);
+    if (!item) {
+      s.live = { itemId: null, itemTitle: null, itemType: null, slideIndex: 0, slides: [], content: null, next: null };
+      return;
+    }
+    const slides = this.slidesFor(item);
+    const index = Math.max(0, Math.min(slideIndex, slides.length - 1));
+    const current = slides[index];
+    const following = slides[index + 1];
+    const previous = s.live;
+    s.live = {
+      itemId,
+      itemTitle: item.title,
+      itemType: item.type,
+      slideIndex: index,
+      slides: slides.map(summarizeSlide),
+      content: current ? toContent(current) : null,
+      next: following ? toContent(following) : this.nextItemFirstSlide(itemId),
+    };
+    const cd = s.live.content?.countdown;
+    if (cd) {
+      // A countdown starts when it goes live and keeps running across refreshes.
+      const keep = previous.itemId === itemId && previous.content?.countdown?.to ? previous.content.countdown.to : 0;
+      cd.to = keep || Date.now() + cd.seconds * 1000;
+    }
+    s.layers.contentVisible = true;
+  }
+
+  private nextItemFirstSlide(itemId: string): SlideContent | null {
+    if (!this.plan) return null;
+    const items = this.plan.items.filter((i) => i.type !== 'header');
+    const idx = items.findIndex((i) => i.id === itemId);
+    const next = idx >= 0 ? items[idx + 1] : undefined;
+    const first = next ? this.slidesFor(next)[0] : undefined;
+    return first ? toContent(first) : null;
+  }
+
+  private advancePreview(s: LiveState): void {
+    if (!this.plan || !s.live.itemId) return;
+    const items = this.plan.items.filter((i) => i.type !== 'header');
+    const idx = items.findIndex((i) => i.id === s.live.itemId);
+    if (idx >= 0) s.preview = { itemId: items[idx + 1]?.id ?? null, slideIndex: 0 };
+  }
+
+  private pushHistory(state: LiveState): void {
+    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, ...rest } = state;
+    this.history.push(structuredClone(rest));
+    if (this.history.length > HISTORY_LIMIT) this.history.shift();
+  }
+
+  private commit(before: LiveState, next: LiveState): void {
+    const changes: Partial<LiveState> = {};
+    let changed = false;
+    for (const key of Object.keys(next) as Array<keyof LiveState>) {
+      if (key === 'rev' || key === 'hostTime') continue;
+      if (JSON.stringify(before[key]) !== JSON.stringify(next[key])) {
+        (changes as Record<string, unknown>)[key] = next[key];
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    next.rev = before.rev + 1;
+    next.hostTime = Date.now();
+    changes.hostTime = next.hostTime;
+    this.s = next;
+    const patch: Patch = { rev: next.rev, baseRev: before.rev, changes };
+    for (const fn of this.listeners) fn(patch, next);
+  }
+}
+
+function summarizePlan(plan: Plan): NonNullable<LiveState['plan']> {
+  return {
+    id: plan.id,
+    name: plan.name,
+    items: plan.items.map((i) => ({ id: i.id, type: i.type, title: i.title, notes: i.notes, ...(i.refId ? { refId: i.refId } : {}) })),
+  };
+}
+
+function summarizeSlide(slide: Slide): SlideSummary {
+  const primary = slide.languages[0];
+  const lines = primary ? (slide.lines[primary] ?? []) : [];
+  return {
+    id: slide.id,
+    labelKey: slide.labelKey,
+    labelNumber: slide.labelNumber,
+    groupIndex: slide.groupIndex,
+    preview: lines.slice(0, 2).join(' / '),
+    text: lines,
+    ...(slide.countdown ? { countdownSec: slide.countdown.seconds } : {}),
+  };
+}
+
+function toContent(slide: Slide): SlideContent {
+  const { lines, languages, labelKey, labelNumber, footer, chords, countdown } = slide;
+  return {
+    lines,
+    languages,
+    labelKey,
+    labelNumber,
+    footer,
+    ...(chords ? { chords } : {}),
+    ...(countdown ? { countdown: { ...countdown } } : {}),
+  };
+}
+
+/** One verse per slide; parallel translations side by side. */
+export function scriptureSlides(ref: ScriptureRef, passage: PassageTranslation[]): Slide[] {
+  const primary = passage.find((p) => p.verses.length > 0);
+  if (!primary) return [];
+  const languages = passage.filter((p) => p.verses.length > 0).map((p) => p.id);
+  return primary.verses.map((v, i) => {
+    const lines: Record<string, string[]> = {};
+    const footers: string[] = [];
+    for (const t of passage) {
+      const match = t.verses.find((x) => x.chapter === v.chapter && x.verse === v.verse);
+      if (!match) continue;
+      lines[t.id] = [match.text];
+      footers.push(
+        `${formatReference({ book: ref.book, chapter: v.chapter, verseStart: v.verse }, t.language)} (${t.abbreviation})`,
+      );
+    }
+    return {
+      id: `${ref.book}.${v.chapter}.${v.verse}`,
+      groupIndex: i,
+      languages,
+      lines,
+      footer: [...new Set(footers)].join('  ·  '),
+    };
+  });
+}

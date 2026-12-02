@@ -1,0 +1,221 @@
+/** App-wide reactive state for the controller. */
+import type { LiveState, Role } from '@hosanna/core';
+import { createTranslator, negotiateLocale, type Translator } from '@hosanna/i18n';
+import { Connection, type ConnStatus } from '../lib/connection';
+import { readToken, saveToken } from '../lib/token';
+
+const LOCALE_KEY = 'hosanna.locale';
+const VIEW_KEY = 'hosanna.view';
+const THEME_KEY = 'hosanna.theme';
+export type Theme = 'dark' | 'light';
+
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+/** What this device shows. Chosen on first connect; changeable any time. */
+export type View = 'singer' | 'musician' | 'preacher' | 'operator';
+const VIEWS: View[] = ['singer', 'musician', 'preacher', 'operator'];
+
+function readView(): View | null {
+  try {
+    const v = localStorage.getItem(VIEW_KEY) as View | null;
+    return v && VIEWS.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function initialLocale(): string {
+  try {
+    const saved = localStorage.getItem(LOCALE_KEY);
+    if (saved) return saved;
+  } catch {
+    /* ignore */
+  }
+  return negotiateLocale(navigator.languages ?? [navigator.language]);
+}
+
+function readNumber(key: string, fallback: number): number {
+  try {
+    const v = Number(localStorage.getItem(key));
+    return localStorage.getItem(key) !== null && Number.isFinite(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function applyScale(scale: number) {
+  // Root font size drives rem-free layouts through zoom; supported by Safari, Chrome and Firefox 126+.
+  (document.documentElement.style as CSSStyleDeclaration & { zoom: string }).zoom = scale === 1 ? '' : String(scale);
+}
+
+class AppStore {
+  token = $state<string | null>(readToken());
+  status = $state<ConnStatus>('connecting');
+  role = $state<Role | null>(null);
+  live = $state.raw<LiveState | null>(null);
+  locale = $state(initialLocale());
+  /** Chosen view; the church computer's own window is always the operator. */
+  chosenView = $state<View | null>(readView());
+  view = $derived<View | null>(this.role === 'admin' && !this.chosenView ? 'operator' : this.chosenView);
+  /** Dark or light controller theme (per device). */
+  theme = $state<Theme>(readTheme());
+  /** Interface size on this device (1 = normal). */
+  uiScale = $state(readNumber('hosanna.uiScale', 1));
+  /** Vibrate on taps (Android). */
+  haptics = $state(readNumber('hosanna.haptics', 1) === 1);
+  /** Keep the screen awake on remotes. */
+  stayAwake = $state(readNumber('hosanna.stayAwake', 1) === 1);
+  /** Operator screen mode: get things ready, or run the service. */
+  mode = $state<'live' | 'prepare'>('live');
+  t = $derived<Translator>(createTranslator(this.locale));
+  /** Bumped when the host says the library changed, so lists reload. */
+  libraryVersion = $state({ songs: 0, plans: 0, bibles: 0 });
+  toast = $state<string | null>(null);
+  conn: Connection | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  connect() {
+    this.conn?.close();
+    if (!this.token) return;
+    this.conn = new Connection({
+      client: 'controller',
+      token: this.token,
+      onState: (s) => {
+        this.live = s;
+        this.role = this.conn?.role ?? null;
+      },
+      onStatus: (s) => {
+        this.status = s;
+        if (s === 'unauthorized') this.logout();
+      },
+      onLibrary: (what) => {
+        this.libraryVersion = { ...this.libraryVersion, [what]: this.libraryVersion[what] + 1 };
+      },
+      onError: () => this.notify(this.t('common.error')),
+    });
+  }
+
+  login(token: string) {
+    saveToken(token);
+    this.token = token;
+    this.connect();
+  }
+
+  logout() {
+    saveToken(null);
+    this.token = null;
+    this.conn?.close();
+    this.conn = null;
+    this.live = null;
+  }
+
+  setLocale(locale: string) {
+    this.locale = locale;
+    document.documentElement.lang = locale;
+    try {
+      localStorage.setItem(LOCALE_KEY, locale);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setPref(key: 'uiScale' | 'haptics' | 'stayAwake', value: number | boolean) {
+    if (key === 'uiScale') {
+      this.uiScale = Number(value);
+      applyScale(this.uiScale);
+    } else this[key] = Boolean(value);
+    try {
+      localStorage.setItem(`hosanna.${key}`, String(typeof value === 'boolean' ? Number(value) : value));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setTheme(theme: Theme) {
+    this.theme = theme;
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setView(view: View | null) {
+    this.chosenView = view;
+    try {
+      if (view) localStorage.setItem(VIEW_KEY, view);
+      else localStorage.removeItem(VIEW_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  next() {
+    return this.send({ type: 'slide.next' });
+  }
+
+  prev() {
+    return this.send({ type: 'slide.prev' });
+  }
+
+  /** Jump to the first slide of a song part occurrence. */
+  goToSlide(index: number) {
+    return this.send({ type: 'slide.go', index });
+  }
+
+  async send(cmd: Parameters<Connection['send']>[0]) {
+    const r = (await this.conn?.send(cmd)) ?? { ok: false, code: 'offline' };
+    if (!r.ok && r.code !== 'offline') this.notify(this.t('common.error'));
+    return r;
+  }
+
+  notify(text: string) {
+    this.toast = text;
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => (this.toast = null), 3500);
+  }
+
+  /** "Verse 1", "Refreni" ... */
+  label(key?: string, n?: number): string {
+    if (!key) return '';
+    return `${this.t(key)}${n ? ` ${n}` : ''}`;
+  }
+}
+
+export const app = new AppStore();
+
+/** Fetch from the host API with this device's token. */
+export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      ...(init.body ? { 'content-type': 'application/json' } : {}),
+      ...(app.token ? { authorization: `Bearer ${app.token}` } : {}),
+      ...(init.headers ?? {}),
+    },
+  });
+  if (res.status === 401) {
+    app.logout();
+    throw new ApiError(401, 'unauthorized');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'error', data);
+  return data as T;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    public data?: unknown,
+  ) {
+    super(code);
+  }
+}
