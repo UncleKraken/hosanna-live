@@ -27,6 +27,10 @@ export interface SlideSummary {
   text: string[];
   /** Countdown length, for countdown slides. */
   countdownSec?: number;
+  /** Picture of an imported presentation slide, for thumbnails. */
+  image?: string;
+  /** The picture is the whole slide (no text drawn over it). */
+  imageOnly?: boolean;
 }
 
 export type Background =

@@ -3,7 +3,7 @@
  * sections, the chosen arrangement and the theme's lines-per-slide rule, so
  * changing theme or screen re-flows every song (design doc section 6).
  */
-import type { LangCode, Line, Song, UUID } from './model.js';
+import type { LangCode, Line, Presentation, Song, UUID } from './model.js';
 import { stripChords } from './model.js';
 
 export interface SlideContent {
@@ -22,6 +22,14 @@ export interface SlideContent {
   chords?: string[];
   /** Countdown slide: counts down to this host time (ms since epoch). */
   countdown?: { to: number; seconds: number };
+  /**
+   * Picture for imported presentation slides. `cover: false` = the picture is
+   * the finished slide (drawn whole, no text on top); `cover: true` = a
+   * background filling the screen with the lines drawn over it.
+   */
+  image?: { url: string; cover: boolean };
+  /** Speaker notes (preacher and operator only, never on the audience screen). */
+  notes?: string;
 }
 
 export interface Slide extends SlideContent {
@@ -131,6 +139,21 @@ function proportionalSlice(src: string[], primaryTotal: number, offset: number, 
   const start = Math.round((offset / primaryTotal) * src.length);
   const end = Math.round(((offset + size) / primaryTotal) * src.length);
   return src.slice(start, end);
+}
+
+/** Slides of an imported presentation, one per slide, as they were made. */
+export function generatePresentationSlides(p: Presentation): Slide[] {
+  return p.slides.map((s, i) => {
+    const image = s.image && /^\/media\/[A-Za-z0-9._-]+$/.test(s.image) ? { url: s.image, cover: !!s.textOnImage } : undefined;
+    return {
+      id: `${s.id}#0.0`,
+      groupIndex: i,
+      languages: ['und'],
+      lines: { und: s.lines },
+      ...(image ? { image } : {}),
+      ...(s.notes ? { notes: s.notes } : {}),
+    };
+  });
 }
 
 /** Split free text into slides: blank lines separate slides, long blocks are split. */

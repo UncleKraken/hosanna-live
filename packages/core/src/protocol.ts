@@ -24,6 +24,7 @@ export type Command =
   | { type: 'preview.set'; itemId: string; slide?: number }
   | { type: 'bible.show'; reference: string; translations?: string[] }
   | { type: 'song.show'; songId: string; arrangementId?: string; slide?: number }
+  | { type: 'presentation.show'; presentationId: string; slide?: number }
   | { type: 'text.show'; text: string; title?: string }
   | { type: 'countdown.show'; seconds: number; title?: string }
   | { type: 'look.set'; look: Partial<Look> }
@@ -54,6 +55,7 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'preview.set': OPERATE,
   'bible.show': OPERATE,
   'song.show': OPERATE,
+  'presentation.show': OPERATE,
   'text.show': OPERATE,
   'countdown.show': OPERATE,
   'look.set': OPERATE,
@@ -88,7 +90,7 @@ export type ServerMessage =
   | { t: 'ack'; id?: string; ok: true; rev: number }
   | { t: 'error'; id?: string; code: ErrorCode; message?: string }
   | { t: 'pong'; at: number; serverTime: number }
-  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' };
+  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' | 'presentations' };
 
 export type ErrorCode =
   | 'unauthorized'

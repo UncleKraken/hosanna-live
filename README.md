@@ -22,6 +22,25 @@
 - **Control from any phone or tablet.** Android, iPhone, iPad, Windows or Mac: scan the QR code on the church computer, or type the 6-digit PIN. Each device gets its own key and can be disconnected at any time.
 - **Songs as verses and choruses, not fixed slides.** Slides are generated, so they re-flow on any screen size or theme. Two languages on screen at once (for example Albanian and English).
 - **Zero-effort song import.** Paste lyrics from anywhere. Hosanna Live finds the title, verses, chorus (even when nothing is labelled, it spots the repeated part), builds the usual order (V1 C V2 C B C C), keeps chords as chords, pulls out copyright and CCLI numbers, and repairs broken Albanian characters. It only asks you to check when it is unsure, and a fix is one tap.
+- **Bring your library from your old app: drag and drop.** Drop files, whole folders or a ZIP anywhere on the church computer's window (or choose them). Hosanna Live works out what each file is, turns songs into verses and choruses with the right order, keeps chords, authors, copyright, CCLI numbers and translations, saves everything that is clear straight away and only asks about the few it is unsure of. Songs already in your library are spotted, not doubled.
+
+  | From | What to drop | What you get |
+  | --- | --- | --- |
+  | FreeShow | `.show` files or the Shows folder | Songs with groups, layouts (as arrangements) and chords |
+  | ProPresenter 7 | `.pro` files or the library folder | Songs (groups, arrangements, CCLI) or slides with notes |
+  | ProPresenter 4–6 | `.pro6`, `.pro5`, `.pro4`, `.pro6x` | Songs (groups, arrangements, CCLI) or slides with notes |
+  | PowerPoint | `.pptx`, `.ppsx` | Lyrics decks become songs (repeated slides become the chorus); sermon decks become presentations with pictures and speaker notes |
+  | PDF | `.pdf` | A presentation, page by page, exactly as it looks |
+  | OpenLP | OpenLyrics `.xml` exports, or OpenLP's `songs.sqlite` | Songs with verse order, chords, songbooks and translations |
+  | OpenSong | song files | Songs with chords and presentation order |
+  | CCLI SongSelect | `.usr` or lyrics `.txt` | Songs with CCLI number, authors and copyright |
+  | ChordPro | `.cho`, `.chordpro`, `.chopro`, `.crd`, `.pro` | Songs with chords |
+  | EasyWorship 6/7 | `Songs.db` + `SongWords.db` together | All songs |
+  | Keynote, old `.ppt`, `.odp` | the file | Exact slides when the free [LibreOffice](https://www.libreoffice.org) is installed on the church computer; otherwise Hosanna Live explains how to export to PowerPoint or PDF |
+
+  With LibreOffice installed, PowerPoint slides are also copied pixel for pixel; without it they are rebuilt from their text, pictures and notes. Imported presentations appear in the library next to songs, go into the service like anything else, show on every screen, and the preacher's tablet shows each slide's speaker notes.
+
+  ![Files from other apps dropped into Hosanna Live: songs saved, one to check, a sermon from PowerPoint ready to show](docs/screenshots/import.jpg)
 - **Bible by typing a reference** in English or Albanian: `jn 3 16`, `John 3:16-18`, `Gjoni 3:16`, `rom 8:28`, `1 kor 13`. The King James Version is included.
 - **Live controls:** next/back (also arrow keys, space and presentation clickers), 1–9 to jump to a song part, black screen, clear text, logo, undo, and emergency or nursery messages over any slide.
 - **Countdowns** ("Service starts in 4:59") that keep time on every screen, and adjustable lines of lyrics per slide.
@@ -75,8 +94,10 @@ Installers for Windows (setup + portable) and macOS (universal .dmg) are built b
 
 ```
 apps/desktop      Electron shell: starts the server, opens the operator window, puts outputs on displays
-packages/core     The brain: live engine, data model, slide generation, lyrics import, Bible references (no Node/Electron deps)
-packages/server   Local server: SQLite library, Bibles, pairing, HTTP + WebSocket API
+packages/core     The brain: live engine, data model, slide generation, lyrics import, file importers
+                  (FreeShow, ProPresenter, OpenLyrics, OpenSong, SongSelect, ChordPro, PowerPoint, ...),
+                  Bible references (no Node/Electron deps)
+packages/server   Local server: SQLite library, Bibles, presentations, pairing, file import, HTTP + WebSocket API
 packages/web      Browser clients: phone/tablet controller (Svelte), audience output, stage view, one shared renderer
 packages/i18n     Translation files (ICU message format): en.json, sq.json
 resources/bibles  Bundled public-domain Bibles
@@ -100,12 +121,12 @@ curl -X POST http://CHURCH-PC:7070/api/command \
   -d '{"type":"slide.next"}'
 ```
 
-Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`, `song.show`, `countdown.show`, `look.set`, `background.set`, `output.black`, `output.logo`, `layer.clear`, `message.show`, `history.undo`. See [`packages/core/src/protocol.ts`](packages/core/src/protocol.ts).
+Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`, `song.show`, `presentation.show`, `countdown.show`, `look.set`, `background.set`, `output.black`, `output.logo`, `layer.clear`, `message.show`, `history.undo`. See [`packages/core/src/protocol.ts`](packages/core/src/protocol.ts).
 
 ## Roadmap
 
-- **Now (v0.2 prototype):** everything above.
-- **Next:** drag-and-drop import from other presenter apps, so a church can switch without starting over: FreeShow, ProPresenter, PowerPoint, OpenLP, OpenSong, CCLI SongSelect, ChordPro and more. After that: PDF and Keynote import, announcement loops, automatic backups, the Albanian Bible (Kristoforidhi), and the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*.
+- **Now (v0.2 prototype):** everything above, including import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
+- **Next:** announcement loops, automatic backups, the Albanian Bible (Kristoforidhi), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
 - **Later:** chord charts with transpose on musicians' tablets, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 
 ## Contributing

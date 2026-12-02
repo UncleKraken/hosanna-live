@@ -102,6 +102,8 @@
             selected={i === slideIndex}
             live={app.live?.live.itemId === item.id && app.live.live.slideIndex === i}
             countdownSec={s.countdown?.seconds}
+            image={s.image?.url}
+            imageOnly={s.image ? !s.image.cover : false}
             onclick={() => (slideIndex = i)} />
         {/each}
       </div>

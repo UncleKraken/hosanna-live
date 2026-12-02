@@ -4,11 +4,45 @@
   import LiveMode from './LiveMode.svelte';
   import PrepareMode from './PrepareMode.svelte';
   import SettingsPanel from '../SettingsPanel.svelte';
+  import { filesFromDrop } from '../importFiles';
 
   let settingsOpen = $state(false);
+  let dropping = $state(false);
+  let dragDepth = 0;
+
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+
+  // Drop files from other presenter apps anywhere on the window.
+  function onDragEnter(e: DragEvent) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    dropping = true;
+  }
+  function onDragLeave(e: DragEvent) {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropping = false;
+  }
+  async function onDrop(e: DragEvent) {
+    if (!hasFiles(e) || !e.dataTransfer) return;
+    e.preventDefault();
+    dragDepth = 0;
+    dropping = false;
+    const files = await filesFromDrop(e.dataTransfer);
+    if (!files.length) return;
+    app.mode = 'prepare';
+    app.droppedFiles = files;
+  }
   const devices = $derived(app.live?.devices ?? 0);
   const onAir = $derived(app.live?.live.itemTitle);
 </script>
+
+<svelte:window ondragenter={onDragEnter} ondragleave={onDragLeave} ondragover={(e) => hasFiles(e) && e.preventDefault()} ondrop={onDrop} />
+
+{#if dropping}
+  <div class="dropping" aria-live="polite"><div class="drop-msg">⇩ {app.t('importFiles.dropAnywhere')}</div></div>
+{/if}
 
 <div class="op">
   <header class="top">
@@ -80,6 +114,8 @@
   .icon-btn { min-height: 40px; width: 40px; padding: 0; font-size: 18px; background: transparent; }
   .banner { background: #5a1d1d; color: #fff; padding: 8px 16px; font-size: 14px; }
   .body { flex: 1; min-height: 0; }
+  .dropping { position: fixed; inset: 0; z-index: 60; background: rgba(10, 16, 30, 0.6); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .drop-msg { border: 3px dashed var(--accent); border-radius: 18px; padding: 34px 48px; font-size: 24px; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.35); }
   .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 40; }
   .drawer {
     position: fixed;

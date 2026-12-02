@@ -47,6 +47,8 @@
             live={i === live.slideIndex}
             next={i === nextIndex}
             countdownSec={s.countdownSec}
+            image={s.image}
+            imageOnly={s.imageOnly}
             onclick={() => app.goToSlide(i)} />
         {/each}
       </div>

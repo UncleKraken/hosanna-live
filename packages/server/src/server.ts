@@ -31,12 +31,15 @@ import {
   type Song,
   type Background,
   type Look,
+  type Presentation,
 } from '@hosanna/core';
 import { Auth, type Principal } from './auth.js';
 import { BibleStore } from './bible.js';
 import { ConflictError, Library } from './db.js';
 import { seedLibrary } from './seed.js';
 import { installBundledBibles } from './bundled.js';
+import { PresentationStore } from './presentations.js';
+import { registerImportRoutes } from './importer.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -68,6 +71,7 @@ export class HostServer {
   readonly app: FastifyInstance;
   readonly library: Library;
   readonly bibles: BibleStore;
+  readonly presentations: PresentationStore;
   readonly engine: Engine;
   readonly auth: Auth;
   private clients = new Set<Client>();
@@ -81,6 +85,7 @@ export class HostServer {
     if (opts.resourcesDir) installBundledBibles(this.bibles, join(opts.resourcesDir, 'bibles'));
     if (opts.seed !== false) seedLibrary(this.library);
     this.auth = new Auth(this.library);
+    this.presentations = new PresentationStore(join(opts.dataDir, 'presentations'));
 
     const settings = this.library.getSetting('live', {
       languages: [] as string[],
@@ -95,6 +100,7 @@ export class HostServer {
         getPlan: (id) => this.library.getPlan(id),
         getSong: (id) => this.library.getSong(id),
         getPassage: (ref, translations) => this.bibles.getPassage(ref, this.defaultTranslations(translations)),
+        getPresentation: (id) => this.presentations.get(id),
       },
       { ...settings, look: saved.look, background: saved.background },
     );
@@ -188,7 +194,7 @@ export class HostServer {
     return p;
   }
 
-  private libraryChanged(what: 'songs' | 'plans' | 'bibles', ids: { songId?: string; planId?: string } = {}): void {
+  private libraryChanged(what: 'songs' | 'plans' | 'bibles' | 'presentations', ids: { songId?: string; planId?: string } = {}): void {
     this.engine.refresh(ids);
     this.broadcast({ t: 'library', what });
   }
@@ -307,6 +313,57 @@ export class HostServer {
       },
     );
 
+    // ---- presentations (imported slides) ---------------------------------
+    app.get<{ Querystring: { q?: string } }>('/api/presentations', async (req, reply) => {
+      if (!this.require(req, reply, READ_ROLES)) return;
+      return this.presentations.list(req.query.q ?? '');
+    });
+
+    app.get<{ Params: { id: string } }>('/api/presentations/:id', async (req, reply) => {
+      if (!this.require(req, reply, READ_ROLES)) return;
+      return this.presentations.get(req.params.id) ?? reply.code(404).send({ error: 'not-found' });
+    });
+
+    app.put<{ Params: { id: string }; Body: Presentation & { expectedVersion?: number } }>('/api/presentations/:id', async (req, reply) => {
+      if (!this.require(req, reply, ['admin', 'editor', 'operator'])) return;
+      const body = req.body;
+      if (!body || typeof body.title !== 'string' || !Array.isArray(body.slides)) return reply.code(400).send({ error: 'bad-request' });
+      const slides = body.slides
+        .filter((s) => s && typeof s === 'object' && Array.isArray(s.lines))
+        .map((s) => ({
+          id: typeof s.id === 'string' && s.id ? s.id : newId(),
+          lines: s.lines.filter((l): l is string => typeof l === 'string').slice(0, 60),
+          ...(typeof s.image === 'string' && /^\/media\/[A-Za-z0-9._-]+$/.test(s.image) ? { image: s.image, textOnImage: !!s.textOnImage } : {}),
+          ...(typeof s.notes === 'string' && s.notes ? { notes: s.notes } : {}),
+          ...(typeof s.label === 'string' && s.label ? { label: s.label } : {}),
+        }));
+      try {
+        const saved = this.presentations.save({ ...body, slides, id: req.params.id }, body.expectedVersion);
+        this.libraryChanged('presentations');
+        return saved;
+      } catch (err) {
+        if (err instanceof ConflictError) return reply.code(409).send({ error: 'conflict', current: err.current });
+        throw err;
+      }
+    });
+
+    app.delete<{ Params: { id: string } }>('/api/presentations/:id', async (req, reply) => {
+      if (!this.require(req, reply, EDIT_ROLES)) return;
+      const ok = this.presentations.delete(req.params.id);
+      if (ok) this.libraryChanged('presentations');
+      return { ok };
+    });
+
+    registerImportRoutes({
+      app,
+      library: this.library,
+      presentations: this.presentations,
+      mediaDir: this.mediaDir,
+      dataDir: this.opts.dataDir,
+      require: (req, reply, roles) => this.require(req, reply, roles),
+      changed: (what, ids) => this.libraryChanged(what, ids),
+    });
+
     // ---- plans -----------------------------------------------------------
     app.get('/api/plans', async (req, reply) => {
       if (!this.require(req, reply, READ_ROLES)) return;
@@ -376,7 +433,8 @@ export class HostServer {
     );
     const listMedia = () =>
       readdirSync(this.mediaDir)
-        .filter((f) => EXT_TYPES[f.split('.').pop() ?? ''])
+        // Slide pictures from imported presentations are not backgrounds.
+        .filter((f) => EXT_TYPES[f.split('.').pop() ?? ''] && !f.startsWith('slide-'))
         .map((f) => ({ url: `/media/${f}`, mediaType: EXT_TYPES[f.split('.').pop()!]!.kind, size: statSync(join(this.mediaDir, f)).size }));
 
     app.get('/api/media', async (req, reply) => {
@@ -384,13 +442,14 @@ export class HostServer {
       return listMedia();
     });
 
-    app.post('/api/media', async (req, reply) => {
+    app.post<{ Querystring: { use?: string } }>('/api/media', async (req, reply) => {
       if (!this.require(req, reply, ['admin', 'editor', 'operator'])) return;
       const type = MEDIA_TYPES[(req.headers['content-type'] ?? '').split(';')[0]!.trim()];
       const body = req.body;
       if (!type || !Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: 'bad-request' });
       // Content-addressed: the same file uploaded twice is stored once.
-      const name = `${createHash('sha256').update(body).digest('hex').slice(0, 24)}.${type.ext}`;
+      const prefix = req.query.use === 'slide' ? 'slide-' : '';
+      const name = `${prefix}${createHash('sha256').update(body).digest('hex').slice(0, 24)}.${type.ext}`;
       const file = join(this.mediaDir, name);
       if (!existsSync(file)) writeFileSync(file, body);
       return { url: `/media/${name}`, mediaType: type.kind };

@@ -7,18 +7,30 @@
   type SongSummary = { id: string; title: string; firstLine?: string; songbooks: Array<{ book: string; number: string }> };
   let q = $state('');
   let results = $state<SongSummary[]>([]);
+  type PresSummary = { id: string; title: string; slideCount: number; thumb?: string };
+  let presentations = $state<PresSummary[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function search() {
-    results = await api<SongSummary[]>(`/api/songs?q=${encodeURIComponent(q)}`).catch(() => []);
+    const query = encodeURIComponent(q);
+    [results, presentations] = await Promise.all([
+      api<SongSummary[]>(`/api/songs?q=${query}`).catch(() => []),
+      api<PresSummary[]>(`/api/presentations?q=${query}`).catch(() => []),
+    ]);
   }
 
   $effect(() => {
     void q;
     void app.libraryVersion.songs;
+    void app.libraryVersion.presentations;
     clearTimeout(timer);
     timer = setTimeout(search, 150);
   });
+
+  async function showPresentation(id: string) {
+    const r = await app.send({ type: 'presentation.show', presentationId: id });
+    if (r.ok) onShown();
+  }
 
   async function show(id: string) {
     const r = await app.send({ type: 'song.show', songId: id });
@@ -29,7 +41,7 @@
 <div class="stack">
   <input type="search" bind:value={q} placeholder={app.t('songs.search')} aria-label={app.t('songs.search')} autocomplete="off" enterkeyhint="search" />
   <p class="muted count">{app.t('songs.count', { count: results.length })}</p>
-  {#if results.length === 0}
+  {#if results.length === 0 && presentations.length === 0}
     <p class="empty">{app.t('songs.empty')}</p>
   {/if}
   <ul class="list">
@@ -50,6 +62,24 @@
       </li>
     {/each}
   </ul>
+  {#if presentations.length}
+    <p class="muted count">{app.t('songs.presentations', { count: presentations.length })}</p>
+    <ul class="list">
+      {#each presentations as p (p.id)}
+        <li class="card song pres">
+          {#if p.thumb}<img class="pthumb" src={p.thumb} alt="" loading="lazy" />{:else}<span class="pthumb icon" aria-hidden="true">▤</span>{/if}
+          <div class="grow">
+            <div class="title">{p.title}</div>
+            <div class="muted first">{app.t('plan.slideCount', { count: p.slideCount })}</div>
+          </div>
+          <div class="actions">
+            <button onclick={() => addToPlan({ type: 'presentation', title: p.title, refId: p.id })} aria-label={app.t('plan.addToPlan')} title={app.t('plan.addToPlan')}>＋</button>
+            <button class="primary" onclick={() => showPresentation(p.id)}>{app.t('songs.showNow')}</button>
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </div>
 
 <style>
@@ -61,4 +91,6 @@
   .actions button { padding: 0 12px; }
   .first { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions { display: flex; gap: 6px; flex: none; }
+  .pthumb { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
+  .pthumb.icon { display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--bg); }
 </style>

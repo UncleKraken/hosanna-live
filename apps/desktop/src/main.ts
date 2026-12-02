@@ -100,6 +100,10 @@ function openOperator() {
     shell.openExternal(url);
     return { action: 'deny' };
   });
+  // A file dropped outside the import area must not replace the app with the file.
+  operator.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(base())) e.preventDefault();
+  });
   operator.on('closed', () => {
     operator = null;
     app.quit();

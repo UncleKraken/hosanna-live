@@ -14,6 +14,9 @@ describe('i18n', () => {
     expect(createTranslator('en')('songs.count', { count: 1 })).toBe('1 song');
     expect(createTranslator('en')('songs.count', { count: 3 })).toBe('3 songs');
     expect(createTranslator('sq')('plan.itemCount', { count: 2 })).toBe('2 elementë');
+    expect(createTranslator('en')('importFiles.summary', { songs: 1, slides: 0 })).toBe('Added 1 song.');
+    expect(createTranslator('en')('importFiles.summary', { songs: 3, slides: 2 })).toBe('Added 3 songs and 2 presentations.');
+    expect(createTranslator('sq')('importFiles.summary', { songs: 2, slides: 1 })).toBe('U shtuan 2 këngë dhe 1 prezantim.');
   });
 
   it('falls back to English, then the key', () => {

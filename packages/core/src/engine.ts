@@ -12,9 +12,9 @@
  * (headless box, Raspberry Pi) drive the same engine.
  */
 import { newId } from './ids.js';
-import type { Plan, PlanItem, Song } from './model.js';
+import type { Plan, PlanItem, Presentation, Song } from './model.js';
 import { canSend, type Command, type ErrorCode, type Role } from './protocol.js';
-import { generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
+import { generatePresentationSlides, generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
 import {
   initialState,
   sanitizeBackground,
@@ -44,6 +44,8 @@ export interface ContentSource {
   getPlan(id: string): Plan | undefined;
   getSong(id: string): Song | undefined;
   getPassage(ref: ScriptureRef, translations: string[]): PassageTranslation[];
+  /** Imported presentations (PowerPoint, PDF, Keynote, ...). Optional for hosts without them. */
+  getPresentation?(id: string): Presentation | undefined;
 }
 
 export type DispatchResult = { ok: true; rev: number } | { ok: false; code: ErrorCode; message?: string };
@@ -58,7 +60,7 @@ type Listener = (patch: Patch, state: LiveState) => void;
 
 /** Commands that change what is on screen are recorded for undo and the show log. */
 const UNDOABLE = new Set<Command['type']>([
-  'item.go', 'item.next', 'item.prev', 'slide.next', 'slide.prev', 'slide.go', 'bible.show', 'song.show',
+  'item.go', 'item.next', 'item.prev', 'slide.next', 'slide.prev', 'slide.go', 'bible.show', 'song.show', 'presentation.show',
   'text.show', 'countdown.show', 'look.set', 'background.set', 'layer.clear', 'output.black', 'output.logo', 'message.show', 'message.clear', 'plan.load',
   'plan.unload',
 ]);
@@ -275,6 +277,15 @@ export class Engine {
         this.resolveLive(s, item.id, cmd.slide ?? 0);
         return true;
       }
+      case 'presentation.show': {
+        const pres = this.source.getPresentation?.(cmd.presentationId);
+        if (!pres) return { code: 'not-found', message: 'presentation' };
+        const item: PlanItem = { id: `adhoc:${newId()}`, type: 'presentation', title: pres.title, refId: pres.id };
+        if (this.slidesFor(item).length === 0) return { code: 'not-found', message: 'slides' };
+        this.addAdhoc(item);
+        this.resolveLive(s, item.id, cmd.slide ?? 0);
+        return true;
+      }
       case 'text.show': {
         if (!cmd.text?.trim()) return { code: 'bad-request', message: 'text' };
         const item: PlanItem = { id: `adhoc:${newId()}`, type: 'custom', title: cmd.title ?? '', text: cmd.text };
@@ -411,6 +422,11 @@ export class Engine {
       case 'header':
         slides = [];
         break;
+      case 'presentation': {
+        const pres = item.refId ? this.source.getPresentation?.(item.refId) : undefined;
+        slides = pres ? generatePresentationSlides(pres) : [];
+        break;
+      }
       case 'countdown': {
         const seconds = item.durationSec && item.durationSec > 0 ? item.durationSec : 300;
         slides = [
@@ -520,11 +536,12 @@ function summarizeSlide(slide: Slide): SlideSummary {
     preview: lines.slice(0, 2).join(' / '),
     text: lines,
     ...(slide.countdown ? { countdownSec: slide.countdown.seconds } : {}),
+    ...(slide.image ? { image: slide.image.url, ...(slide.image.cover ? {} : { imageOnly: true }) } : {}),
   };
 }
 
 function toContent(slide: Slide): SlideContent {
-  const { lines, languages, labelKey, labelNumber, footer, chords, countdown } = slide;
+  const { lines, languages, labelKey, labelNumber, footer, chords, countdown, image, notes } = slide;
   return {
     lines,
     languages,
@@ -533,6 +550,8 @@ function toContent(slide: Slide): SlideContent {
     footer,
     ...(chords ? { chords } : {}),
     ...(countdown ? { countdown: { ...countdown } } : {}),
+    ...(image ? { image: { ...image } } : {}),
+    ...(notes ? { notes } : {}),
   };
 }
 

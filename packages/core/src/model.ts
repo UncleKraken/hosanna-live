@@ -88,6 +88,41 @@ export interface Song extends Record_, LicenseInfo {
   themeId?: UUID;
 }
 
+/**
+ * One slide of an imported presentation (PowerPoint, PDF, Keynote,
+ * ProPresenter slides). Presentations keep their slides as they were made;
+ * songs, by contrast, are re-flowed from sections.
+ */
+export interface PresentationSlide {
+  id: UUID;
+  /** Picture of the slide or on the slide, served by the host ("/media/..."). */
+  image?: string;
+  /**
+   * true: `image` is a background and `lines` are drawn over it with the
+   * current look. false/absent: `image` is the whole finished slide (a page
+   * rendered from PDF/PowerPoint) and `lines` are only for remotes and search.
+   */
+  textOnImage?: boolean;
+  /** Slide text, line by line (title first). */
+  lines: string[];
+  /** Speaker notes, shown to the preacher and operator only. */
+  notes?: string;
+  /** Group name from the source app, if any ("Intro", "Point 1"). */
+  label?: string;
+}
+
+export interface Presentation extends Record_ {
+  title: string;
+  slides: PresentationSlide[];
+  /** Where it came from: "pptx", "pdf", "keynote", "propresenter", ... */
+  source?: string;
+  /** Original file name. */
+  fileName?: string;
+  /** Width / height of the original slides (16:9 = 1.78). */
+  aspect?: number;
+  tags: string[];
+}
+
 export type PlanItemType =
   | 'song'
   | 'scripture'
