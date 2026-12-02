@@ -215,5 +215,15 @@
   "view.preacher": "Predikues",
   "view.preacherHelp": "Slajdet e predikimit, shënimet dhe ora",
   "view.operator": "Operator i prezantimit",
-  "view.operatorHelp": "Kontroll i plotë: përgatit dhe drejto shërbesën"
+  "view.operatorHelp": "Kontroll i plotë: përgatit dhe drejto shërbesën",
+  "settings.bibles": "Biblat",
+  "settings.biblesHelp": "Shtoni çdo skedar Bible që kisha juaj ka të drejtë të përdorë: OSIS, USFX, USFM, Zefania, OpenSong, FreeShow, OpenLP, CSV ose një zip me to.",
+  "settings.importBible": "Shto një Bibël",
+  "settings.importing": "Po shtohet…",
+  "settings.bibleImported": "{name} u shtua ({count} vargje)",
+  "settings.bibleImportFailed": "Ky skedar nuk mund të lexohej si Bibël.",
+  "settings.removeBible": "Hiq",
+  "settings.removeBibleConfirm": "Shtyp përsëri për ta hequr",
+  "settings.license.public-domain": "Domen publik",
+  "settings.license.imported": "E shtuar"
 }

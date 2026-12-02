@@ -3,7 +3,7 @@
  * added or removed independently (design doc section 6). Books use standard
  * USFM codes so parallel display and cross-language references work.
  */
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -44,7 +44,7 @@ const MAX_VERSES = 200;
 export class BibleStore {
   private open = new Map<string, { db: DatabaseSync; meta: BibleMeta }>();
 
-  constructor(private dir: string) {
+  constructor(readonly dir: string) {
     mkdirSync(dir, { recursive: true });
     for (const f of readdirSync(dir)) if (f.endsWith('.db')) this.load(basename(f, '.db'));
   }
@@ -104,6 +104,7 @@ export class BibleStore {
   importVerses(meta: BibleMeta, verses: UsfmVerse[]): number {
     if (!/^[A-Za-z0-9_-]{1,32}$/.test(meta.id)) throw new Error('invalid bible id');
     this.remove(meta.id);
+    rmSync(join(this.dir, `${meta.id}.removed`), { force: true });
     const db = new DatabaseSync(join(this.dir, `${meta.id}.db`));
     db.exec(SCHEMA);
     db.exec('BEGIN');
@@ -130,7 +131,9 @@ export class BibleStore {
     return this.importVerses(meta, verses);
   }
 
-  remove(id: string): void {
+  /** Remove a translation. `forget` also stops a bundled one from coming back on the next start. */
+  remove(id: string, opts: { forget?: boolean } = {}): void {
+    if (opts.forget) writeFileSync(join(this.dir, `${id}.removed`), '');
     const b = this.open.get(id);
     if (b) {
       b.db.close();
