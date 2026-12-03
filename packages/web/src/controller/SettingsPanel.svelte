@@ -4,12 +4,15 @@
 
   type Pairing = { url: string; pin: string; svg: string; urls: string[] };
   type Device = { id: string; name: string; role: string; last_seen: string | null };
-  type Bible = { id: string; abbreviation: string; name: string };
+  type Bible = { id: string; abbreviation: string; name: string; language: string; license: string };
   let pairing = $state<Pairing | null>(null);
   let devices = $state<Device[]>([]);
   let bibles = $state<Bible[]>([]);
 
   const isAdmin = $derived(app.role === 'admin');
+  const canEditBibles = $derived(app.role === 'admin' || app.role === 'editor');
+  let importing = $state(false);
+  let confirmRemove = $state<string | null>(null);
   const canOperate = $derived(app.role === 'admin' || app.role === 'operator');
   const songLangs = $derived(app.live?.settings.languages ?? []);
   const translations = $derived(app.live?.settings.translations ?? []);
@@ -58,6 +61,41 @@
     const clean = next.filter((x, j, a) => x && a.indexOf(x) === j);
     if (clean.length) app.send({ type: 'settings.translations', translations: clean });
   }
+
+  async function importBible(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    importing = true;
+    try {
+      const res = await fetch(`/api/bibles/import?filename=${encodeURIComponent(file.name)}`, {
+        method: 'POST',
+        body: file,
+        headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${app.token}` },
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const r = (await res.json()) as { name: string; verses: number };
+      app.notify(app.t('settings.bibleImported', { name: r.name, count: r.verses }));
+    } catch {
+      app.notify(app.t('settings.bibleImportFailed'));
+    } finally {
+      importing = false;
+    }
+  }
+
+  async function removeBible(id: string) {
+    if (confirmRemove !== id) {
+      confirmRemove = id;
+      setTimeout(() => confirmRemove === id && (confirmRemove = null), 4000);
+      return;
+    }
+    confirmRemove = null;
+    await api(`/api/bibles/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => app.notify(app.t('common.error')));
+  }
+
+  const langName = (l: string) => (['en', 'sq'].includes(l) ? app.t(`common.language.${l}`) : l);
+  const licenseName = (l: string) => (['public-domain', 'imported'].includes(l) ? app.t(`settings.license.${l}`) : l);
 
   const base = $derived(pairing?.urls[0] ?? location.origin);
 </script>
@@ -185,6 +223,34 @@
     </section>
   {/if}
 
+  {#if canEditBibles}
+    <section class="card">
+      <h3>{app.t('settings.bibles')}</h3>
+      {#each bibles as b (b.id)}
+        <div class="row dev">
+          <span class="grow">{b.abbreviation} · {b.name} <span class="muted">· {langName(b.language)} · {licenseName(b.license)}</span></span>
+          {#if isAdmin}
+            <button class:danger={confirmRemove === b.id} onclick={() => removeBible(b.id)}>
+              {confirmRemove === b.id ? app.t('settings.removeBibleConfirm') : app.t('settings.removeBible')}
+            </button>
+          {/if}
+        </div>
+      {/each}
+      {#if bibles.length === 0}<p class="muted small">{app.t('bible.noBibles')}</p>{/if}
+      <p class="muted small help">{app.t('settings.biblesHelp')}</p>
+      <label class="button wide import" aria-disabled={importing}>
+        {importing ? app.t('settings.importing') : app.t('settings.importBible')}
+        <input
+          type="file"
+          accept=".xml,.osis,.usfx,.usfm,.sfm,.zip,.gz,.json,.fsb,.sqlite,.csv,.tsv,.txt"
+          disabled={importing}
+          onchange={importBible}
+          hidden
+        />
+      </label>
+    </section>
+  {/if}
+
   <section class="card">
     <h3>{app.t('settings.outputs')}</h3>
     <p class="muted small">{app.t('settings.outputLinks')}</p>
@@ -228,6 +294,10 @@
   .pin { font-size: 36px; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; color: var(--chord); margin-bottom: 8px; font-weight: 700; }
   .dev { padding: 6px 0; border-bottom: 1px solid var(--line); }
   .wide { width: 100%; margin-top: 10px; }
+  .help { margin-top: 10px; }
+  .import { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; }
+  .import[aria-disabled='true'] { opacity: 0.6; pointer-events: none; }
+  .danger { border-color: var(--live); color: var(--live); }
   .links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
   .links li { display: flex; flex-direction: column; font-size: 13px; }
   code { word-break: break-all; font-size: 13px; }

@@ -215,5 +215,15 @@
   "view.preacher": "Preacher",
   "view.preacherHelp": "Sermon slides, your notes and the clock",
   "view.operator": "Presentation operator",
-  "view.operatorHelp": "Full control: prepare and run the service"
+  "view.operatorHelp": "Full control: prepare and run the service",
+  "settings.bibles": "Bibles",
+  "settings.biblesHelp": "Add any Bible file your church may use: OSIS, USFX, USFM, Zefania, OpenSong, FreeShow, OpenLP, CSV, or a zip of these.",
+  "settings.importBible": "Import a Bible",
+  "settings.importing": "Importing…",
+  "settings.bibleImported": "{name} added ({count} verses)",
+  "settings.bibleImportFailed": "This file could not be read as a Bible.",
+  "settings.removeBible": "Remove",
+  "settings.removeBibleConfirm": "Tap again to remove",
+  "settings.license.public-domain": "Public domain",
+  "settings.license.imported": "Imported"
 }
