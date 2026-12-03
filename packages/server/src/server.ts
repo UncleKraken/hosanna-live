@@ -21,7 +21,7 @@ import {
   parseReference,
   refToString,
   formatReference,
-  guessLanguage,
+  guessBibleLanguage,
   newId,
   nowIso,
   type ClientMessage,
@@ -460,7 +460,7 @@ export class HostServer {
         const base = id;
         for (let n = 2; this.bibles.has(id); n++) id = `${base}-${n}`;
       }
-      const language = q.language?.trim() || parsed.language || guessLanguage(parsed.verses) || 'und';
+      const language = q.language?.trim() || parsed.language || guessBibleLanguage(parsed.verses) || 'und';
       const count = this.bibles.importVerses(
         { id, name, abbreviation, language, license: 'imported', source: parsed.copyright },
         parsed.verses,

@@ -125,7 +125,7 @@ const COMMON_WORDS: Record<string, string[]> = {
   sq: ['dhe', 'në', 'të', 'e', 'që', 'i', 'me', 'nga', 'për', 'një', 'do'],
 };
 
-export function guessLanguage(verses: UsfmVerse[]): string | undefined {
+export function guessBibleLanguage(verses: UsfmVerse[]): string | undefined {
   const sample = verses.filter((_, i) => i % Math.max(1, Math.floor(verses.length / 400)) === 0);
   const words = sample.flatMap((v) => v.text.toLowerCase().split(/[^\p{L}]+/u));
   let best: string | undefined;

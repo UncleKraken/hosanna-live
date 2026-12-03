@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectBibleFormat, guessLanguage, parseBible, xmlEvents } from '../src/index.js';
+import { detectBibleFormat, guessBibleLanguage, parseBible, xmlEvents } from '../src/index.js';
 
 const verse = (r: ReturnType<typeof parseBible>, book: string, chapter: number, v: number) =>
   r.verses.find((x) => x.book === book && x.chapter === chapter && x.verse === v)?.text;
@@ -144,7 +144,7 @@ describe('detection', () => {
   it('guesses English and Albanian from text', () => {
     const en = [{ book: 'JHN', chapter: 3, verse: 16, text: 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him' }];
     const sq = [{ book: 'JHN', chapter: 3, verse: 16, text: 'Sepse Perëndia e deshi aq botën, sa dha Birin e tij të vetëmlindurin, që kushdo që beson në të' }];
-    expect(guessLanguage(en)).toBe('en');
-    expect(guessLanguage(sq)).toBe('sq');
+    expect(guessBibleLanguage(en)).toBe('en');
+    expect(guessBibleLanguage(sq)).toBe('sq');
   });
 });
