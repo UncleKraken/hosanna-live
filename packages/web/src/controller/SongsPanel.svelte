@@ -1,8 +1,13 @@
 <script lang="ts">
   import { app, api } from './store.svelte';
+  import { hint } from './shared/hint';
   import { addToPlan } from './planActions';
 
-  let { onShown = () => {}, onedit }: { onShown?: () => void; onedit?: (id: string) => void } = $props();
+  let {
+    onShown = () => {},
+    onedit,
+    ondesign = undefined,
+  }: { onShown?: () => void; onedit?: (id: string) => void; ondesign?: (presentationId: string) => void } = $props();
 
   type SongSummary = { id: string; title: string; firstLine?: string; songbooks: Array<{ book: string; number: string }> };
   let q = $state('');
@@ -73,6 +78,7 @@
             <div class="muted first">{app.t('plan.slideCount', { count: p.slideCount })}</div>
           </div>
           <div class="actions">
+            {#if ondesign}<button class="ghost" onclick={() => ondesign(p.id)} aria-label={app.t('editor.designSlides')} use:hint={app.t('editor.tip.designSlides')}>✎</button>{/if}
             <button onclick={() => addToPlan({ type: 'presentation', title: p.title, refId: p.id })} aria-label={app.t('plan.addToPlan')} title={app.t('plan.addToPlan')}>＋</button>
             <button class="primary" onclick={() => showPresentation(p.id)}>{app.t('songs.showNow')}</button>
           </div>

@@ -5,16 +5,30 @@
    */
   import type { Background, Look } from '@hosanna/core';
   import { FONT_STACKS } from '../../lib/renderer';
-  import { app, api } from '../store.svelte';
+  import { buildMotion } from '../../lib/design-render';
+  import { LOOK_FONTS, MOTION_PRESETS } from '@hosanna/core';
 
-  let { look = $bindable(), background = $bindable(), dirty }: { look: Look; background: Background; dirty: boolean } = $props();
+  function motionPreview(node: HTMLElement, preset: (typeof MOTION_PRESETS)[number]) {
+    const m = buildMotion(preset);
+    Object.assign(m.style, { transform: 'scale(0.04)', transformOrigin: '0 0', width: '1920px', height: '1080px', inset: 'auto' });
+    node.prepend(m);
+  }
+  import { app, api } from '../store.svelte';
+  import { hint } from '../shared/hint';
+
+  let {
+    look = $bindable(),
+    background = $bindable(),
+    dirty,
+    ondesign = undefined,
+  }: { look: Look; background: Background; dirty: boolean; ondesign?: () => void } = $props();
 
   type Media = { url: string; mediaType: 'image' | 'video' };
   let media = $state<Media[]>([]);
   let uploading = $state(false);
   let fileInput: HTMLInputElement;
 
-  const fonts: Look['font'][] = ['sans', 'serif', 'rounded', 'condensed'];
+  const fonts: Look['font'][] = [...LOOK_FONTS];
   const colors = ['#ffffff', '#fff4d6', '#f2c14e', '#bfe3ff', '#111111'];
   const solids = ['#000000', '#0b1a2b', '#1a1030', '#10261c', '#2b1a0b'];
   const gradients: Array<[string, string]> = [
@@ -67,13 +81,20 @@
 
 <div class="look">
   <h2 class="eyebrow">{app.t('look.title')}</h2>
+  {#if ondesign}
+    <button class="design" onclick={ondesign} use:hint={app.t('editor.tip.designLook')}>
+      <span class="d-title">✎ {app.t('editor.designLook')}</span>
+      <span class="d-sub">{app.t(look.design ? 'editor.lookDesigned' : 'editor.designLookHelp')}</span>
+    </button>
+    {#if look.design}<button class="ghost small-reset" onclick={() => set({ design: undefined })}>{app.t('editor.classicLayout')}</button>{/if}
+  {/if}
 
   <section>
     <h3>{app.t('look.text')}</h3>
     <div class="fonts">
       {#each fonts as f (f)}
         <button class="font" aria-pressed={look.font === f} style="font-family: {FONT_STACKS[f]}" onclick={() => set({ font: f })}>
-          <span class="aa">Aa</span><span class="fname">{app.t(`look.font.${f}`)}</span>
+          <span class="aa">Aa</span><span class="fname">{app.t(`editor.font.${f}`)}</span>
         </button>
       {/each}
     </div>
@@ -106,6 +127,11 @@
       {#each gradients as [from, to] (from + to)}
         <button class="bg" style="background: linear-gradient(160deg, {from}, {to})" aria-pressed={isBg({ kind: 'gradient', from, to })} aria-label="{from} → {to}" onclick={() => (background = { kind: 'gradient', from, to })}></button>
       {/each}
+      {#each MOTION_PRESETS as p (p)}
+        <button class="bg motion" aria-pressed={isBg({ kind: 'motion', preset: p })} onclick={() => (background = { kind: 'motion', preset: p })} aria-label={app.t(`editor.motion.${p}`)} use:hint={`${app.t(`editor.motion.${p}`)}: ${app.t('editor.tip.motion')}`}>
+          <div class="mp" use:motionPreview={p}></div>
+        </button>
+      {/each}
       {#each media as m (m.url)}
         <button class="bg media" aria-pressed={isBg({ kind: 'media', url: m.url, mediaType: m.mediaType })} onclick={() => (background = { kind: 'media', url: m.url, mediaType: m.mediaType })} aria-label={m.mediaType}>
           {#if m.mediaType === 'image'}<img src={m.url} alt="" loading="lazy" />{:else}<video src={m.url} muted playsinline preload="metadata"></video><span class="vid">▶</span>{/if}
@@ -121,6 +147,11 @@
     <div class="seg-ctl wide">
       {#each ['fade', 'rise', 'cut'] as const as tr (tr)}
         <button aria-pressed={look.transition === tr} onclick={() => set({ transition: tr })}>{app.t(`look.${tr}`)}</button>
+      {/each}
+    </div>
+    <div class="more-tr">
+      {#each ['push', 'zoom', 'blur', 'wipe', 'dip'] as const as tr (tr)}
+        <button class="chip" aria-pressed={look.transition === tr} onclick={() => set({ transition: tr })} use:hint={app.t(`editor.tip.tr.${tr}`)}>{app.t(`editor.tr.${tr}`)}</button>
       {/each}
     </div>
     {#if look.transition !== 'cut'}
@@ -164,6 +195,14 @@
   .bg img, .bg video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .vid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; text-shadow: 0 1px 4px #000; }
   .add { width: 100%; margin-top: 10px; min-height: 42px; font-size: 14px; border-style: dashed; }
+  .design { width: 100%; min-height: 64px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); margin-bottom: 4px; }
+  .d-title { font-weight: 700; }
+  .d-sub { font-size: 12px; color: var(--muted); }
+  .small-reset { min-height: 36px; font-size: 13px; }
+  .more-tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  .more-tr .chip { min-height: 38px; padding: 0 4px; font-size: 13px; }
+  .more-tr .chip[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mp { position: absolute; inset: 0; overflow: hidden; }
   .actions { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 0 2px; background: var(--bg-2); }
   .actions .primary { min-height: 50px; }
 </style>

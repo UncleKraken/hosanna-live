@@ -3,6 +3,7 @@
  * source, transparent) and /output/stage. Read-only; no controls.
  */
 import './lib/page.css';
+import './lib/fonts';
 import { Connection } from './lib/connection';
 import { Renderer, type Profile } from './lib/renderer';
 import { readToken } from './lib/token';
