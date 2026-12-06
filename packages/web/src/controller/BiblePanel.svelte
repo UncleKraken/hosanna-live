@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './shared/Icon.svelte';
   import type { PassageTranslation } from '@hosanna/core';
   import { bookName } from '@hosanna/core';
   import { app, api, ApiError } from './store.svelte';
@@ -82,7 +83,7 @@
     <div class="card">
       <div class="row">
         <strong class="grow">{result.display}</strong>
-        <button onclick={() => addToPlan({ type: 'scripture', title: result!.display, reference: result!.reference })} aria-label={app.t('plan.addToPlan')}>＋</button>
+        <button onclick={() => addToPlan({ type: 'scripture', title: result!.display, reference: result!.reference })} aria-label={app.t('plan.addToPlan')}><Icon name="plus" size={18} /></button>
       </div>
       {#each result.passage as t (t.id)}
         <div class="tr">

@@ -175,3 +175,34 @@ describe('media and look', () => {
     expect(server.library.getSetting<any>('look', {})).toMatchObject({ look: { font: 'serif' }, background: { url: media.url } });
   });
 });
+
+describe('setup and displays', () => {
+  it('stores first-launch progress and lets the desktop shell assign screens', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hl-disp-'));
+    const server = new HostServer({ dataDir: dir, port: 0, host: '127.0.0.1' });
+    await server.start();
+    try {
+      const token = server.auth.createSessionToken('admin', 'test');
+      const base = `http://127.0.0.1:${server.port}`;
+      const h = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      expect(await (await fetch(`${base}/api/setup`, { headers: h })).json()).toEqual({ done: false, hints: true });
+      await fetch(`${base}/api/setup`, { method: 'PUT', headers: h, body: JSON.stringify({ done: true }) });
+      expect(await (await fetch(`${base}/api/setup`, { headers: h })).json()).toEqual({ done: true, hints: true });
+
+      expect((await (await fetch(`${base}/api/displays`, { headers: h })).json()).available).toBe(false);
+      const assigned: Record<string, string> = { audience: 'auto', stage: 'off' };
+      server.displayHost = {
+        list: () => [{ id: '1', name: 'Laptop', width: 1920, height: 1080, primary: true }, { id: '2', name: 'Projector', width: 1920, height: 1080, primary: false }],
+        assignments: () => ({ audience: assigned.audience!, stage: assigned.stage! }),
+        assign: (role, value) => (assigned[role] = value),
+      };
+      const ok = await fetch(`${base}/api/displays`, { method: 'PUT', headers: h, body: JSON.stringify({ role: 'audience', value: '2' }) });
+      expect(ok.status).toBe(200);
+      expect(assigned.audience).toBe('2');
+      const bad = await fetch(`${base}/api/displays`, { method: 'PUT', headers: h, body: JSON.stringify({ role: 'audience', value: '9' }) });
+      expect(bad.status).toBe(400);
+    } finally {
+      await server.stop();
+    }
+  });
+});

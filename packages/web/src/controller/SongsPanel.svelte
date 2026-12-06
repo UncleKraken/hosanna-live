@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './shared/Icon.svelte';
   import { app, api } from './store.svelte';
   import { addToPlan } from './planActions';
 
@@ -55,8 +56,8 @@
           {#if s.firstLine}<div class="muted first">{s.firstLine}</div>{/if}
         </div>
         <div class="actions">
-          {#if onedit}<button class="ghost" onclick={() => onedit(s.id)} aria-label={app.t('prepare.editSong')} title={app.t('prepare.editSong')}>✎</button>{/if}
-          <button onclick={() => addToPlan({ type: 'song', title: s.title, refId: s.id })} aria-label={app.t('plan.addToPlan')} title={app.t('plan.addToPlan')}>＋</button>
+          {#if onedit}<button class="ghost" onclick={() => onedit(s.id)} aria-label={app.t('prepare.editSong')} title={app.t('prepare.editSong')}><Icon name="edit" size={17} /></button>{/if}
+          <button onclick={() => addToPlan({ type: 'song', title: s.title, refId: s.id })} aria-label={app.t('plan.addToPlan')} title={app.t('plan.addToPlan')}><Icon name="plus" size={18} /></button>
           <button class="primary" onclick={() => show(s.id)}>{app.t('songs.showNow')}</button>
         </div>
       </li>
@@ -73,7 +74,7 @@
             <div class="muted first">{app.t('plan.slideCount', { count: p.slideCount })}</div>
           </div>
           <div class="actions">
-            <button onclick={() => addToPlan({ type: 'presentation', title: p.title, refId: p.id })} aria-label={app.t('plan.addToPlan')} title={app.t('plan.addToPlan')}>＋</button>
+            <button onclick={() => addToPlan({ type: 'presentation', title: p.title, refId: p.id })} aria-label={app.t('plan.addToPlan')} title={app.t('plan.addToPlan')}><Icon name="plus" size={18} /></button>
             <button class="primary" onclick={() => showPresentation(p.id)}>{app.t('songs.showNow')}</button>
           </div>
         </li>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Icon from '../shared/Icon.svelte';
+  import { hint } from '../shared/hint';
   /** The service order. Live mode: tap to put on screen. Prepare: select, reorder, remove. */
   import type { Plan } from '@hosanna/core';
   import { app, api } from '../store.svelte';
@@ -62,7 +64,7 @@
 <div class="service">
   <div class="head">
     <span class="eyebrow">{app.t('live.service')}</span>
-    {#if editable}<button class="mini" onclick={() => (creating = !creating)}>+ {app.t('plan.new')}</button>{/if}
+    {#if editable}<button class="mini" onclick={() => (creating = !creating)} use:hint={app.t('plan.newHint')}>+ {app.t('plan.new')}</button>{/if}
   </div>
   <select class="plan-select" value={plan?.id ?? ''} onchange={(e) => choose((e.target as HTMLSelectElement).value)} aria-label={app.t('live.choosePlan')}>
     {#if !plan}<option value="">{app.t('live.choosePlan')}</option>{/if}
@@ -76,21 +78,24 @@
   {/if}
 
   {#if plan && plan.items.length === 0}<p class="empty small">{app.t('plan.empty')}</p>{/if}
+  {#if plan}
+    <button class="add" onclick={() => (app.panel = 'songs')} use:hint={app.t('plan.addHint')}><Icon name="plus" size={16} />{app.t('plan.addSomething')}</button>
+  {/if}
   <ol class="items">
     {#each plan?.items ?? [] as item, i (item.id)}
       {#if item.type === 'header'}
         <li class="header">
           <span class="grow">{item.title}</span>
-          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} aria-label={app.t('plan.moveUp')}>↑</button><button onclick={() => move(i, 1)} aria-label={app.t('plan.moveDown')}>↓</button><button onclick={() => remove(i)} aria-label={app.t('plan.remove')}>✕</button></span>{/if}
+          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} use:hint={app.t('plan.moveUp')}><Icon name="up" size={16} /></button><button onclick={() => move(i, 1)} use:hint={app.t('plan.moveDown')}><Icon name="down" size={16} /></button><button onclick={() => remove(i)} use:hint={app.t('plan.removeHint')}><Icon name="close" size={16} /></button></span>{/if}
         </li>
       {:else}
         <li class="item" class:is-live={live?.itemId === item.id} class:is-selected={editable && selectedId === item.id}>
-          <button class="item-btn" onclick={() => activate(item.id)}>
-            <span class="ticon" aria-hidden="true">{ITEM_ICONS[item.type]}</span>
+          <button class="item-btn" onclick={() => activate(item.id)} use:hint={editable ? app.t('plan.selectHint') : app.t('plan.showHint')}>
+            <span class="ticon"><Icon name={ITEM_ICONS[item.type] ?? 'text'} size={16} /></span>
             <span class="grow title">{item.title || app.t(`item.${item.type}`)}</span>
             {#if live?.itemId === item.id}<span class="live-tag">LIVE</span>{/if}
           </button>
-          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} aria-label={app.t('plan.moveUp')}>↑</button><button onclick={() => move(i, 1)} aria-label={app.t('plan.moveDown')}>↓</button><button onclick={() => remove(i)} aria-label={app.t('plan.remove')}>✕</button></span>{/if}
+          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} use:hint={app.t('plan.moveUp')}><Icon name="up" size={16} /></button><button onclick={() => move(i, 1)} use:hint={app.t('plan.moveDown')}><Icon name="down" size={16} /></button><button onclick={() => remove(i)} use:hint={app.t('plan.removeHint')}><Icon name="close" size={16} /></button></span>{/if}
         </li>
       {/if}
     {/each}
@@ -132,4 +137,6 @@
   .edit button { min-height: 44px; width: 34px; padding: 0; background: transparent; border-color: transparent; color: var(--muted); }
   .edit button:hover { color: var(--text); background: var(--panel-2); }
   .grow { flex: 1; min-width: 0; }
+  .add { order: 10; margin-top: 6px; min-height: 38px; border-style: dashed; background: transparent; color: var(--muted); font-size: 13px; }
+  .add:hover { color: var(--text); border-color: var(--accent); }
 </style>
