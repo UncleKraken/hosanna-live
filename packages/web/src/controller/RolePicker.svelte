@@ -1,11 +1,13 @@
 <script lang="ts">
+  import Icon from './shared/Icon.svelte';
   import { app, type View } from './store.svelte';
+  import type { IconName } from './shared/Icon.svelte';
 
-  const views: Array<{ id: View; icon: string }> = [
-    { id: 'singer', icon: '🎤' },
-    { id: 'musician', icon: '🎸' },
-    { id: 'preacher', icon: '📖' },
-    { id: 'operator', icon: '🖥' },
+  const views: Array<{ id: View; icon: IconName }> = [
+    { id: 'singer', icon: 'mic' },
+    { id: 'musician', icon: 'guitar' },
+    { id: 'preacher', icon: 'podium' },
+    { id: 'operator', icon: 'monitor' },
   ];
 </script>
 
@@ -15,7 +17,7 @@
   <div class="grid">
     {#each views as v (v.id)}
       <button class="card choice" onclick={() => app.setView(v.id)}>
-        <span class="icon" aria-hidden="true">{v.icon}</span>
+        <span class="icon"><Icon name={v.icon} size={34} /></span>
         <strong>{app.t(`view.${v.id}`)}</strong>
         <span class="muted">{app.t(`view.${v.id}Help`)}</span>
       </button>
@@ -26,7 +28,7 @@
       {app.locale === 'sq' ? 'English' : 'Shqip'}
     </button>
     <button class="ghost" onclick={() => app.setTheme(app.theme === 'dark' ? 'light' : 'dark')}>
-      {app.theme === 'dark' ? `☀ ${app.t('settings.light')}` : `☾ ${app.t('settings.dark')}`}
+      <Icon name={app.theme === 'dark' ? 'sun' : 'moon'} size={16} />{app.theme === 'dark' ? app.t('settings.light') : app.t('settings.dark')}
     </button>
   </div>
 </div>
@@ -61,6 +63,6 @@
   }
   .choice .muted { font-size: 15px; line-height: 1.35; }
   .choice:hover { border-color: var(--accent); }
-  .icon { font-size: 44px; line-height: 1; }
+  .icon { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; background: var(--panel-2); color: var(--accent); }
   .foot { margin-top: 22px; }
 </style>

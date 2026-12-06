@@ -18,7 +18,7 @@
 
     // Keyboard and presentation clickers (PageDown/PageUp) on every view.
     const onKey = (e: KeyboardEvent) => {
-      if (!app.token || !app.view) return;
+      if (!app.token || !app.view || app.view === 'singer') return;
       const target = e.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && app.view === 'operator') {

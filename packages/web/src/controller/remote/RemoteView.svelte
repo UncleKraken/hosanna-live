@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../shared/Icon.svelte';
   /**
    * The worship team's screen on a tablet or phone. Big current and next
    * slides, big song part buttons, swipe or arrow keys to move. What it shows
@@ -17,6 +18,8 @@
   const layers = $derived(app.live?.layers);
   const view = $derived(app.view);
   let showChords = $state(true);
+  /** Singers follow the screen; only musicians, the preacher and operators move it. */
+  const canControl = $derived(view !== 'singer');
   let now = $state(Date.now());
 
   const groups = $derived(live ? groupSlides(live.slides, (k, n) => app.label(k, n), live.itemType) : []);
@@ -64,8 +67,8 @@
     {#if view === 'musician'}
       <button class="pill" class:on-neutral={showChords} aria-pressed={showChords} onclick={() => (showChords = !showChords)}>{app.t('remote.chords')}</button>
     {/if}
-    <button class="pill black" class:on={layers?.black} aria-pressed={!!layers?.black} onclick={() => app.send({ type: 'output.black' })}>{app.t('live.black')}</button>
-    <button class="pill ghost menu" onclick={() => app.setView(null)} aria-label={app.t('view.change')} title={app.t('view.change')}>☰</button>
+    {#if canControl}<button class="pill black" class:on={layers?.black} aria-pressed={!!layers?.black} onclick={() => app.send({ type: 'output.black' })}>{app.t('live.black')}</button>{/if}
+    <button class="pill ghost menu" onclick={() => app.setView(null)} aria-label={app.t('view.change')} title={app.t('view.change')}><Icon name="menu" /></button>
   </header>
 
   {#if app.status !== 'online'}
@@ -80,12 +83,13 @@
           class:current={g.groupIndex === currentGroup}
           style="--c: {g.color}"
           aria-current={g.groupIndex === currentGroup ? 'true' : undefined}
+          disabled={!canControl}
           onclick={() => go(g.first)}>{g.label}</button>
       {/each}
     </nav>
   {/if}
 
-  <main use:swipe={{ onLeft: () => app.next(), onRight: () => app.prev() }}>
+  <main use:swipe={{ onLeft: () => canControl && app.next(), onRight: () => canControl && app.prev() }}>
     {#if view === 'musician'}
       <section class="pane-main sheet-box" aria-label={app.t('live.onScreen')}>
         {#if layers?.black}<div class="flag">{app.t('remote.blackOn')}</div>{/if}
@@ -99,8 +103,10 @@
         {/if}
       </section>
       <aside class="pane-side">
-        <div class="cap">{app.t('live.onScreen')}</div>
-        <SlideView layers kind="live" label={app.t('live.onScreen')} />
+        <div class="on-screen-mini">
+          <div class="cap">{app.t('live.onScreen')}</div>
+          <SlideView layers kind="live" label={app.t('live.onScreen')} />
+        </div>
         <div class="cap">{app.t('live.nextUp')}</div>
         <div class="next-sheet">
           {#if live?.next?.chords}
@@ -145,11 +151,15 @@
     {/if}
   </main>
 
+  {#if canControl}
   <p class="hint muted">← {app.t('remote.swipe')} →</p>
   <div class="nav">
     <button onclick={() => (buzz(), app.prev())} aria-label={app.t('live.prev')}><Arrow dir="left" /> {app.t('live.prev')}</button>
     <button class="primary" onclick={() => (buzz(), app.next())} aria-label={app.t('live.next')}>{app.t('live.next')} <Arrow /></button>
   </div>
+  {:else}
+  <p class="hint muted">{app.t('remote.followOnly')}</p>
+  {/if}
 </div>
 
 <style>
@@ -183,6 +193,10 @@
     border: 3px solid var(--c);
   }
   .part.current { background: var(--c); border-color: #fff; }
+  .part:disabled { opacity: 1; cursor: default; }
+  /* A soft fade on the right says "there is more, scroll". */
+  .parts { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+  .on-screen-mini { display: flex; flex-direction: column; gap: 8px; }
 
   main {
     flex: 1;
@@ -214,7 +228,12 @@
   @media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
     main { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: start; overflow-y: auto; }
     .pane-main { justify-content: flex-start; }
-    .musician .sheet-box { min-height: 45vh; }
+    .musician main { grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+    .musician .sheet-box { min-height: 0; }
+    .musician .pane-side { max-height: 28vh; overflow: hidden; }
+    .musician .next-sheet { overflow: hidden; }
+    /* The chord sheet already is what's on screen: don't stack a clipped copy under it. */
+    .musician .on-screen-mini { display: none; }
     .part { min-width: 0; flex: none; padding: 0 16px; }
     .nav button { min-height: 64px; font-size: 19px; white-space: nowrap; padding: 0 10px; }
     header { gap: 6px; }

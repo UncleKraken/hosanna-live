@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../shared/Icon.svelte';
   /**
    * Prepare: build the service and the look. Selecting and editing here
    * never changes the screen; only "Show now" and "Use this look" do.
@@ -80,9 +81,9 @@
           <span class="muted">{app.t(`item.${item.type}`)} · {app.t('plan.slideCount', { count: slides.length })}</span>
         </div>
         {#if item.type === 'song' && item.refId}
-          <button onclick={() => (editingSong = item.refId ?? null)}>✎ {app.t('prepare.editSong')}</button>
+          <button onclick={() => (editingSong = item.refId ?? null)}><Icon name="edit" size={16} />{app.t('prepare.editSong')}</button>
         {/if}
-        <button class="primary" onclick={() => app.send({ type: 'item.go', itemId: item.id, slide: slideIndex })}>▶ {app.t('prepare.showNow')}</button>
+        <button class="primary" onclick={() => app.send({ type: 'item.go', itemId: item.id, slide: slideIndex })}><Icon name="play" size={15} />{app.t('prepare.showNow')}</button>
       </div>
 
       <div class="stage">
@@ -104,6 +105,8 @@
             countdownSec={s.countdown?.seconds}
             image={s.image?.url}
             imageOnly={s.image ? !s.image.cover : false}
+            {look}
+            {background}
             onclick={() => (slideIndex = i)} />
         {/each}
       </div>

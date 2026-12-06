@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon, { type IconName } from '../shared/Icon.svelte';
   /** Everything the operator can put in a service: songs, Bible, text, countdowns, new songs. */
   import { app } from '../store.svelte';
   import SongsPanel from '../SongsPanel.svelte';
@@ -14,12 +15,12 @@
   $effect(() => {
     if (app.droppedFiles?.length) tab = 'import';
   });
-  const tabs: Array<{ id: Tab; icon: string; key: string }> = [
-    { id: 'songs', icon: '♪', key: 'tab.songs' },
-    { id: 'bible', icon: '✝', key: 'tab.bible' },
-    { id: 'text', icon: '▭', key: 'prepare.text' },
-    { id: 'countdown', icon: '⏱', key: 'prepare.countdown' },
-    { id: 'import', icon: '＋', key: 'tab.import' },
+  const tabs: Array<{ id: Tab; icon: IconName; key: string }> = [
+    { id: 'songs', icon: 'song', key: 'tab.songs' },
+    { id: 'bible', icon: 'bible', key: 'tab.bible' },
+    { id: 'text', icon: 'text', key: 'prepare.text' },
+    { id: 'countdown', icon: 'timer', key: 'prepare.countdown' },
+    { id: 'import', icon: 'upload', key: 'tab.import' },
   ];
 
   let textTitle = $state('');
@@ -49,7 +50,7 @@
   <div class="tabs" role="tablist">
     {#each tabs as t (t.id)}
       <button role="tab" aria-selected={tab === t.id} onclick={() => (tab = t.id)} title={app.t(t.key)}>
-        <span class="ic" aria-hidden="true">{t.icon}</span><span class="lb">{app.t(t.key)}</span>
+        <span class="ic"><Icon name={t.icon} size={17} /></span><span class="lb">{app.t(t.key)}</span>
       </button>
     {/each}
   </div>
@@ -62,7 +63,7 @@
         <input bind:value={textTitle} placeholder={app.t('import.titleLabel')} aria-label={app.t('import.titleLabel')} />
         <textarea bind:value={text} placeholder={app.t('prepare.textPlaceholder')} aria-label={app.t('prepare.text')}></textarea>
         <div class="row">
-          <button class="grow" onclick={() => addText(false)} disabled={!text.trim()}>＋ {app.t('plan.addToPlan')}</button>
+          <button class="grow" onclick={() => addText(false)} disabled={!text.trim()}><Icon name="plus" size={16} />{app.t('plan.addToPlan')}</button>
           <button class="primary grow" onclick={() => addText(true)} disabled={!text.trim()}>{app.t('songs.showNow')}</button>
         </div>
       </div>
@@ -78,7 +79,7 @@
         </div>
         <input bind:value={cdTitle} placeholder={app.t('prepare.countdownTitle')} aria-label={app.t('prepare.countdownTitle')} />
         <div class="row">
-          <button class="grow" onclick={() => addCountdown(false)}>＋ {app.t('plan.addToPlan')}</button>
+          <button class="grow" onclick={() => addCountdown(false)}><Icon name="plus" size={16} />{app.t('plan.addToPlan')}</button>
           <button class="primary grow" onclick={() => addCountdown(true)}>{app.t('songs.showNow')}</button>
         </div>
       </div>

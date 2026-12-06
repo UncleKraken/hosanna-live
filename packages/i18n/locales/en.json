@@ -37,6 +37,7 @@
   "plan.new": "New service",
   "plan.namePlaceholder": "Service name",
   "plan.addToPlan": "Add to service",
+  "plan.added": "Added: {title}",
   "plan.remove": "Remove from service",
   "plan.moveUp": "Move up",
   "plan.moveDown": "Move down",
@@ -246,5 +247,8 @@
   "importFiles.hint.keynote": "In Keynote choose File › Export To › PowerPoint (or PDF) and drop that file here. Or install the free LibreOffice on this computer and drop the Keynote file again.",
   "importFiles.hint.office": "In PowerPoint save it as .pptx or PDF and drop it here. Or install the free LibreOffice on this computer and drop it again.",
   "importFiles.hint.easyworship": "In EasyWorship select the songs and export them (text or SongSelect file), then drop that here. You can also drop Songs.db and SongWords.db from EasyWorship's Databases folder.",
-  "importFiles.hint.easyworshipBoth": "Drop Songs.db and SongWords.db together. Both are in EasyWorship's Databases › Data folder."
+  "importFiles.hint.easyworshipBoth": "Drop Songs.db and SongWords.db together. Both are in EasyWorship's Databases › Data folder.",
+  "thumb.live": "LIVE",
+  "thumb.next": "NEXT",
+  "remote.followOnly": "The screen follows the operator."
 }

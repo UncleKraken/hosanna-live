@@ -1,5 +1,8 @@
 <script lang="ts">
+  import type { Background, Look } from '@hosanna/core';
   import { formatCountdown } from '../../lib/renderer';
+  import { thumbLook, videoPoster } from '../shared/thumbLook';
+  import { app } from '../store.svelte';
 
   let {
     text,
@@ -12,6 +15,8 @@
     countdownSec = undefined,
     image = undefined,
     imageOnly = false,
+    look = undefined,
+    background = undefined,
     onclick,
   }: {
     text: string[];
@@ -26,21 +31,35 @@
     image?: string;
     /** The picture is the whole slide: do not draw the text over it. */
     imageOnly?: boolean;
+    /** Defaults to what is on screen now, so thumbnails match the projector. */
+    look?: Look;
+    background?: Background;
     onclick: () => void;
   } = $props();
+
+  const bg = $derived(background ?? app.live?.layers.background);
+  let poster = $state('');
+  $effect(() => {
+    const b = bg;
+    poster = '';
+    if (b?.kind === 'media' && b.mediaType === 'video') videoPoster(b.url).then((p) => (poster = p));
+  });
+  const tl = $derived(thumbLook(look ?? app.live?.look, bg, poster));
 </script>
 
 <button class="thumb" class:live class:next class:selected {onclick} aria-current={live ? 'true' : undefined} aria-label="{label} {num}: {text[0] ?? ''}">
-  <div class="screen" class:pic={!!image}>
+  <div class="screen" class:pic={!!image} class:bottom={tl.bottom && !countdownSec} style={image ? '' : tl.screen}>
     {#if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
+    {#if !imageOnly}<div class="txt" class:cd-title={!!countdownSec} style={tl.text}>{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
     {#if countdownSec}
-      <div class="cd">{formatCountdown(countdownSec * 1000)}</div>
+      <div class="cd" style={tl.text}>{formatCountdown(countdownSec * 1000)}</div>
     {/if}
-    {#if !imageOnly}<div class="txt">{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
-    {#if live}<span class="tag live-tag">LIVE</span>{:else if next}<span class="tag next-tag">NEXT</span>{/if}
   </div>
-  <div class="strip" style="background: {color}">
-    <span>{label}</span><span class="n">{num}</span>
+  <div class="meta">
+    <span class="chip" style="background: {color}">{label}</span>
+    <span class="grow"></span>
+    {#if live}<span class="state live-state">{app.t('thumb.live')}</span>{:else if next}<span class="state next-state">{app.t('thumb.next')}</span>{/if}
+    <span class="n">{num}</span>
   </div>
 </button>
 
@@ -52,38 +71,41 @@
     min-height: 0;
     text-align: left;
     background: var(--panel);
-    border: 3px solid transparent;
-    border-radius: 12px;
+    border: 2px solid var(--line);
+    border-radius: 8px;
     overflow: hidden;
-    box-shadow: var(--shadow);
-    transition: border-color 120ms ease, transform 80ms ease;
+    transition: border-color 120ms ease;
   }
   .thumb:hover { border-color: var(--line-2); }
-  .thumb.selected { border-color: #6b8cff; }
+  .thumb.selected { border-color: var(--accent); }
   .thumb.next { border-color: var(--accent); }
   .thumb.live { border-color: var(--live); }
   .screen {
     position: relative;
     aspect-ratio: 16 / 9;
-    background: radial-gradient(120% 120% at 50% 0%, #13243a, #0a1220);
+    background: #000;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 8% 7%;
+    padding: 6% 7%;
     container-type: inline-size;
     color: #fff;
   }
-  .txt { display: flex; flex-direction: column; align-items: center; text-align: center; font-weight: 600; line-height: 1.3; font-size: clamp(10px, 5.6cqw, 19px); overflow: hidden; }
+  .screen.bottom { justify-content: flex-end; }
+  .txt { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; font-weight: 600; line-height: 1.3; font-size: clamp(9px, 5.4cqw, 18px); overflow: hidden; }
   .txt span { display: block; }
+  .txt.cd-title { font-weight: 500; font-size: clamp(8px, 4.4cqw, 15px); margin-bottom: 2%; }
   .screen.pic { background: #000; }
   .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .screen img.contain { object-fit: contain; }
-  .screen.pic .txt { position: relative; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
-  .cd { font-size: clamp(18px, 16cqw, 54px); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .tag { position: absolute; top: 7px; left: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; border-radius: 5px; padding: 2px 7px; }
-  .live-tag { background: var(--live); color: #fff; }
-  .next-tag { background: var(--accent); color: var(--accent-text); }
-  .strip { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 13px; font-weight: 600; color: #fff; }
-  .n { opacity: 0.8; font-variant-numeric: tabular-nums; }
+  .screen.pic .txt { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+  .cd { position: relative; font-size: clamp(18px, 16cqw, 54px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .meta { display: flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 11px; background: var(--panel); }
+  .chip { color: #fff; font-weight: 600; letter-spacing: 0.02em; border-radius: 4px; padding: 1px 6px; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grow { flex: 1; }
+  .state { font-weight: 700; letter-spacing: 0.04em; }
+  .live-state { color: var(--live); }
+  .next-state { color: var(--accent); }
+  .n { color: var(--muted); font-variant-numeric: tabular-nums; }
 </style>

@@ -37,6 +37,7 @@
   "plan.new": "Shërbesë e re",
   "plan.namePlaceholder": "Emri i shërbesës",
   "plan.addToPlan": "Shto në shërbesë",
+  "plan.added": "U shtua: {title}",
   "plan.remove": "Hiq nga shërbesa",
   "plan.moveUp": "Lart",
   "plan.moveDown": "Poshtë",
@@ -246,5 +247,8 @@
   "importFiles.hint.keynote": "Në Keynote zgjidhni File › Export To › PowerPoint (ose PDF) dhe lëshojeni atë skedar këtu. Ose instaloni LibreOffice falas në këtë kompjuter dhe lëshojeni sërish skedarin Keynote.",
   "importFiles.hint.office": "Në PowerPoint ruajeni si .pptx ose PDF dhe lëshojeni këtu. Ose instaloni LibreOffice falas në këtë kompjuter dhe lëshojeni sërish.",
   "importFiles.hint.easyworship": "Në EasyWorship zgjidhni këngët dhe eksportojini (tekst ose skedar SongSelect), pastaj lëshojini këtu. Mund të lëshoni edhe Songs.db dhe SongWords.db nga dosja Databases e EasyWorship.",
-  "importFiles.hint.easyworshipBoth": "Lëshoni bashkë Songs.db dhe SongWords.db. Të dyja janë në dosjen Databases › Data të EasyWorship."
+  "importFiles.hint.easyworshipBoth": "Lëshoni bashkë Songs.db dhe SongWords.db. Të dyja janë në dosjen Databases › Data të EasyWorship.",
+  "thumb.live": "LIVE",
+  "thumb.next": "PASTAJ",
+  "remote.followOnly": "Ekrani ndjek operatorin."
 }

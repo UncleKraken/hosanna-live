@@ -63,13 +63,15 @@ export function groupSlides(
   return out;
 }
 
-export const ITEM_ICONS: Record<string, string> = {
-  song: '♪',
-  scripture: '✝',
-  announcement: 'ⓘ',
-  custom: '▭',
-  header: '',
-  media: '▣',
-  countdown: '⏱',
-  presentation: '▤',
+import type { IconName } from './Icon.svelte';
+
+export const ITEM_ICONS: Record<string, IconName> = {
+  song: 'song',
+  scripture: 'bible',
+  announcement: 'info',
+  custom: 'text',
+  header: 'header',
+  media: 'image',
+  countdown: 'timer',
+  presentation: 'slides',
 };

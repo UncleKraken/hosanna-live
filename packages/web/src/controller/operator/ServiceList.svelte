@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../shared/Icon.svelte';
   /** The service order. Live mode: tap to put on screen. Prepare: select, reorder, remove. */
   import type { Plan } from '@hosanna/core';
   import { app, api } from '../store.svelte';
@@ -81,16 +82,16 @@
       {#if item.type === 'header'}
         <li class="header">
           <span class="grow">{item.title}</span>
-          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} aria-label={app.t('plan.moveUp')}>↑</button><button onclick={() => move(i, 1)} aria-label={app.t('plan.moveDown')}>↓</button><button onclick={() => remove(i)} aria-label={app.t('plan.remove')}>✕</button></span>{/if}
+          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} aria-label={app.t('plan.moveUp')}><Icon name="up" size={16} /></button><button onclick={() => move(i, 1)} aria-label={app.t('plan.moveDown')}><Icon name="down" size={16} /></button><button onclick={() => remove(i)} aria-label={app.t('plan.remove')}><Icon name="close" size={16} /></button></span>{/if}
         </li>
       {:else}
         <li class="item" class:is-live={live?.itemId === item.id} class:is-selected={editable && selectedId === item.id}>
           <button class="item-btn" onclick={() => activate(item.id)}>
-            <span class="ticon" aria-hidden="true">{ITEM_ICONS[item.type]}</span>
+            <span class="ticon"><Icon name={ITEM_ICONS[item.type] ?? 'text'} size={16} /></span>
             <span class="grow title">{item.title || app.t(`item.${item.type}`)}</span>
             {#if live?.itemId === item.id}<span class="live-tag">LIVE</span>{/if}
           </button>
-          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} aria-label={app.t('plan.moveUp')}>↑</button><button onclick={() => move(i, 1)} aria-label={app.t('plan.moveDown')}>↓</button><button onclick={() => remove(i)} aria-label={app.t('plan.remove')}>✕</button></span>{/if}
+          {#if editable}<span class="edit"><button onclick={() => move(i, -1)} aria-label={app.t('plan.moveUp')}><Icon name="up" size={16} /></button><button onclick={() => move(i, 1)} aria-label={app.t('plan.moveDown')}><Icon name="down" size={16} /></button><button onclick={() => remove(i)} aria-label={app.t('plan.remove')}><Icon name="close" size={16} /></button></span>{/if}
         </li>
       {/if}
     {/each}

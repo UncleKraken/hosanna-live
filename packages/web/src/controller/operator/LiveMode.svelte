@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../shared/Icon.svelte';
   import { app } from '../store.svelte';
   import SlideView from '../shared/SlideView.svelte';
   import Arrow from '../shared/Arrow.svelte';
@@ -54,7 +55,7 @@
       </div>
     {:else}
       <div class="nothing">
-        <div class="big-icon" aria-hidden="true">▶</div>
+        <div class="big-icon"><Icon name="play" size={26} /></div>
         <p>{app.live?.plan ? app.t('live.pickItem') : app.t('live.noPlanHelp')}</p>
       </div>
     {/if}
@@ -85,9 +86,9 @@
     </div>
     <div class="more">
       <button class="ghost" class:on-msg={!!layers?.message} onclick={() => (layers?.message ? app.send({ type: 'message.clear' }) : (messageOpen = !messageOpen))}>
-        ✉ {layers?.message ? app.t('live.clearMessage') : app.t('live.message')}
+        <Icon name="message" size={15} />{layers?.message ? app.t('live.clearMessage') : app.t('live.message')}
       </button>
-      <button class="ghost" onclick={() => app.send({ type: 'history.undo' })}>↶ {app.t('live.undo')}</button>
+      <button class="ghost" onclick={() => app.send({ type: 'history.undo' })}><Icon name="undo" size={15} />{app.t('live.undo')}</button>
     </div>
     {#if messageOpen}
       <form class="row" onsubmit={(e) => { e.preventDefault(); showMessage(); }}>

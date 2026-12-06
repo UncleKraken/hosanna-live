@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../shared/Icon.svelte';
   /**
    * Text and background look. Changes are a draft shown in the Prepare
    * preview; nothing reaches the screen until "Use this look on screen".
@@ -108,12 +109,12 @@
       {/each}
       {#each media as m (m.url)}
         <button class="bg media" aria-pressed={isBg({ kind: 'media', url: m.url, mediaType: m.mediaType })} onclick={() => (background = { kind: 'media', url: m.url, mediaType: m.mediaType })} aria-label={m.mediaType}>
-          {#if m.mediaType === 'image'}<img src={m.url} alt="" loading="lazy" />{:else}<video src={m.url} muted playsinline preload="metadata"></video><span class="vid">▶</span>{/if}
+          {#if m.mediaType === 'image'}<img src={m.url} alt="" loading="lazy" />{:else}<video src={m.url} muted playsinline preload="metadata"></video><span class="vid"><Icon name="play" size={14} /></span>{/if}
         </button>
       {/each}
     </div>
     <input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" hidden onchange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) upload(f); (e.target as HTMLInputElement).value = ''; }} />
-    <button class="add" onclick={() => fileInput.click()} disabled={uploading}>{uploading ? app.t('look.uploading') : `＋ ${app.t('look.addMedia')}`}</button>
+    <button class="add" onclick={() => fileInput.click()} disabled={uploading}>{#if !uploading}<Icon name="plus" size={16} />{/if}{uploading ? app.t('look.uploading') : app.t('look.addMedia')}</button>
   </section>
 
   <section>

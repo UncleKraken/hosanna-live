@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../shared/Icon.svelte';
   /** The full control screen: Prepare (get ready) and Live (run the service). */
   import { app } from '../store.svelte';
   import LiveMode from './LiveMode.svelte';
@@ -46,9 +47,9 @@
 
 <div class="op">
   <header class="top">
-    <div class="brand"><span class="logo" aria-hidden="true">✦</span><span class="name">Hosanna Live</span></div>
+    <div class="brand"><span class="logo"><Icon name="logo" size={22} /></span><span class="name">Hosanna Live</span></div>
     <div class="seg-ctl" role="tablist" aria-label="Mode">
-      <button role="tab" aria-selected={app.mode === 'prepare'} onclick={() => (app.mode = 'prepare')}>✎ {app.t('mode.prepare')}</button>
+      <button role="tab" aria-selected={app.mode === 'prepare'} onclick={() => (app.mode = 'prepare')}>{app.t('mode.prepare')}</button>
       <button role="tab" class="live" aria-selected={app.mode === 'live'} onclick={() => (app.mode = 'live')}>● {app.t('mode.live')}</button>
     </div>
     <div class="center">
@@ -66,7 +67,7 @@
       </span>
     {/if}
     <button class="icon-btn" onclick={() => app.setTheme(app.theme === 'dark' ? 'light' : 'dark')} aria-label={app.t('settings.theme')} title={app.t('settings.theme')}>{app.theme === 'dark' ? '☀' : '☾'}</button>
-    <button class="icon-btn" onclick={() => (settingsOpen = true)} aria-label={app.t('common.settings')} title={app.t('common.settings')}>⚙</button>
+    <button class="icon-btn" onclick={() => (settingsOpen = true)} aria-label={app.t('common.settings')} title={app.t('common.settings')}><Icon name="settings" /></button>
   </header>
 
   {#if app.status === 'offline'}
@@ -83,7 +84,7 @@
   <aside class="drawer" aria-label={app.t('common.settings')}>
     <div class="drawer-head">
       <h2>{app.t('common.settings')}</h2>
-      <button class="icon-btn" onclick={() => (settingsOpen = false)} aria-label={app.t('common.close')}>✕</button>
+      <button class="icon-btn" onclick={() => (settingsOpen = false)} aria-label={app.t('common.close')}><Icon name="close" /></button>
     </div>
     <SettingsPanel />
   </aside>
