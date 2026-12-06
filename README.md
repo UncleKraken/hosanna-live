@@ -4,17 +4,23 @@
 
 *Softuer falas dhe me burim të hapur për prezantime në kishë. Një kompjuter në kishë drejton ekranet; çdokush nga ekipi e kontrollon nga telefoni ose tableti përmes Wi-Fi-së, pa instaluar asgjë.*
 
-> Status: **prototype (v0.2)**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges. Not yet signed or released as an installer.
+> Status: **prototype (v0.3)**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges. Not yet signed or released as an installer.
 
 ![Live mode on the church computer](docs/screenshots/live.jpg)
 
 ## What it does today
 
+- **Easy the first time, quick every time after.** On first launch a three-step welcome asks for the language, which screen is the projector (each screen flashes its number) and how to start: a ready-made demo service, importing from your old app, or empty. A new service starts from simple cards ("What do you want to show?") or a template (Sunday service, Youth night, Prayer meeting). A labelled side rail (Service, Songs, Bible, Text, Timers, Import) replaces hidden menus, and short first-time tips explain each screen once.
+- **Every control explains itself.** Hover any button (or long-press it on a touch screen) for a one-line hint and its keyboard shortcut. Hints can be turned off, and the tour replayed, in Settings.
+- **Touch friendly everywhere**, the church computer included: on a touch screen every control grows to a fingertip size (44 px or more), and long-press shows the hint instead of clicking.
+- **Full Settings page** with search: language and appearance, screens and outputs (choose the audience and stage screen, identify screens, single-screen mode), connected devices, keyboard and clicker shortcuts, and advanced options.
 - **Two modes on the church computer, like PowerPoint.** *Prepare* is where you build the service and the look: songs, Bible passages, text slides, countdowns, fonts, colours, backgrounds (colours, gradients, your own images and videos) and animations. Nothing you do there touches the screen until you press **Show now** or **Use this look on screen**. *Live* shows big slide thumbnails coloured by song part, a large *On screen now* and *Next*, and only the buttons you need during a service (Clear text, Logo, Black).
 - **The worship team runs it from their tablets.** When a phone or tablet connects, it asks how it will be used:
-  - **Singer:** what is on screen now and what comes next, big.
-  - **Musician:** the lyrics with chords above the words, plus a small view of the screen.
-  - **Preacher:** the slides, the next slide, a big clock and the item's notes.
+  - **Singer:** big lyrics (with the second language), the next part, and a clock. Singers follow along and cannot change slides by accident.
+  - **Musician:** the lyrics with chords above the words, **transpose and capo** (chords are re-spelled correctly), chords on/off, the next part and what is coming up.
+  - **Preacher:** the slides and next slide, a clock, a sermon timer with time left of your chosen length, the item's notes and a tap-to-jump outline.
+
+  Each device remembers its own text size, transpose, capo and sermon length. Messages sent from the church computer show on every team device too.
   - **Presentation operator:** the full Prepare and Live screens.
 
   Everyone can tap a song part (Verse 1, Chorus, Bridge…), swipe the slide left or right, or use the big Back and Next buttons. Arrow keys, number keys and presentation clickers work too. Tablets stay awake during the service.
@@ -49,9 +55,9 @@
 - **English and Albanian interface** from day one. Every word comes from a translation file, so new languages need no code.
 - **Fully offline.** Internet is never needed during a service.
 
-| Prepare | Musician on a tablet | Phone (Albanian) |
+| Start a service | Musician on a tablet | Settings |
 | --- | --- | --- |
-| ![Prepare mode](docs/screenshots/prepare.jpg) | ![Musician view with chords](docs/screenshots/tablet-musician.jpg) | ![Phone remote](docs/screenshots/phone-musician.jpg) |
+| ![Start a new service from cards or a template](docs/screenshots/start.jpg) | ![Musician view with chords](docs/screenshots/tablet-musician.jpg) | ![Settings: screens and outputs](docs/screenshots/settings.jpg) |
 
 ## Platforms
 
@@ -125,9 +131,9 @@ Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`
 
 ## Roadmap
 
-- **Now (v0.2 prototype):** everything above, including import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
+- **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings and the richer team views,, including import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
 - **Next:** announcement loops, automatic backups, the Albanian Bible (Kristoforidhi), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
-- **Later:** chord charts with transpose on musicians' tablets, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
+- **Later:** stage-screen layouts, output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 
 ## Contributing
 

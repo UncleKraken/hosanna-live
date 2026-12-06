@@ -98,6 +98,11 @@ input, select, textarea {
 textarea { min-height: 220px; resize: vertical; line-height: 1.45; }
 @media (pointer: coarse) {
   input, select, textarea { font-size: 17px; } /* >=16px stops iOS zooming into inputs */
+  /* Touch screens: every control is at least a fingertip tall, whatever its compact desktop size. */
+  button, select, [role="tab"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+    min-height: 44px !important;
+  }
+  button.icon-btn, .icon-btn { min-width: 44px !important; }
 }
 label { display: block; color: var(--muted); font-size: 14px; margin: 12px 0 6px; }
 
