@@ -5,6 +5,7 @@
  */
 import type { LangCode, Line, Presentation, Song, UUID } from './model.js';
 import { stripChords } from './model.js';
+import { designText, MEDIA_URL_RE, type SlideDesign } from './design.js';
 
 export interface SlideContent {
   /** Lines per language, chords stripped. Primary language first in `languages`. */
@@ -30,6 +31,8 @@ export interface SlideContent {
   image?: { url: string; cover: boolean };
   /** Speaker notes (preacher and operator only, never on the audience screen). */
   notes?: string;
+  /** Designed slide: drawn element by element with its own animations. */
+  design?: SlideDesign;
 }
 
 export interface Slide extends SlideContent {
@@ -144,14 +147,18 @@ function proportionalSlice(src: string[], primaryTotal: number, offset: number, 
 /** Slides of an imported presentation, one per slide, as they were made. */
 export function generatePresentationSlides(p: Presentation): Slide[] {
   return p.slides.map((s, i) => {
-    const image = s.image && /^\/media\/[A-Za-z0-9._-]+$/.test(s.image) ? { url: s.image, cover: !!s.textOnImage } : undefined;
+    const image = s.image && MEDIA_URL_RE.test(s.image) ? { url: s.image, cover: !!s.textOnImage } : undefined;
+    const design = s.design && (s.design.elements.length || s.design.background) ? s.design : undefined;
+    // A designed slide's text lives in its text boxes; `lines` mirrors it for remotes.
+    const lines = design && s.lines.length === 0 ? designText(design) : s.lines;
     return {
       id: `${s.id}#0.0`,
       groupIndex: i,
       languages: ['und'],
-      lines: { und: s.lines },
+      lines: { und: lines },
       ...(image ? { image } : {}),
       ...(s.notes ? { notes: s.notes } : {}),
+      ...(design ? { design } : {}),
     };
   });
 }

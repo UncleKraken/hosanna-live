@@ -11,6 +11,9 @@
   import LibraryPanel from './LibraryPanel.svelte';
   import LookPanel from './LookPanel.svelte';
   import SongEditor from './SongEditor.svelte';
+  import SlideEditor from './editor/SlideEditor.svelte';
+  import { hint } from '../shared/hint';
+  import { newElement, newId, type Plan, type Presentation, type PresentationSlide, type SlideDesign } from '@hosanna/core';
   import { colorFor } from '../shared/sections';
   import { defaultLook } from '@hosanna/core';
 
@@ -18,6 +21,8 @@
   let slides = $state<Slide[]>([]);
   let slideIndex = $state(0);
   let editingSong = $state<string | null>(null);
+  /** The slide editor, when open: a presentation's slides or the song look. */
+  let designing = $state<null | { mode: 'presentation'; presentationId: string; itemId?: string } | { mode: 'look' }>(null);
 
   let look = $state<Look>(app.live?.look ? { ...app.live.look } : defaultLook());
   let background = $state<Background>(app.live?.layers.background ? { ...app.live.layers.background } : { kind: 'color', color: '#000000' });
@@ -61,13 +66,79 @@
   }
 
   const content = $derived<SlideContent | null>(slides[slideIndex] ?? null);
+
+  /** Turn a text item into designed slides (one text box per slide) and open the editor. */
+  async function designText() {
+    const it = item;
+    const pid = plan?.id;
+    if (!it || !pid) return;
+    const presSlides: PresentationSlide[] = slides.map((s) => {
+      const lines = primary(s);
+      return { id: newId(), lines: [], design: { elements: [newElement('text', { text: lines.join('\n'), x: 160, y: 140, w: 1600, h: 800, size: 110 })] } };
+    });
+    try {
+      const pres = await createPresentation(it.title || app.t('editor.untitled'), presSlides);
+      const p = await api<Plan>(`/api/plans/${pid}`);
+      const target = p.items.find((i) => i.id === it.id);
+      if (!target) return;
+      Object.assign(target, { type: 'presentation', refId: pres.id, text: undefined });
+      await api(`/api/plans/${pid}`, { method: 'PUT', body: JSON.stringify({ ...p, expectedVersion: p.version }) });
+      designing = { mode: 'presentation', presentationId: pres.id, itemId: it.id };
+    } catch {
+      app.notify(app.t('common.error'));
+    }
+  }
+
+  async function createPresentation(title: string, presSlides?: PresentationSlide[]): Promise<Presentation> {
+    const id = newId();
+    const first: PresentationSlide = {
+      id: newId(),
+      lines: [],
+      design: { background: { kind: 'motion', preset: 'aurora' }, elements: [newElement('text', { text: app.t('editor.newTitle'), size: 140 })] },
+    };
+    return api<Presentation>(`/api/presentations/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ id, title, slides: presSlides ?? [first], tags: [], source: 'hosanna' }),
+    });
+  }
+
+  /** New, empty slides: saved to the library, added to the service, opened in the editor. */
+  async function newSlides() {
+    try {
+      const title = app.t('editor.untitled');
+      const pres = await createPresentation(title);
+      const pid = plan?.id;
+      let itemId: string | undefined;
+      if (pid) {
+        const p = await api<Plan>(`/api/plans/${pid}`);
+        itemId = newId();
+        p.items.push({ id: itemId, type: 'presentation', title, refId: pres.id });
+        await api(`/api/plans/${pid}`, { method: 'PUT', body: JSON.stringify({ ...p, expectedVersion: p.version }) });
+        selectedId = itemId;
+      }
+      designing = { mode: 'presentation', presentationId: pres.id, itemId };
+    } catch {
+      app.notify(app.t('common.error'));
+    }
+  }
+
+  const sampleText = $derived(content ? (content.lines[content.languages[0] ?? ''] ?? []).join('\n') : '');
   const primary = (s: Slide) => s.lines[s.languages[0] ?? ''] ?? [];
 </script>
 
+{#if designing?.mode === 'presentation'}
+  <div class="designing">
+    <SlideEditor mode="presentation" presentationId={designing.presentationId} itemId={designing.itemId} {background} onclose={() => (designing = null)} />
+  </div>
+{:else if designing?.mode === 'look'}
+  <div class="designing">
+    <SlideEditor mode="look" bind:design={() => look.design, (d: SlideDesign | undefined) => (look = { ...look, design: d })} {background} {sampleText} onclose={() => (designing = null)} />
+  </div>
+{:else}
 <div class="prepare">
   <aside class="col left">
     <div class="service-box"><ServiceList editable {selectedId} onselect={select} /></div>
-    <div class="library-box"><LibraryPanel onedit={(id) => (editingSong = id)} /></div>
+    <div class="library-box"><LibraryPanel onedit={(id) => (editingSong = id)} onnewslides={newSlides} ondesign={(id) => (designing = { mode: 'presentation', presentationId: id })} /></div>
   </aside>
 
   <main class="col center">
@@ -81,6 +152,12 @@
         </div>
         {#if item.type === 'song' && item.refId}
           <button onclick={() => (editingSong = item.refId ?? null)}>✎ {app.t('prepare.editSong')}</button>
+        {/if}
+        {#if item.type === 'presentation' && item.refId}
+          <button onclick={() => (designing = { mode: 'presentation', presentationId: item.refId!, itemId: item.id })} use:hint={app.t('editor.tip.designSlides')}>✎ {app.t('editor.designSlides')}</button>
+        {/if}
+        {#if (item.type === 'custom' || item.type === 'announcement') && slides.length}
+          <button onclick={designText} use:hint={app.t('editor.tip.designText')}>✎ {app.t('editor.designSlides')}</button>
         {/if}
         <button class="primary" onclick={() => app.send({ type: 'item.go', itemId: item.id, slide: slideIndex })}>▶ {app.t('prepare.showNow')}</button>
       </div>
@@ -103,6 +180,7 @@
             live={app.live?.live.itemId === item.id && app.live.live.slideIndex === i}
             countdownSec={s.countdown?.seconds}
             image={s.image?.url}
+            design={s.design}
             imageOnly={s.image ? !s.image.cover : false}
             onclick={() => (slideIndex = i)} />
         {/each}
@@ -115,11 +193,13 @@
   </main>
 
   <aside class="col right">
-    <LookPanel bind:look bind:background {dirty} />
+    <LookPanel bind:look bind:background {dirty} ondesign={() => (designing = { mode: 'look' })} />
   </aside>
 </div>
+{/if}
 
 <style>
+  .designing { height: 100%; min-height: 0; }
   .prepare { height: 100%; display: grid; grid-template-columns: 330px minmax(0, 1fr) 320px; }
   .col { min-height: 0; overflow-y: auto; }
   .left { background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
