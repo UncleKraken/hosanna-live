@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatReference, parseReference, refToString } from '../src/bible/reference.js';
+import { findBook, formatReference, parseReference, refToString, suggestBooks } from '../src/bible/reference.js';
+import { BIBLE_TOPICS, findTopics } from '../src/bible/topics.js';
 import { fold } from '../src/text/fold.js';
 import { parseUsfm } from '../src/bible/usfm.js';
 
@@ -81,5 +82,45 @@ describe('parseBibleCsv', () => {
       { book: 'JHN', chapter: 3, verse: 16, text: 'For God so loved the world, that he gave' },
       { book: '1JN', chapter: 4, verse: 8, text: 'God is love.' },
     ]);
+  });
+});
+
+describe('typo-tolerant references and suggestions', () => {
+  const sq = (s: string) => {
+    const r = parseReference(s).ref;
+    return r ? formatReference(r, 'sq') : undefined;
+  };
+
+  it('reads common typos and missing spaces in both languages', () => {
+    expect(sq('gjoni3:16')).toBe('Gjoni 3:16');
+    expect(sq('jhon 3 16')).toBe('Gjoni 3:16');
+    expect(sq('Mateo 5:3')).toBe('Mateu 5:3');
+    expect(sq('Romakve 8:28')).toBe('Romakëve 8:28');
+    expect(sq('genisis 1:1')).toBe('Zanafilla 1:1');
+    expect(sq('revelations 22:21')).toBe('Zbulesa 22:21');
+    expect(sq('Isaija 53')).toBe('Isaia 53');
+    expect(sq('1 jon 4:8')).toBe('1 Gjonit 4:8');
+  });
+
+  it('keeps numbered books apart and short text strict', () => {
+    expect(parseReference('2 jon 1:1').ref?.book).toBe('2JN');
+    expect(parseReference('xyz 3:16').ref).toBeUndefined();
+  });
+
+  it('suggests books while typing, in the operator language', () => {
+    expect(suggestBooks('gj', 'sq').map((b) => b.name)).toEqual(['Gjoni', 'Zanafilla', 'Gjyqtarët']);
+    expect(suggestBooks('joni', 'sq').map((b) => b.code)).toContain('JHN');
+    expect(suggestBooks('mat', 'en')[0]).toEqual({ code: 'MAT', name: 'Matthew' });
+  });
+
+  it('finds topics from words in either language', () => {
+    expect(findTopics('dashuri').map((t) => t.id)).toEqual(['love']);
+    expect(findTopics('hope').map((t) => t.id)).toEqual(['hope']);
+    expect(findTopics('shpresë').map((t) => t.id)).toEqual(['hope']);
+    for (const t of BIBLE_TOPICS) for (const r of t.refs) expect(parseReference(r).ref, r).toBeDefined();
+  });
+
+  it('does not mistake common words for books', () => {
+    for (const w of ['love', 'dashuri', 'paqe', 'bariu im', 'shpresa', 'zoti']) expect(findBook(w).code, w).toBeUndefined();
   });
 });

@@ -21,6 +21,14 @@ import {
   parseReference,
   refToString,
   formatReference,
+  guessBibleLanguage,
+  BIBLE_TOPICS,
+  findBook,
+  findTopics,
+  fold,
+  suggestBooks,
+  topicName,
+  type ScriptureRef,
   newId,
   nowIso,
   type ClientMessage,
@@ -37,6 +45,7 @@ import { BibleStore } from './bible.js';
 import { ConflictError, Library } from './db.js';
 import { seedLibrary } from './seed.js';
 import { installBundledBibles } from './bundled.js';
+import { BibleImportError, readBibleUpload } from './bibleImport.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -428,6 +437,114 @@ export class HostServer {
       return this.bibles.search(id, req.query.q ?? '');
     });
 
+    app.get<{ Querystring: { t?: string } }>('/api/bible/structure', async (req, reply) => {
+      if (!this.require(req, reply, READ_ROLES)) return;
+      const id = req.query.t || this.defaultTranslations(this.engine.state.settings.translations)[0] || '';
+      return this.bibles.structure(id);
+    });
+
+    // Everything the operator might mean while typing in the Bible box: a
+    // reference (typos and both languages allowed), book names to complete,
+    // ready-made topics, and verses containing the words.
+    app.get<{ Querystring: { q?: string; t?: string; lang?: string } }>('/api/bible/suggest', async (req, reply) => {
+      if (!this.require(req, reply, READ_ROLES)) return;
+      const lang = req.query.lang ?? 'en';
+      const q = (req.query.q ?? '').trim().slice(0, 200);
+      const wanted = (req.query.t ?? '').split(',').filter(Boolean);
+      const ids = this.defaultTranslations(wanted.length ? wanted : this.engine.state.settings.translations);
+      const preview = (ref: ScriptureRef, max = 3) => {
+        const p = this.bibles.getPassage(ref, ids.slice(0, 1))[0];
+        return p ? p.verses.slice(0, max).map((v) => v.text).join(' ') : '';
+      };
+      const item = (ref: ScriptureRef, text?: string) => ({
+        reference: refToString(ref),
+        display: formatReference(ref, lang),
+        text: text ?? preview(ref),
+      });
+      if (!q) return { books: [], topics: BIBLE_TOPICS.map((t) => ({ id: t.id, name: topicName(t, lang) })), verses: [] };
+
+      const parsed = parseReference(q);
+      const hasDigit = /\d/.test(q.replace(/^\s*[1-3]\s*(?=\p{L})/u, ''));
+      // "joni 3:16": offer books for the name part, keeping the numbers.
+      const bookPart = q.replace(/\s*\d[\d\s:.,\-–]*$/u, '');
+      const books = parsed.ref ? [] : suggestBooks(hasDigit ? bookPart : q, lang, 6);
+      const topics = hasDigit || fold(q).split(' ').length > 2 ? [] : findTopics(q);
+      const verses: Array<ReturnType<typeof item> & { translation?: string }> = [];
+      for (const t of topics.slice(0, 2))
+        for (const r of t.refs) {
+          const ref = parseReference(r).ref;
+          if (ref) verses.push(item(ref));
+        }
+      // A book name alone ("Gjoni", "psalm") opens the chapter picker instead of a word search.
+      const isBook = !hasDigit && !!findBook(q).code;
+      if (!hasDigit && !isBook && fold(q).length >= 3) {
+        // Search the Bibles on screen first, then any other installed one (an
+        // Albanian word typed while only KJV is selected still finds verses).
+        const order = [...ids, ...this.bibles.list().map((b) => b.id).filter((id) => !ids.includes(id))];
+        let found = order.map((id) => ({ id, hits: this.bibles.search(id, q, 25, { loose: false }) })).find((r) => r.hits.length);
+        if (!found && !verses.length) found = { id: ids[0] ?? '', hits: this.bibles.search(ids[0] ?? '', q, 25) };
+        for (const { id, hits } of found ? [found] : []) {
+          for (const h of hits) {
+            const ref = { book: h.book as ScriptureRef['book'], chapter: h.chapter, verseStart: h.verse };
+            if (!verses.some((v) => v.reference === refToString(ref))) verses.push({ ...item(ref, h.text), translation: id });
+          }
+        }
+      }
+      return {
+        reference: parsed.ref ? item(parsed.ref) : undefined,
+        books,
+        topics: topics.map((t) => ({ id: t.id, name: topicName(t, lang) })),
+        verses: verses.slice(0, 30),
+      };
+    });
+
+    // Import a Bible file: OSIS, USFX, Zefania, OpenSong, Beblia, USFM (also a
+    // zip of books), FreeShow/JSON, CSV/TSV, or an OpenLP Bible database.
+    app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: 120 * 1024 * 1024 }, (_req, body, done) =>
+      done(null, body),
+    );
+    app.post<{
+      Querystring: { filename?: string; id?: string; name?: string; abbreviation?: string; language?: string; replace?: string };
+    }>('/api/bibles/import', async (req, reply) => {
+      if (!this.require(req, reply, ['admin', 'editor'])) return;
+      const body = req.body;
+      if (!Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: 'bad-request' });
+      const q = req.query;
+      let parsed;
+      try {
+        parsed = readBibleUpload(body, q.filename ?? '');
+      } catch (e) {
+        const code = e instanceof BibleImportError ? e.message : 'unreadable';
+        return reply.code(422).send({ error: code });
+      }
+      if (parsed.verses.length === 0) return reply.code(422).send({ error: 'no-verses' });
+      const stem = (q.filename ?? '').replace(/\.[^.]*$/, '').replace(/\.(xml|osis|usfx|zefania)$/i, '');
+      const name = q.name?.trim() || parsed.name || stem || 'Bible';
+      // "Bible.en.kjv" (OSIS work ids) -> "KJV".
+      let abbreviation = (q.abbreviation?.trim() || parsed.abbreviation?.split('.').pop() || initials(name)).slice(0, 16);
+      if (abbreviation === abbreviation.toLowerCase()) abbreviation = abbreviation.toUpperCase();
+      let id = (q.id?.trim() || abbreviation).toUpperCase().replace(/[^A-Z0-9_-]+/g, '').slice(0, 24) || 'BIBLE';
+      if (q.replace !== '1') {
+        const base = id;
+        for (let n = 2; this.bibles.has(id); n++) id = `${base}-${n}`;
+      }
+      const language = q.language?.trim() || parsed.language || guessBibleLanguage(parsed.verses) || 'und';
+      const count = this.bibles.importVerses(
+        { id, name, abbreviation, language, license: 'imported', source: parsed.copyright },
+        parsed.verses,
+      );
+      this.libraryChanged('bibles');
+      return { id, name, abbreviation, language, format: parsed.format, verses: count };
+    });
+
+    app.delete<{ Params: { id: string } }>('/api/bibles/:id', async (req, reply) => {
+      if (!this.require(req, reply, ['admin'])) return;
+      if (!this.bibles.has(req.params.id)) return reply.code(404).send({ error: 'not-found' });
+      this.bibles.remove(req.params.id, { forget: true });
+      this.libraryChanged('bibles');
+      return { ok: true };
+    });
+
     // ---- admin -----------------------------------------------------------
     app.get('/api/pairing', async (req, reply) => {
       if (!this.require(req, reply, ['admin'])) return;
@@ -539,4 +656,10 @@ export function lanAddresses(): string[] {
     }
   }
   return out.sort((a, b) => b.score - a.score).map((x) => x.ip);
+}
+
+/** "King James Version" -> "KJV"; a one-word name is shortened. */
+function initials(name: string): string {
+  const words = name.split(/[\s_-]+/).filter((w) => /\p{L}/u.test(w));
+  return words.length > 1 ? words.map((w) => w[0]!.toUpperCase()).join('') : name.slice(0, 6).toUpperCase();
 }

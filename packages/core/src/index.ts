@@ -10,3 +10,6 @@ export * from './bible/reference.js';
 export * from './bible/usfm.js';
 export * from './import/lyrics.js';
 export * from './bible/csv.js';
+export * from './bible/formats.js';
+export * from './bible/xml.js';
+export * from './bible/topics.js';
