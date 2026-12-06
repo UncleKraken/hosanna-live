@@ -7,13 +7,15 @@
   import ImportPanel from '../ImportPanel.svelte';
   import { addToPlan } from '../planActions';
 
-  let { onedit }: { onedit: (id: string) => void } = $props();
-
   type Tab = 'songs' | 'bible' | 'text' | 'countdown' | 'import';
-  let tab = $state<Tab>('songs');
+  /** only: show one kind (chosen from the left rail) without the tab row. */
+  let { onedit = undefined, only = undefined }: { onedit?: (id: string) => void; only?: Tab } = $props();
+
+  let picked = $state<Tab>('songs');
+  const tab = $derived<Tab>(only ?? picked);
   // Files dropped anywhere on the window open the import tab.
   $effect(() => {
-    if (app.droppedFiles?.length) tab = 'import';
+    if (app.droppedFiles?.length) picked = 'import';
   });
   const tabs: Array<{ id: Tab; icon: IconName; key: string }> = [
     { id: 'songs', icon: 'song', key: 'tab.songs' },
@@ -46,14 +48,16 @@
 </script>
 
 <div class="library">
+  {#if !only}
   <div class="eyebrow">{app.t('prepare.library')}</div>
   <div class="tabs" role="tablist">
     {#each tabs as t (t.id)}
-      <button role="tab" aria-selected={tab === t.id} onclick={() => (tab = t.id)} title={app.t(t.key)}>
+      <button role="tab" aria-selected={tab === t.id} onclick={() => (picked = t.id)} title={app.t(t.key)}>
         <span class="ic"><Icon name={t.icon} size={17} /></span><span class="lb">{app.t(t.key)}</span>
       </button>
     {/each}
   </div>
+  {/if}
   <div class="content">
     {#if tab === 'songs'}<SongsPanel {onedit} />{/if}
     {#if tab === 'bible'}<BiblePanel />{/if}

@@ -71,6 +71,23 @@ async function start() {
   adminToken = server.auth.createSessionToken('admin', 'Church computer');
   assignments = server.library.getSetting('displays', assignments);
 
+  server.displayHost = {
+    list: () => {
+      const primary = screen.getPrimaryDisplay();
+      return screen.getAllDisplays().map((d, i) => ({
+        id: String(d.id),
+        name: d.label || `Display ${i + 1}`,
+        width: Math.round(d.size.width * d.scaleFactor),
+        height: Math.round(d.size.height * d.scaleFactor),
+        primary: d.id === primary.id,
+      }));
+    },
+    assignments: () => ({ ...assignments }),
+    assign: (role, value) => assign(role, value),
+    identify: identifyDisplays,
+    toggleSingleScreen,
+  };
+
   openOperator();
   applyOutputs();
   buildMenu();
@@ -183,6 +200,28 @@ function toggleSingleScreen() {
     outputs.audience = null;
   }
   applyOutputs();
+}
+
+/** Big screen numbers for a few seconds, so "Display 2" means something. */
+function identifyDisplays() {
+  screen.getAllDisplays().forEach((d, i) => {
+    const w = new BrowserWindow({
+      x: d.bounds.x + 40,
+      y: d.bounds.y + 40,
+      width: 260,
+      height: 200,
+      frame: false,
+      transparent: false,
+      alwaysOnTop: true,
+      focusable: false,
+      skipTaskbar: true,
+      backgroundColor: '#3d8bff',
+      webPreferences: { contextIsolation: true, sandbox: true, javascript: false },
+    });
+    const html = `<body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Segoe UI,Arial,sans-serif;color:#fff;background:#3d8bff"><div style="font-size:120px;font-weight:700;line-height:1">${i + 1}</div><div style="font-size:16px">${(d.label || 'Display').replace(/[<>&]/g, '')}</div></body>`;
+    w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    setTimeout(() => w.close(), 3500);
+  });
 }
 
 /** Keep the projector from going to sleep in the middle of a sermon. */

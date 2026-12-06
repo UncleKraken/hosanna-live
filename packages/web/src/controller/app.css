@@ -121,3 +121,22 @@ label { display: block; color: var(--muted); font-size: 14px; margin: 12px 0 6px
   position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   background: rgba(10, 12, 16, 0.9); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 50; max-width: 90vw; box-shadow: var(--shadow);
 }
+
+/* Hover hints (shared/hint.ts): light bubble on the dark app, dark on the light one. */
+.hl-hint {
+  position: fixed; z-index: 100; max-width: 280px; padding: 9px 11px; border-radius: 8px;
+  background: #f2f4f7; color: #15181e; font-size: 12.5px; line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); pointer-events: none;
+  opacity: 0; transform: translateY(2px); transition: opacity 120ms ease, transform 120ms ease;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.hl-hint.show { opacity: 1; transform: none; }
+.hl-hint strong { font-size: 13px; font-weight: 600; }
+.hl-hint kbd { align-self: flex-start; margin-top: 4px; font: 600 11px/1.6 'Inter Variable', Inter, sans-serif; border: 1px solid #cdd2db; border-radius: 4px; padding: 0 6px; background: #fff; }
+.hl-hint::after { content: ''; position: absolute; left: var(--arrow-x, 50%); width: 0; height: 0; border: 6px solid transparent; transform: translateX(-50%); }
+.hl-hint[data-side='below']::after { bottom: 100%; border-bottom-color: #f2f4f7; }
+.hl-hint[data-side='above']::after { top: 100%; border-top-color: #f2f4f7; }
+:root[data-theme='light'] .hl-hint { background: #1b1f26; color: #f2f4f7; }
+:root[data-theme='light'] .hl-hint kbd { background: #2b313b; border-color: #3a4250; color: #fff; }
+:root[data-theme='light'] .hl-hint[data-side='below']::after { border-bottom-color: #1b1f26; }
+:root[data-theme='light'] .hl-hint[data-side='above']::after { border-top-color: #1b1f26; }

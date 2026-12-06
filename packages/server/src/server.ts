@@ -57,6 +57,39 @@ export interface HostOptions {
   logger?: boolean;
 }
 
+/** A physical screen, as the desktop shell sees it. */
+export interface DisplayInfo {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  primary: boolean;
+}
+
+export type OutputRole = 'audience' | 'stage';
+
+/**
+ * Lets the desktop shell (Electron) offer its screens to the Settings page.
+ * Headless hosts have none: the page then explains how to open outputs in a browser.
+ */
+export interface DisplayHost {
+  list(): DisplayInfo[];
+  assignments(): Record<OutputRole, string>;
+  /** value: "auto", "off", "window" or a display id. */
+  assign(role: OutputRole, value: string): void;
+  /** Flash each screen's number for a few seconds. */
+  identify?(): void;
+  /** Show or hide the audience output on the operator's own screen (one-screen setups). */
+  toggleSingleScreen?(): void;
+}
+
+/** First-launch setup progress and other host-wide choices. */
+export interface SetupState {
+  done: boolean;
+  /** Show the inline first-time hints in the operator screen. */
+  hints: boolean;
+}
+
 interface Client {
   ws: WebSocket;
   principal: Principal | null;
@@ -78,6 +111,8 @@ export class HostServer {
   private heartbeat?: NodeJS.Timeout;
   private _port = 0;
   readonly mediaDir: string;
+  /** Set by the desktop shell; null when headless. */
+  displayHost: DisplayHost | null = null;
 
   constructor(private opts: HostOptions) {
     this.library = new Library(opts.dataDir);
@@ -488,6 +523,54 @@ export class HostServer {
     });
 
     // ---- admin -----------------------------------------------------------
+    app.get('/api/setup', async (req, reply) => {
+      if (!this.require(req, reply, READ_ROLES)) return;
+      return this.library.getSetting<SetupState>('setup', { done: false, hints: true });
+    });
+
+    app.put<{ Body: Partial<SetupState> }>('/api/setup', async (req, reply) => {
+      if (!this.require(req, reply, ['admin'])) return;
+      const cur = this.library.getSetting<SetupState>('setup', { done: false, hints: true });
+      const b = req.body ?? {};
+      const next: SetupState = {
+        done: typeof b.done === 'boolean' ? b.done : cur.done,
+        hints: typeof b.hints === 'boolean' ? b.hints : cur.hints,
+      };
+      this.library.setSetting('setup', next);
+      return next;
+    });
+
+    app.get('/api/displays', async (req, reply) => {
+      if (!this.require(req, reply, ['admin'])) return;
+      const h = this.displayHost;
+      if (!h) return { available: false, displays: [], assignments: { audience: 'auto', stage: 'off' }, outputs: this.engine.state.outputs };
+      return { available: true, displays: h.list(), assignments: h.assignments(), outputs: this.engine.state.outputs, canIdentify: !!h.identify };
+    });
+
+    app.put<{ Body: { role?: string; value?: string } }>('/api/displays', async (req, reply) => {
+      if (!this.require(req, reply, ['admin'])) return;
+      const h = this.displayHost;
+      const { role, value } = req.body ?? {};
+      if (!h) return reply.code(409).send({ error: 'no-displays' });
+      if ((role !== 'audience' && role !== 'stage') || typeof value !== 'string') return reply.code(400).send({ error: 'bad-request' });
+      const ok = ['auto', 'off', 'window'].includes(value) || h.list().some((d) => d.id === value);
+      if (!ok) return reply.code(400).send({ error: 'unknown-display' });
+      h.assign(role, value);
+      return { ok: true, assignments: h.assignments() };
+    });
+
+    app.post('/api/displays/identify', async (req, reply) => {
+      if (!this.require(req, reply, ['admin'])) return;
+      this.displayHost?.identify?.();
+      return { ok: !!this.displayHost?.identify };
+    });
+
+    app.post('/api/displays/single-screen', async (req, reply) => {
+      if (!this.require(req, reply, ['admin'])) return;
+      this.displayHost?.toggleSingleScreen?.();
+      return { ok: !!this.displayHost?.toggleSingleScreen };
+    });
+
     app.get('/api/pairing', async (req, reply) => {
       if (!this.require(req, reply, ['admin'])) return;
       return { ...(await this.pairingQr()), urls: this.urls };

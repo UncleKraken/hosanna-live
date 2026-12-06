@@ -2,6 +2,22 @@
   import Icon from './shared/Icon.svelte';
   import { LOCALES } from '@hosanna/i18n';
   import { app, api, type View } from './store.svelte';
+  import { hint } from './shared/hint';
+  import Displays from './settings/Displays.svelte';
+
+  /** One section of the settings page, or everything (phone drawer). */
+  let { section = undefined }: { section?: string } = $props();
+  const show = (s: string) => !section || section === s;
+  const SHORTCUTS: Array<[string, string]> = [
+    ['→  ↓  Space  PageDown', 'keys.next'],
+    ['←  ↑  PageUp', 'keys.prev'],
+    ['1 … 9', 'keys.part'],
+    ['B  .', 'keys.black'],
+    ['C', 'keys.text'],
+    ['L', 'keys.logo'],
+    ['Esc', 'keys.clear'],
+    ['Ctrl+Z', 'keys.undo'],
+  ];
 
   type Pairing = { url: string; pin: string; svg: string; urls: string[] };
   type Device = { id: string; name: string; role: string; last_seen: string | null };
@@ -66,6 +82,7 @@
 </script>
 
 <div class="settings">
+  {#if show('general')}
   <section class="card">
     <h3>{app.t('settings.appearance')}</h3>
     <div class="field">
@@ -91,9 +108,16 @@
         {/each}
       </div>
     </div>
+    {#if isAdmin}
+      <label class="toggle">
+        <span><strong>{app.t('settings.hints')}</strong><small class="muted">{app.t('settings.hintsHelp')}</small></span>
+        <input type="checkbox" checked={!!app.setup?.hints} onchange={(e) => app.saveSetup({ hints: (e.target as HTMLInputElement).checked })} />
+      </label>
+      <button class="wide" onclick={() => { app.resetHints(); app.settingsOpen = false; }} use:hint={app.t('rail.guideHint')}>{app.t('settings.replayTour')}</button>
+    {/if}
   </section>
 
-  {#if !isAdmin || touch}
+  {#if (!isAdmin || touch)}
   <section class="card">
     <h3>{app.t('settings.thisDevice')}</h3>
     <div class="field col">
@@ -120,7 +144,13 @@
   </section>
   {/if}
 
-  {#if canOperate}
+  {/if}
+
+  {#if show('screens') && isAdmin}
+    <Displays />
+  {/if}
+
+  {#if canOperate && show('slides')}
     <section class="card">
       <h3>{app.t('settings.slides')}</h3>
       <div class="field col">
@@ -164,7 +194,7 @@
     </section>
   {/if}
 
-  {#if isAdmin && pairing}
+  {#if isAdmin && pairing && show('phones')}
     <section class="card">
       <h3>{app.t('settings.connectPhone')}</h3>
       <p class="muted small">{app.t('settings.connectHelp')}</p>
@@ -192,8 +222,9 @@
     </section>
   {/if}
 
+  {#if show('screens')}
   <section class="card">
-    <h3>{app.t('settings.outputs')}</h3>
+    <h3>{app.t('settings.outputsBrowser')}</h3>
     <p class="muted small">{app.t('settings.outputLinks')}</p>
     <ul class="links">
       <li><span class="muted">{app.t('settings.outMain')}</span><code>{base}/output/main</code></li>
@@ -201,13 +232,37 @@
       <li><span class="muted">{app.t('settings.outLower')}</span><code>{base}/output/lower-third</code></li>
     </ul>
   </section>
+  {/if}
 
+  {#if show('keyboard')}
+  <section class="card">
+    <h3>{app.t('settings.keyboard')}</h3>
+    <p class="muted small">{app.t('settings.keyboardHelp')}</p>
+    <dl class="keys">
+      {#each SHORTCUTS as [k, d] (k)}
+        <dt><kbd>{k}</kbd></dt><dd>{app.t(d)}</dd>
+      {/each}
+    </dl>
+  </section>
+  {/if}
+
+  {#if show('advanced') && isAdmin}
+  <section class="card">
+    <h3>{app.t('settings.advanced')}</h3>
+    <p class="muted small">{app.t('settings.advancedHelp')}</p>
+    <div class="row adv"><span class="grow">{app.t('settings.rerunSetup')}<small class="muted">{app.t('settings.rerunSetupHelp')}</small></span><button onclick={() => { app.saveSetup({ done: false }); app.settingsOpen = false; }}>{app.t('settings.rerunSetupBtn')}</button></div>
+    <div class="row adv"><span class="grow">{app.t('settings.forgetAll')}<small class="muted">{app.t('settings.forgetAllHelp')}</small></span><button onclick={() => forget()}>{app.t('settings.forget')}</button></div>
+  </section>
+  {/if}
+
+  {#if show('about')}
   <section class="card about">
     <h3>{app.t('settings.about')}</h3>
     <p class="small">Hosanna Live {__APP_VERSION__} · GPL-3.0</p>
     <p class="muted small">{app.t('settings.aboutText')}</p>
     <a href="https://github.com/UncleKraken/hosanna-live" target="_blank" rel="noopener">github.com/UncleKraken/hosanna-live</a>
   </section>
+  {/if}
 </div>
 
 <style>
@@ -238,5 +293,11 @@
   .links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
   .links li { display: flex; flex-direction: column; font-size: 13px; }
   code { word-break: break-all; font-size: 13px; }
-  .about a { color: var(--chord); font-size: 14px; }
+  .about a { color: var(--accent); font-size: 14px; }
+  .keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; align-items: center; }
+  .keys dt { margin: 0; }
+  .keys dd { margin: 0; }
+  .keys kbd { font: 600 12px/1.8 'Inter Variable', Inter, sans-serif; border: 1px solid var(--line-2); border-radius: 5px; padding: 1px 8px; background: var(--panel-2); white-space: nowrap; }
+  .adv { padding: 10px 0; border-top: 1px solid var(--line); }
+  .adv small { display: block; font-size: 12.5px; }
 </style>

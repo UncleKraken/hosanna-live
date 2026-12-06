@@ -8,8 +8,8 @@
   import { app, api } from '../store.svelte';
   import SlideView from '../shared/SlideView.svelte';
   import SlideThumb from './SlideThumb.svelte';
-  import ServiceList from './ServiceList.svelte';
-  import LibraryPanel from './LibraryPanel.svelte';
+  import SidePanel from './SidePanel.svelte';
+  import { hint } from '../shared/hint';
   import LookPanel from './LookPanel.svelte';
   import SongEditor from './SongEditor.svelte';
   import { colorFor } from '../shared/sections';
@@ -67,8 +67,7 @@
 
 <div class="prepare">
   <aside class="col left">
-    <div class="service-box"><ServiceList editable {selectedId} onselect={select} /></div>
-    <div class="library-box"><LibraryPanel onedit={(id) => (editingSong = id)} /></div>
+    <div class="side-box"><SidePanel editable {selectedId} onselect={select} onedit={(id) => (editingSong = id)} /></div>
   </aside>
 
   <main class="col center">
@@ -81,9 +80,9 @@
           <span class="muted">{app.t(`item.${item.type}`)} · {app.t('plan.slideCount', { count: slides.length })}</span>
         </div>
         {#if item.type === 'song' && item.refId}
-          <button onclick={() => (editingSong = item.refId ?? null)}><Icon name="edit" size={16} />{app.t('prepare.editSong')}</button>
+          <button onclick={() => (editingSong = item.refId ?? null)} use:hint={app.t('prepare.editSongHint')}><Icon name="edit" size={16} />{app.t('prepare.editSong')}</button>
         {/if}
-        <button class="primary" onclick={() => app.send({ type: 'item.go', itemId: item.id, slide: slideIndex })}><Icon name="play" size={15} />{app.t('prepare.showNow')}</button>
+        <button class="primary" onclick={() => app.send({ type: 'item.go', itemId: item.id, slide: slideIndex })} use:hint={app.t('prepare.showNowHint')}><Icon name="play" size={15} />{app.t('prepare.showNow')}</button>
       </div>
 
       <div class="stage">
@@ -123,11 +122,10 @@
 </div>
 
 <style>
-  .prepare { height: 100%; display: grid; grid-template-columns: 330px minmax(0, 1fr) 320px; }
+  .prepare { height: 100%; display: grid; grid-template-columns: 290px minmax(0, 1fr) 310px; }
   .col { min-height: 0; overflow-y: auto; }
   .left { background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
-  .service-box { flex: 0 1 auto; max-height: 45%; overflow-y: auto; padding: 14px 10px 10px; border-bottom: 1px solid var(--line); }
-  .library-box { flex: 1; overflow-y: auto; padding: 12px 10px; }
+  .side-box { flex: 1; overflow-y: auto; padding: 12px 8px; }
   .center { padding: 16px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
   .right { background: var(--bg-2); border-left: 1px solid var(--line); padding: 16px 16px 0; }
   .toolbar { display: flex; align-items: center; gap: 10px; }
@@ -145,7 +143,7 @@
   }
   @media (max-width: 960px) {
     .prepare { display: flex; flex-direction: column; overflow-y: auto; }
-    .col, .left, .service-box, .library-box { overflow: visible; max-height: none; }
+    .col, .left, .side-box { overflow: visible; max-height: none; }
     .center { order: 1; }
     .left { order: 2; }
     .right { order: 3; padding-bottom: 16px; }
