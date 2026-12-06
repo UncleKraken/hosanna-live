@@ -12,3 +12,4 @@ export * from './import/lyrics.js';
 export * from './bible/csv.js';
 export * from './bible/formats.js';
 export * from './bible/xml.js';
+export * from './bible/topics.js';

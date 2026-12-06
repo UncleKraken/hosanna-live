@@ -84,20 +84,65 @@ export class BibleStore {
     return out;
   }
 
-  /** Full-text search inside one translation, ignoring accents. */
-  search(id: string, query: string, limit = 30): Array<{ book: string; chapter: number; verse: number; text: string }> {
+  /**
+   * Word search inside one translation, ignoring accents. All words must
+   * match, the last one as a prefix so results come while typing; when no
+   * verse has every word, verses with most of them are returned.
+   */
+  search(
+    id: string,
+    query: string,
+    limit = 30,
+    opts: { loose?: boolean } = { loose: true },
+  ): Array<{ book: string; chapter: number; verse: number; text: string }> {
     const b = this.open.get(id);
-    const q = fold(query);
-    if (!b || !q) return [];
-    const match = q.split(' ').map((w) => `"${w.replace(/"/g, '')}"`).join(' ');
-    const rows = b.db
-      .prepare('SELECT ref FROM verses_fts WHERE verses_fts MATCH ? ORDER BY rank LIMIT ?')
-      .all(match, limit) as Array<{ ref: string }>;
+    const words = fold(query)
+      .split(' ')
+      .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ''))
+      .filter(Boolean)
+      .slice(0, 12);
+    if (!b || !words.length) return [];
+    const last = words.length - 1;
+    const prefix = words[last]!.length >= 2 ? '*' : '';
+    const terms = words.map((w, i) => (i === last ? `"${w}"${prefix}` : `"${w}"`));
+    const refs: string[] = [];
+    const run = (match: string) => {
+      if (refs.length >= limit) return;
+      const rows = b.db
+        .prepare('SELECT ref FROM verses_fts WHERE verses_fts MATCH ? ORDER BY rank LIMIT ?')
+        .all(match, limit) as Array<{ ref: string }>;
+      for (const r of rows) if (!refs.includes(r.ref) && refs.length < limit) refs.push(r.ref);
+    };
+    // The exact words in order first ("perendia e deshi" -> John 3:16), then all words anywhere.
+    if (words.length > 1) run(`"${words.join(' ')}"${prefix}`);
+    run(terms.join(' AND '));
+    if (!refs.length && opts.loose && terms.length > 1) run(terms.join(' OR '));
     const get = b.db.prepare('SELECT book, chapter, verse, text FROM verses WHERE book = ? AND chapter = ? AND verse = ?');
-    return rows.map((r) => {
-      const [book, chapter, verse] = r.ref.split('.');
+    return refs.map((ref) => {
+      const [book, chapter, verse] = ref.split('.');
       return get.get(book!, Number(chapter), Number(verse)) as { book: string; chapter: number; verse: number; text: string };
     });
+  }
+
+  private structures = new Map<string, Record<string, number[]>>();
+
+  /** Verses per chapter for every book: `{ JHN: [51, 25, 36, ...] }`. Drives the chapter and verse pickers. */
+  structure(id: string): Record<string, number[]> {
+    const cached = this.structures.get(id);
+    if (cached) return cached;
+    const b = this.open.get(id);
+    if (!b) return {};
+    const out: Record<string, number[]> = {};
+    for (const r of b.db.prepare('SELECT book, chapter, MAX(verse) AS n FROM verses GROUP BY book, chapter').all() as Array<{
+      book: string;
+      chapter: number;
+      n: number;
+    }>) {
+      (out[r.book] ??= [])[r.chapter - 1] = r.n;
+    }
+    for (const k of Object.keys(out)) out[k] = Array.from(out[k]!, (n) => n ?? 0);
+    this.structures.set(id, out);
+    return out;
   }
 
   /** Create or replace a translation from parsed verses. */
@@ -133,6 +178,7 @@ export class BibleStore {
 
   /** Remove a translation. `forget` also stops a bundled one from coming back on the next start. */
   remove(id: string, opts: { forget?: boolean } = {}): void {
+    this.structures.delete(id);
     if (opts.forget) writeFileSync(join(this.dir, `${id}.removed`), '');
     const b = this.open.get(id);
     if (b) {

@@ -114,6 +114,44 @@ describe('bundled Bibles', () => {
   });
 });
 
+describe('Bible suggestions', () => {
+  const suggest = (q: string, lang = 'sq', t = 'ALB') => get(`/api/bible/suggest?q=${encodeURIComponent(q)}&lang=${lang}&t=${t}`);
+
+  it('resolves references with typos and previews the verse', async () => {
+    const r = await suggest('gjoni3 16');
+    expect(r.reference).toMatchObject({ reference: 'JHN 3:16', display: 'Gjoni 3:16' });
+    expect(r.reference.text).toMatch(/^Sepse Perëndia/);
+  });
+
+  it('offers books for an ambiguous name and keeps the chapter picker for a book alone', async () => {
+    expect((await suggest('joni 3:16')).books.map((b: any) => b.code)).toContain('JHN');
+    const book = await suggest('Gjoni');
+    expect(book.books[0].code).toBe('JHN');
+    expect(book.verses).toEqual([]);
+  });
+
+  it('finds verses by words, phrase first, across languages', async () => {
+    expect((await suggest('perendia e deshi')).verses[0]).toMatchObject({ reference: 'JHN 3:16' });
+    expect((await suggest('bariu im')).verses[0]).toMatchObject({ reference: 'PSA 23:1' });
+    // English words while only the Albanian Bible is selected: found in KJV.
+    expect((await suggest('the lord is my shep')).verses[0]).toMatchObject({ reference: 'PSA 23:1', translation: 'KJV' });
+  });
+
+  it('offers topics', async () => {
+    const r = await suggest('dashuri');
+    expect(r.topics.map((t: any) => t.name)).toEqual(['Dashuria']);
+    expect(r.verses[0]).toMatchObject({ reference: 'JHN 3:16' });
+    expect((await suggest('')).topics.length).toBeGreaterThan(10);
+  });
+
+  it('reports verses per chapter', async () => {
+    const s = await get('/api/bible/structure?t=ALB');
+    expect(s.JHN).toHaveLength(21);
+    expect(s.JHN[2]).toBe(36);
+    expect(s.PSA[118]).toBe(176);
+  });
+});
+
 describe('Bible import', () => {
   it('imports a zip of USFM books and names the Bible', async () => {
     const body = zip({
