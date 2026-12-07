@@ -4,7 +4,7 @@
  * / Companion integrations all send these same commands. Add commands freely;
  * never change the meaning of an existing one without bumping PROTOCOL_VERSION.
  */
-import type { Background, LiveState, Look } from './state.js';
+import type { Background, LiveState, Look, StageLayout } from './state.js';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -37,7 +37,18 @@ export type Command =
   | { type: 'settings.languages'; languages: string[] }
   | { type: 'settings.translations'; translations: string[] }
   | { type: 'settings.maxLines'; maxLines: number }
-  | { type: 'history.undo' };
+  | { type: 'history.undo' }
+  /** Private message to stage screens and team devices; empty text clears it. */
+  | { type: 'stage.message'; text: string }
+  | { type: 'stage.message.clear' }
+  /**
+   * The shared timer. start / pause / toggle / reset; `set` changes the
+   * countdown length (seconds, 0 = count up) and/or label, keeping the time already run.
+   */
+  | { type: 'stage.timer'; action: 'start' | 'pause' | 'toggle' | 'reset' | 'set'; seconds?: number; label?: string }
+  | { type: 'stage.layout'; layout: StageLayout }
+  /** When the service should end (host ms since epoch), or null to clear. */
+  | { type: 'stage.endsAt'; at: number | null };
 
 export type CommandType = Command['type'];
 
@@ -69,6 +80,11 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'settings.translations': OPERATE,
   'settings.maxLines': OPERATE,
   'history.undo': OPERATE,
+  'stage.message': OPERATE,
+  'stage.message.clear': OPERATE,
+  'stage.timer': OPERATE,
+  'stage.layout': OPERATE,
+  'stage.endsAt': OPERATE,
 };
 
 export function canSend(role: Role, type: CommandType): boolean {

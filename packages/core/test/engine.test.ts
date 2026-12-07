@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { timerValue } from '../src/state.js';
 import { Engine, type ContentSource, type PassageTranslation } from '../src/engine.js';
 import { importLyrics } from '../src/import/lyrics.js';
 import type { Plan, Song } from '../src/model.js';
@@ -153,5 +154,55 @@ describe('Engine', () => {
     expect(engine.state.live.slides).toHaveLength(4);
     expect(engine.state.live.content!.lines.en).toEqual(['Line one', 'Line two']);
     expect(engine.dispatch({ type: 'settings.maxLines', maxLines: 0 }).ok).toBe(false);
+  });
+
+  it('sends private messages to the stage, never to the audience', () => {
+    const { engine } = setup();
+    expect(engine.dispatch({ type: 'stage.message', text: '  Repeat the chorus  ' }).ok).toBe(true);
+    expect(engine.state.stage.message?.text).toBe('Repeat the chorus');
+    expect(engine.state.layers.message).toBeNull();
+    expect(engine.dispatch({ type: 'stage.message', text: 'x' }, 'stage').ok).toBe(false);
+    engine.dispatch({ type: 'stage.message.clear' });
+    expect(engine.state.stage.message).toBeNull();
+  });
+
+  it('runs one shared timer that undo never resets', () => {
+    const { engine } = setup();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_000_000);
+      engine.dispatch({ type: 'stage.timer', action: 'set', seconds: 1800, label: 'Sermon' });
+      engine.dispatch({ type: 'stage.timer', action: 'toggle' });
+      expect(engine.state.stage.timer.startedAt).toBe(1_000_000);
+      engine.dispatch({ type: 'output.black' });
+      vi.setSystemTime(1_060_000);
+      engine.dispatch({ type: 'history.undo' });
+      expect(engine.state.layers.black).toBe(false);
+      expect(engine.state.stage.timer.startedAt).toBe(1_000_000);
+      engine.dispatch({ type: 'stage.timer', action: 'pause' });
+      const t = engine.state.stage.timer;
+      expect(t.elapsedMs).toBe(60_000);
+      expect(timerValue(t, Date.now())).toBe(1_740_000);
+      expect(engine.dispatch({ type: 'stage.timer', action: 'set', seconds: -5 }).ok).toBe(false);
+      engine.dispatch({ type: 'stage.timer', action: 'set', seconds: 2400 });
+      expect(timerValue(engine.state.stage.timer, Date.now())).toBe(2_340_000);
+      engine.dispatch({ type: 'stage.timer', action: 'reset' });
+      expect(engine.state.stage.timer.elapsedMs).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('validates stage layout and end time', () => {
+    const { engine } = setup();
+    expect(engine.dispatch({ type: 'stage.layout', layout: 'chords' }).ok).toBe(true);
+    expect(engine.state.stage.layout).toBe('chords');
+    expect(engine.dispatch({ type: 'stage.layout', layout: 'nope' as 'clock' }).ok).toBe(false);
+    const at = Date.now() + 3600_000;
+    expect(engine.dispatch({ type: 'stage.endsAt', at }).ok).toBe(true);
+    expect(engine.state.stage.endsAt).toBe(at);
+    expect(engine.dispatch({ type: 'stage.endsAt', at: Date.now() + 90 * 3600_000 }).ok).toBe(false);
+    engine.dispatch({ type: 'stage.endsAt', at: null });
+    expect(engine.state.stage.endsAt).toBeNull();
   });
 });
