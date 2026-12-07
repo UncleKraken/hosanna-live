@@ -3,6 +3,7 @@
  * source, transparent) and /output/stage. Read-only; no controls.
  */
 import './lib/page.css';
+import './lib/fonts';
 import { Connection } from './lib/connection';
 import { Renderer, type Profile } from './lib/renderer';
 import { readToken } from './lib/token';
@@ -18,6 +19,8 @@ const renderer = new Renderer(document.getElementById('screen')!, {
   profile,
   label: (key, n) => `${t(key)}${n ? ` ${n}` : ''}`,
   clockOffset: () => conn?.clockOffset ?? 0,
+  // A second audience screen (a TV in the foyer) can be silent: /output/main?mute=1
+  ...(new URLSearchParams(location.search).has('mute') ? { sound: false } : {}),
 });
 conn = new Connection({
   client: profile === 'stage' ? 'stage' : 'output',

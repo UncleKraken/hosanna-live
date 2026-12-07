@@ -16,6 +16,8 @@
   import { groupSlides } from '../shared/sections';
   import { transposeLines } from '../shared/chords';
   import { swipe, keepAwake, buzz } from '../shared/gestures';
+  import MediaControls from '../shared/MediaControls.svelte';
+  import AutoAdvance from '../shared/AutoAdvance.svelte';
 
   const live = $derived(app.live?.live);
   const layers = $derived(app.live?.layers);
@@ -259,6 +261,8 @@
   </main>
 
   {#if canControl}
+    <AutoAdvance />
+    <MediaControls compact />
     <div class="nav">
       <button onclick={() => (buzz(), app.prev())} use:hint={{ text: app.t('live.prevHint'), key: '←' }}><Icon name="left" size={22} />{app.t('live.prev')}</button>
       <button class="primary" onclick={() => (buzz(), app.next())} use:hint={{ text: app.t('live.nextHint'), key: '→' }}>{app.t('live.next')}<Icon name="right" size={22} /></button>

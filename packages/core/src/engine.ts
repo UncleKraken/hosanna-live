@@ -12,17 +12,19 @@
  * (headless box, Raspberry Pi) drive the same engine.
  */
 import { newId } from './ids.js';
-import type { Plan, PlanItem, Presentation, Song } from './model.js';
-import { canSend, type Command, type ErrorCode, type Role } from './protocol.js';
-import { generatePresentationSlides, generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
+import { sanitizeMediaRef, type MediaRef, type Plan, type PlanItem, type Presentation, type Song } from './model.js';
+import { canSend, type Command, type ErrorCode, type MediaTarget, type Role } from './protocol.js';
+import { generateMediaSlides, generatePresentationSlides, generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
 import {
   initialState,
+  playbackPosition,
   sanitizeBackground,
   sanitizeLook,
   type Background,
   type LiveState,
   type Look,
   type OutputInfo,
+  type Playback,
   type SlideSummary,
 } from './state.js';
 import { formatReference, parseReference, refToString, type ScriptureRef } from './bible/reference.js';
@@ -62,8 +64,11 @@ type Listener = (patch: Patch, state: LiveState) => void;
 const UNDOABLE = new Set<Command['type']>([
   'item.go', 'item.next', 'item.prev', 'slide.next', 'slide.prev', 'slide.go', 'bible.show', 'song.show', 'presentation.show',
   'text.show', 'countdown.show', 'look.set', 'background.set', 'layer.clear', 'output.black', 'output.logo', 'message.show', 'message.clear', 'plan.load',
-  'plan.unload',
+  'plan.unload', 'media.show',
 ]);
+
+/** Music fades out over this long when stopped, unless the command says otherwise. */
+const AUDIO_FADE_MS = 2000;
 
 const HISTORY_LIMIT = 100;
 
@@ -84,11 +89,14 @@ export class Engine {
   private slideCache = new Map<string, Slide[]>();
   private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices'>> = [];
   readonly log: ShowLogEntry[] = [];
+  /** Host clock (replaceable in tests). */
+  private now: () => number = () => Date.now();
 
   constructor(
     private source: ContentSource,
-    opts: { languages?: string[]; translations?: string[]; maxLines?: number; look?: Partial<Look>; background?: Background } = {},
+    opts: { languages?: string[]; translations?: string[]; maxLines?: number; look?: Partial<Look>; background?: Background; now?: () => number } = {},
   ) {
+    if (opts.now) this.now = opts.now;
     this.s.settings.languages = opts.languages ?? [];
     this.s.settings.translations = opts.translations ?? [];
     if (opts.maxLines && opts.maxLines >= 1 && opts.maxLines <= 8) this.s.settings.maxLines = Math.round(opts.maxLines);
@@ -149,6 +157,49 @@ export class Engine {
     this.commit(this.s, next);
   }
 
+  /**
+   * Host-only, called a few times a second: moves announcement loops on,
+   * stops or continues videos that reached their end, and removes music that
+   * finished or faded out.
+   */
+  tick(now: number = this.now()): void {
+    const s = this.s;
+    let next: LiveState | null = null;
+    const edit = () => (next ??= structuredClone(this.s));
+    const aa = s.live.autoAdvance;
+    if (aa && !aa.paused && now >= aa.at && s.live.itemId && s.live.slides.length > 1) {
+      const n = edit();
+      this.working = n;
+      try {
+        this.resolveLive(n, s.live.itemId, (s.live.slideIndex + 1) % s.live.slides.length);
+      } finally {
+        this.working = null;
+      }
+    }
+    const v = s.layers.video;
+    if (v && v.playing && !v.loop && v.duration && playbackPosition(v, now) >= v.duration - 0.05) {
+      const n = edit();
+      const item = s.live.itemId ? this.findItem(s.live.itemId) : undefined;
+      let moved = false;
+      if (item?.videoEnd === 'next' && this.plan) {
+        this.working = n;
+        try {
+          this.apply(n, { type: 'item.next' });
+          this.advancePreview(n);
+        } finally {
+          this.working = null;
+        }
+        moved = n.live.itemId !== s.live.itemId;
+      }
+      if (!moved && n.layers.video) n.layers.video = { ...n.layers.video, playing: false, position: v.duration, at: now };
+    }
+    const a = s.layers.audio;
+    if (a && ((a.stopAt && now >= a.stopAt) || (a.playing && !a.loop && a.duration && playbackPosition(a, now) >= a.duration))) {
+      edit().layers.audio = null;
+    }
+    if (next) this.commit(this.s, next);
+  }
+
   /** Slides of an item in the loaded plan, for previews in Prepare mode. */
   slidesForPlanItem(planId: string, itemId: string): Slide[] | undefined {
     const plan = this.plan?.id === planId ? this.plan : this.source.getPlan(planId);
@@ -159,8 +210,12 @@ export class Engine {
   }
 
   /** Library content changed (song edited, plan saved): re-resolve what is live. */
-  refresh(changed?: { planId?: string; songId?: string }): void {
+  refresh(changed?: { planId?: string; songId?: string; presentationId?: string }): void {
     const next = structuredClone(this.s);
+    // Editing slides that are on screen must not change the screen: the new
+    // version shows when the operator moves to another slide or presses Show now.
+    const liveItem = next.live.itemId ? this.findItem(next.live.itemId) : undefined;
+    const keepLive = !!changed?.presentationId && liveItem?.type === 'presentation' && liveItem.refId === changed.presentationId;
     this.slideCache.clear();
     if (this.plan && (!changed || changed.planId === this.plan.id)) {
       const plan = this.source.getPlan(this.plan.id);
@@ -169,7 +224,8 @@ export class Engine {
         next.plan = summarizePlan(plan);
       }
     }
-    if (next.live.itemId) this.resolveLive(next, next.live.itemId, next.live.slideIndex);
+    if (next.live.itemId && !keepLive) this.resolveLive(next, next.live.itemId, next.live.slideIndex);
+    else if (keepLive && liveItem) next.live.slides = this.slidesFor(liveItem).map(summarizeSlide);
     this.commit(this.s, next);
   }
 
@@ -311,7 +367,13 @@ export class Engine {
         return true;
       }
       case 'layer.clear':
-        if (cmd.layer === 'content' || cmd.layer === 'all') s.layers.contentVisible = false;
+        if (cmd.layer === 'content' || cmd.layer === 'all') {
+          s.layers.contentVisible = false;
+          // A hidden video stops: showing the slide again starts it from the top.
+          s.layers.video = null;
+          s.live.autoAdvance = null;
+        }
+        if (cmd.layer === 'all' && s.layers.audio && !s.layers.audio.stopAt) s.layers.audio = { ...s.layers.audio, stopAt: this.now() + AUDIO_FADE_MS };
         if (cmd.layer === 'message' || cmd.layer === 'all') s.layers.message = null;
         if (cmd.layer === 'background' || cmd.layer === 'all') s.layers.background = { kind: 'color', color: '#000000' };
         if (cmd.layer === 'all') {
@@ -355,9 +417,56 @@ export class Engine {
       case 'history.undo': {
         const prev = this.history.pop();
         if (!prev) return true;
+        const playing = { video: s.layers.video, audio: s.layers.audio };
         Object.assign(s, structuredClone(prev));
+        // Media comes back where it is now (same file) or resumes from where it was.
+        for (const t of ['video', 'audio'] as const) {
+          const restored = s.layers[t];
+          if (!restored) continue;
+          const cur = playing[t];
+          s.layers[t] = cur && cur.url === restored.url ? cur : { ...restored, at: this.now(), stopAt: undefined };
+        }
+        if (s.live.autoAdvance) s.live.autoAdvance = { ...s.live.autoAdvance, at: this.now() + s.live.autoAdvance.everySec * 1000 };
         if (s.plan) this.plan = this.source.getPlan(s.plan.id) ?? this.plan;
         else this.plan = null;
+        return true;
+      }
+      case 'media.show': {
+        const media = sanitizeMediaRef(cmd.media);
+        if (!media) return { code: 'bad-request', message: 'media' };
+        if (media.mediaType === 'audio') {
+          s.layers.audio = newPlayback(media, this.now(), cmd.loop ?? false, s.layers.audio?.volume ?? 1);
+          return true;
+        }
+        const item: PlanItem = {
+          id: `adhoc:${newId()}`,
+          type: 'media',
+          title: media.name ?? '',
+          media,
+          videoEnd: cmd.loop ? 'loop' : 'stop',
+        };
+        this.addAdhoc(item);
+        this.resolveLive(s, item.id, 0);
+        return true;
+      }
+      case 'media.play':
+      case 'media.pause':
+      case 'media.toggle':
+      case 'media.seek':
+      case 'media.volume':
+      case 'media.loop':
+      case 'media.stop': {
+        if (cmd.target !== 'video' && cmd.target !== 'audio') return { code: 'bad-request', message: 'target' };
+        const cur = s.layers[cmd.target];
+        if (!cur) return { code: 'not-found', message: cmd.target };
+        const r = this.transport(s, cmd.target, cur, cmd);
+        return r;
+      }
+      case 'autoadvance.pause': {
+        const aa = s.live.autoAdvance;
+        if (!aa) return { code: 'not-found', message: 'loop' };
+        const paused = cmd.on ?? !aa.paused;
+        s.live.autoAdvance = { ...aa, paused, at: this.now() + aa.everySec * 1000 };
         return true;
       }
       default: {
@@ -365,6 +474,64 @@ export class Engine {
         return { code: 'bad-request', message: `unknown command ${(unknown as { type: string }).type}` };
       }
     }
+  }
+
+  private transport(
+    s: LiveState,
+    target: MediaTarget,
+    cur: Playback,
+    cmd: Extract<Command, { type: `media.${'play' | 'pause' | 'toggle' | 'seek' | 'volume' | 'loop' | 'stop'}` }>,
+  ): true | { code: ErrorCode; message?: string } {
+    const now = this.now();
+    const p: Playback = { ...cur, position: playbackPosition(cur, now), at: now };
+    const atEnd = !!p.duration && !p.loop && p.position >= p.duration - 0.05;
+    switch (cmd.type) {
+      case 'media.play':
+        if (atEnd) p.position = 0;
+        p.playing = true;
+        delete p.stopAt;
+        break;
+      case 'media.pause':
+        p.playing = false;
+        break;
+      case 'media.toggle':
+        if (!p.playing && atEnd) p.position = 0;
+        p.playing = !p.playing;
+        delete p.stopAt;
+        break;
+      case 'media.seek': {
+        const pos = Number(cmd.position);
+        if (!Number.isFinite(pos)) return { code: 'bad-request', message: 'position' };
+        p.position = Math.max(0, p.duration ? Math.min(pos, p.duration) : pos);
+        break;
+      }
+      case 'media.volume': {
+        const v = Number(cmd.volume);
+        if (!Number.isFinite(v)) return { code: 'bad-request', message: 'volume' };
+        p.volume = Math.round(Math.min(1, Math.max(0, v)) * 100) / 100;
+        break;
+      }
+      case 'media.loop':
+        p.loop = !!cmd.on;
+        break;
+      case 'media.stop': {
+        if (target === 'video') {
+          s.layers.video = null;
+          s.layers.contentVisible = false;
+          s.live.autoAdvance = null;
+          return true;
+        }
+        const fade = cmd.fadeMs === undefined ? AUDIO_FADE_MS : Math.min(10_000, Math.max(0, Number(cmd.fadeMs) || 0));
+        if (fade === 0 || !p.playing) {
+          s.layers.audio = null;
+          return true;
+        }
+        p.stopAt = now + fade;
+        break;
+      }
+    }
+    s.layers[target] = p;
+    return true;
   }
 
   private findItem(id: string): PlanItem | undefined {
@@ -422,6 +589,9 @@ export class Engine {
       case 'header':
         slides = [];
         break;
+      case 'media':
+        slides = item.media ? generateMediaSlides(item.media, item.title) : item.title ? generateTextSlides(item.title) : [];
+        break;
       case 'presentation': {
         const pres = item.refId ? this.source.getPresentation?.(item.refId) : undefined;
         slides = pres ? generatePresentationSlides(pres) : [];
@@ -449,7 +619,8 @@ export class Engine {
   private resolveLive(s: LiveState, itemId: string, slideIndex: number): void {
     const item = this.findItem(itemId);
     if (!item) {
-      s.live = { itemId: null, itemTitle: null, itemType: null, slideIndex: 0, slides: [], content: null, next: null };
+      s.live = { itemId: null, itemTitle: null, itemType: null, slideIndex: 0, slides: [], content: null, next: null, autoAdvance: null };
+      s.layers.video = null;
       return;
     }
     const slides = this.slidesFor(item);
@@ -465,7 +636,31 @@ export class Engine {
       slides: slides.map(summarizeSlide),
       content: current ? toContent(current) : null,
       next: following ? toContent(following) : this.nextItemFirstSlide(itemId),
+      autoAdvance: null,
     };
+    const now = this.now();
+    const same = previous.itemId === itemId && previous.slideIndex === index;
+    // Announcement loop: keep the timer on a refresh, restart it on a new slide.
+    const every = item.loopSec && item.loopSec > 0 && slides.length > 1 ? Math.min(3600, Math.max(1, item.loopSec)) : 0;
+    if (every) {
+      const prevAa = previous.itemId === itemId ? previous.autoAdvance : null;
+      s.live.autoAdvance = same && prevAa ? prevAa : { everySec: every, at: now + every * 1000, paused: prevAa?.paused ?? false };
+    }
+    // Video slide: starts playing when it goes live; a refresh keeps its place.
+    const video = current?.video;
+    if (video) {
+      const keep = same && s.layers.video?.url === video.url ? s.layers.video : null;
+      s.layers.video = keep ?? {
+        ...newPlayback({ url: video.url, mediaType: 'video', name: video.name, duration: item.media?.duration }, now, item.videoEnd === 'loop', s.layers.video?.volume ?? 1),
+      };
+    } else {
+      s.layers.video = null;
+    }
+    // Music item: starts the music layer; the screen keeps what it shows.
+    const audio = current?.audio;
+    if (audio && !(same && s.layers.audio?.url === audio.url && !s.layers.audio.stopAt)) {
+      s.layers.audio = newPlayback({ url: audio.url, mediaType: 'audio', name: audio.name, duration: item.media?.duration }, now, item.videoEnd === 'loop', s.layers.audio?.volume ?? 1);
+    }
     const cd = s.live.content?.countdown;
     if (cd) {
       // A countdown starts when it goes live and keeps running across refreshes.
@@ -521,7 +716,16 @@ function summarizePlan(plan: Plan): NonNullable<LiveState['plan']> {
   return {
     id: plan.id,
     name: plan.name,
-    items: plan.items.map((i) => ({ id: i.id, type: i.type, title: i.title, notes: i.notes, ...(i.refId ? { refId: i.refId } : {}) })),
+    items: plan.items.map((i) => ({
+      id: i.id,
+      type: i.type,
+      title: i.title,
+      notes: i.notes,
+      ...(i.refId ? { refId: i.refId } : {}),
+      ...(i.media ? { mediaType: i.media.mediaType } : {}),
+      ...(i.loopSec ? { loopSec: i.loopSec } : {}),
+      ...(i.videoEnd ? { videoEnd: i.videoEnd } : {}),
+    })),
   };
 }
 
@@ -537,11 +741,27 @@ function summarizeSlide(slide: Slide): SlideSummary {
     text: lines,
     ...(slide.countdown ? { countdownSec: slide.countdown.seconds } : {}),
     ...(slide.image ? { image: slide.image.url, ...(slide.image.cover ? {} : { imageOnly: true }) } : {}),
+    ...(slide.design ? { design: slide.design } : {}),
+    ...(slide.video ? { video: slide.video.url } : {}),
+    ...(slide.audio ? { audio: slide.audio.url } : {}),
+  };
+}
+
+function newPlayback(media: MediaRef, now: number, loop: boolean, volume: number): Playback {
+  return {
+    url: media.url,
+    ...(media.name ? { name: media.name } : {}),
+    playing: true,
+    position: 0,
+    at: now,
+    ...(media.duration ? { duration: media.duration } : {}),
+    loop,
+    volume,
   };
 }
 
 function toContent(slide: Slide): SlideContent {
-  const { lines, languages, labelKey, labelNumber, footer, chords, countdown, image, notes } = slide;
+  const { lines, languages, labelKey, labelNumber, footer, chords, countdown, image, notes, design, video, audio } = slide;
   return {
     lines,
     languages,
@@ -552,6 +772,9 @@ function toContent(slide: Slide): SlideContent {
     ...(countdown ? { countdown: { ...countdown } } : {}),
     ...(image ? { image: { ...image } } : {}),
     ...(notes ? { notes } : {}),
+    ...(design ? { design } : {}),
+    ...(video ? { video: { ...video } } : {}),
+    ...(audio ? { audio: { ...audio } } : {}),
   };
 }
 

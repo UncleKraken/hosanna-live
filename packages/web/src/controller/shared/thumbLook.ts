@@ -54,10 +54,21 @@ export function videoPoster(url: string): Promise<string> {
   return p;
 }
 
+/** Still picture of each moving background, close to its main colours. */
+const MOTION_THUMB: Record<string, string> = {
+  aurora: 'background:radial-gradient(ellipse at 30% 30%, #1f8a70 0%, transparent 60%), radial-gradient(ellipse at 70% 60%, #5b3fb8 0%, transparent 60%), #06121c',
+  bokeh: 'background:radial-gradient(circle at 25% 40%, rgba(255,200,120,.5) 0 6%, transparent 7%), radial-gradient(circle at 70% 60%, rgba(255,160,90,.4) 0 9%, transparent 10%), #1a0f08',
+  rays: 'background:conic-gradient(from 200deg at 50% 0%, #2a1c05, #c08a2c, #2a1c05, #c08a2c, #2a1c05)',
+  waves: 'background:linear-gradient(180deg, #071a33, #0e3d6e 60%, #071a33)',
+  stars: 'background:radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 60% 70%, #fff 0 1px, transparent 2px), radial-gradient(circle at 80% 20%, #fff 0 1px, transparent 2px), #02030a',
+  glow: 'background:radial-gradient(circle at 50% 55%, #b5527a 0%, #2a0d26 55%, #0a0510 100%)',
+};
+
 export function backgroundCss(bg: Background | undefined, poster = ''): string {
   if (!bg || bg.kind === 'none') return 'background:#000';
   if (bg.kind === 'color') return `background:${bg.color}`;
   if (bg.kind === 'gradient') return `background:linear-gradient(160deg, ${bg.from}, ${bg.to})`;
+  if (bg.kind === 'motion') return MOTION_THUMB[bg.preset] ?? 'background:#000';
   const img = bg.mediaType === 'image' ? bg.url : poster;
   return img ? `background:#000 url("${img.replace(/"/g, '%22')}") center/cover no-repeat` : 'background:#000';
 }

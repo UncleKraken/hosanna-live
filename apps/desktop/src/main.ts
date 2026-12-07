@@ -178,7 +178,7 @@ function createOutputWindow(role: OutputRole): BrowserWindow {
     frame: false,
     backgroundColor: '#000000',
     title: role === 'audience' ? 'Hosanna Live – Audience' : 'Hosanna Live – Stage',
-    webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false },
+    webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   w.setMenuBarVisibility(false);
   w.loadURL(`${base()}${role === 'audience' ? '/output/main' : '/stage'}#token=${adminToken}`);

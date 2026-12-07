@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mediaQueue } from '../shared/mediaQueue.svelte';
   /**
    * The church computer's control screen. Top bar (mode, what is connected),
    * the labelled rail, Prepare or Live, and a status bar that always says
@@ -40,8 +41,14 @@
     dropping = false;
     const files = await filesFromDrop(e.dataTransfer);
     if (!files.length) return;
+    // Pictures, videos and music go to the media library; everything else is imported.
+    const rest = mediaQueue.add(files);
+    if (!rest.length) {
+      app.panel = 'media';
+      return;
+    }
     app.panel = 'import';
-    app.droppedFiles = files;
+    app.droppedFiles = rest;
   }
 
   const isAdmin = $derived(app.role === 'admin');

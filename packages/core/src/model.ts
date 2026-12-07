@@ -8,6 +8,8 @@
  *  - every song and Bible carries license / copyright metadata.
  */
 
+import { MEDIA_URL_RE, type SlideDesign } from './design.js';
+
 export type UUID = string;
 
 /** BCP-47 language code, e.g. "sq" (Albanian), "en". */
@@ -109,6 +111,11 @@ export interface PresentationSlide {
   notes?: string;
   /** Group name from the source app, if any ("Intro", "Point 1"). */
   label?: string;
+  /**
+   * Text boxes, pictures, videos and shapes placed on the slide in the editor,
+   * drawn over `image` when both are present.
+   */
+  design?: SlideDesign;
 }
 
 export interface Presentation extends Record_ {
@@ -155,6 +162,51 @@ export interface PlanItem {
   /** Countdown length in seconds (countdown items). */
   durationSec?: number;
   themeId?: UUID;
+  /** The file of a media item (full-screen picture, video or music). */
+  media?: MediaRef;
+  /**
+   * Announcement loop: move to the next slide every this many seconds and
+   * start again after the last one, until the operator moves on.
+   */
+  loopSec?: number;
+  /** What a video does when it ends: stop on the last frame, play again, or go on to the next item. */
+  videoEnd?: VideoEnd;
+}
+
+export type MediaType = 'image' | 'video' | 'audio';
+export type VideoEnd = 'stop' | 'loop' | 'next';
+
+/** A file in the media library, as a plan item or a show command refers to it. */
+export interface MediaRef {
+  /** "/media/<file>", served by the host. */
+  url: string;
+  mediaType: MediaType;
+  /** Name shown to people (the original file name without extension). */
+  name?: string;
+  /** Length in seconds (videos and music). */
+  duration?: number;
+}
+
+/** One entry of the media library. */
+export interface MediaInfo extends MediaRef {
+  name: string;
+  size: number;
+  /** Still picture for videos ("/media/poster-..."). */
+  poster?: string;
+  /** ISO time it was added. */
+  addedAt: string;
+}
+
+/** Validate a media reference from a client. */
+export function sanitizeMediaRef(input: unknown): MediaRef | null {
+  if (!input || typeof input !== 'object') return null;
+  const m = input as Record<string, unknown>;
+  if (typeof m.url !== 'string' || !MEDIA_URL_RE.test(m.url)) return null;
+  if (m.mediaType !== 'image' && m.mediaType !== 'video' && m.mediaType !== 'audio') return null;
+  const out: MediaRef = { url: m.url, mediaType: m.mediaType };
+  if (typeof m.name === 'string' && m.name.trim()) out.name = m.name.trim().slice(0, 200);
+  if (typeof m.duration === 'number' && Number.isFinite(m.duration) && m.duration > 0) out.duration = Math.min(m.duration, 24 * 3600);
+  return out;
 }
 
 export interface Plan extends Record_ {

@@ -1,8 +1,10 @@
 <script lang="ts">
-  import type { Background, Look } from '@hosanna/core';
+  import type { Background, Look, SlideDesign } from '@hosanna/core';
   import { formatCountdown } from '../../lib/renderer';
   import { thumbLook, videoPoster } from '../shared/thumbLook';
   import { app } from '../store.svelte';
+  import DesignThumb from '../shared/DesignThumb.svelte';
+  import Icon from '../shared/Icon.svelte';
 
   let {
     text,
@@ -17,6 +19,9 @@
     imageOnly = false,
     look = undefined,
     background = undefined,
+    design = undefined,
+    video = undefined,
+    audio = false,
     onclick,
   }: {
     text: string[];
@@ -34,6 +39,12 @@
     /** Defaults to what is on screen now, so thumbnails match the projector. */
     look?: Look;
     background?: Background;
+    /** Designed slide: drawn as it looks on screen. */
+    design?: SlideDesign;
+    /** Full-screen video slide: its first frame is the picture. */
+    video?: string;
+    /** Music item: drawn as a music card. */
+    audio?: boolean;
     onclick: () => void;
   } = $props();
 
@@ -45,12 +56,25 @@
     if (b?.kind === 'media' && b.mediaType === 'video') videoPoster(b.url).then((p) => (poster = p));
   });
   const tl = $derived(thumbLook(look ?? app.live?.look, bg, poster));
+  let videoFrame = $state('');
+  $effect(() => {
+    const u = video;
+    videoFrame = '';
+    if (u) videoPoster(u).then((p) => (videoFrame = p));
+  });
 </script>
 
 <button class="thumb" class:live class:next class:selected {onclick} aria-current={live ? 'true' : undefined} aria-label="{label} {num}: {text[0] ?? ''}">
-  <div class="screen" class:pic={!!image} class:bottom={tl.bottom && !countdownSec} style={image ? '' : tl.screen}>
-    {#if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
-    {#if !imageOnly}<div class="txt" class:cd-title={!!countdownSec} style={tl.text}>{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
+  <div class="screen" class:pic={!!image || !!design || !!video} class:audio class:bottom={tl.bottom && !countdownSec && !design} style={image || design ? '' : tl.screen}>
+    {#if video}
+      {#if videoFrame}<img src={videoFrame} alt="" class="contain" />{/if}
+      <span class="media-badge"><Icon name="video" size={14} /></span>
+    {:else if audio}
+      <span class="music"><Icon name="music" size={28} /></span>
+    {:else if design}
+      <div class="design"><DesignThumb {design} {image} imageCover={!imageOnly} /></div>
+    {:else if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
+    {#if !imageOnly && !design && !video && !audio}<div class="txt" class:cd-title={!!countdownSec} style={tl.text}>{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
     {#if countdownSec}
       <div class="cd" style={tl.text}>{formatCountdown(countdownSec * 1000)}</div>
     {/if}
@@ -108,4 +132,8 @@
   .live-state { color: var(--live); }
   .next-state { color: var(--accent); }
   .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .design { position: absolute; inset: 0; }
+  .media-badge { position: absolute; right: 6px; bottom: 6px; display: flex; padding: 3px; border-radius: 4px; background: rgba(0, 0, 0, 0.7); color: #fff; }
+  .screen.audio { background: linear-gradient(160deg, #2a1d3d, #121019) !important; }
+  .music { position: relative; color: #d9cdf5; }
 </style>

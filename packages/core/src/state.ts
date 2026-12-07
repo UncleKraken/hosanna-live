@@ -4,6 +4,7 @@
  */
 import type { PlanItemType } from './model.js';
 import type { SlideContent } from './slides.js';
+import { FONT_KEYS, MOTION_PRESETS, TRANSITIONS, sanitizeDesign, type FontKey, type MotionPreset, type SlideDesign, type TransitionKind } from './design.js';
 
 export interface PlanItemSummary {
   id: string;
@@ -12,6 +13,12 @@ export interface PlanItemSummary {
   /** Song id for song items. */
   refId?: string;
   notes?: string;
+  /** Media items: picture, video or music (for the right icon). */
+  mediaType?: 'image' | 'video' | 'audio';
+  /** Announcement loop: seconds per slide. */
+  loopSec?: number;
+  /** Media items: what happens when the video or music ends. */
+  videoEnd?: 'stop' | 'loop' | 'next';
 }
 
 export interface SlideSummary {
@@ -31,13 +38,54 @@ export interface SlideSummary {
   image?: string;
   /** The picture is the whole slide (no text drawn over it). */
   imageOnly?: boolean;
+  /** Designed slide (text boxes, pictures, shapes), for thumbnails. */
+  design?: SlideDesign;
+  /** Full-screen video slide: the video's address (thumbnails show its first frame). */
+  video?: string;
+  /** Music item: the file's address. */
+  audio?: string;
+}
+
+/**
+ * A playing video or piece of music. The host owns it; screens compute where
+ * they should be from `position` at host time `at`, so a projector, a TV and
+ * a phone all show the same moment, and a screen that reconnects catches up.
+ */
+export interface Playback {
+  url: string;
+  name?: string;
+  playing: boolean;
+  /** Seconds into the file at host time `at`. */
+  position: number;
+  /** Host time (ms since epoch) of `position`. */
+  at: number;
+  /** Length in seconds, when known. */
+  duration?: number;
+  /** Start again at the end. */
+  loop: boolean;
+  /** 0 to 1. */
+  volume: number;
+  /** Music only: fading out, gone at this host time. */
+  stopAt?: number;
+}
+
+/** Where a playback is now, in seconds (host time `now`). */
+export function playbackPosition(p: Playback, now: number): number {
+  let pos = p.position + (p.playing ? Math.max(0, now - p.at) / 1000 : 0);
+  if (p.duration && p.duration > 0) {
+    if (p.loop) pos %= p.duration;
+    else pos = Math.min(pos, p.duration);
+  }
+  return Math.max(0, pos);
 }
 
 export type Background =
   | { kind: 'none' }
   | { kind: 'color'; color: string }
   | { kind: 'gradient'; from: string; to: string }
-  | { kind: 'media'; url: string; mediaType: 'image' | 'video' };
+  | { kind: 'media'; url: string; mediaType: 'image' | 'video' }
+  /** Moving background drawn by the app itself (no file needed). */
+  | { kind: 'motion'; preset: MotionPreset };
 
 export interface OutputInfo {
   id: string;
@@ -54,7 +102,7 @@ export interface OutputInfo {
  * system font stacks so the show never depends on an internet connection.
  */
 export interface Look {
-  font: 'sans' | 'serif' | 'rounded' | 'condensed';
+  font: FontKey;
   /** Multiplies the auto-fit maximum text size (0.6 to 1.4). */
   scale: number;
   color: string;
@@ -62,12 +110,18 @@ export interface Look {
   uppercase: boolean;
   /** Where the text sits on the screen. */
   position: 'center' | 'bottom';
-  transition: 'fade' | 'cut' | 'rise';
+  transition: TransitionKind;
   /** Transition length in ms. */
   transitionMs: number;
+  /**
+   * Song look design: where the text box sits (the "content" element, with its
+   * own font and animation) plus extra pictures, shapes or text on every song,
+   * Bible and text slide. Absent = the classic centred layout above.
+   */
+  design?: SlideDesign;
 }
 
-export const LOOK_FONTS = ['sans', 'serif', 'rounded', 'condensed'] as const;
+export const LOOK_FONTS = FONT_KEYS;
 
 export function defaultLook(): Look {
   return { font: 'sans', scale: 1, color: '#ffffff', shadow: true, uppercase: false, position: 'center', transition: 'fade', transitionMs: 300 };
@@ -84,8 +138,13 @@ export function sanitizeLook(input: unknown, base: Look = defaultLook()): Look {
   if (typeof i.shadow === 'boolean') out.shadow = i.shadow;
   if (typeof i.uppercase === 'boolean') out.uppercase = i.uppercase;
   if (i.position === 'center' || i.position === 'bottom') out.position = i.position;
-  if (i.transition === 'fade' || i.transition === 'cut' || i.transition === 'rise') out.transition = i.transition;
+  if (typeof i.transition === 'string' && (TRANSITIONS as readonly string[]).includes(i.transition)) out.transition = i.transition as TransitionKind;
   if (typeof i.transitionMs === 'number' && Number.isFinite(i.transitionMs)) out.transitionMs = Math.round(Math.min(2000, Math.max(0, i.transitionMs)));
+  if ('design' in i) {
+    const design = i.design === null ? undefined : sanitizeDesign(i.design, { allowContent: true });
+    if (design) out.design = design;
+    else delete out.design;
+  }
   return out;
 }
 
@@ -99,6 +158,9 @@ export function sanitizeBackground(input: unknown): Background | null {
   if (b.kind === 'gradient' && hex(b.from) && hex(b.to)) return { kind: 'gradient', from: b.from, to: b.to };
   if (b.kind === 'media' && typeof b.url === 'string' && /^\/media\/[A-Za-z0-9._-]+$/.test(b.url) && (b.mediaType === 'image' || b.mediaType === 'video')) {
     return { kind: 'media', url: b.url, mediaType: b.mediaType };
+  }
+  if (b.kind === 'motion' && typeof b.preset === 'string' && (MOTION_PRESETS as readonly string[]).includes(b.preset)) {
+    return { kind: 'motion', preset: b.preset as MotionPreset };
   }
   return null;
 }
@@ -116,6 +178,8 @@ export interface LiveState {
     content: SlideContent | null;
     /** Next slide, for the stage view. */
     next: SlideContent | null;
+    /** Announcement loop: the next slide comes by itself at host time `at`. */
+    autoAdvance: { everySec: number; at: number; paused: boolean } | null;
   };
   preview: { itemId: string | null; slideIndex: number };
   layers: {
@@ -127,6 +191,10 @@ export interface LiveState {
     black: boolean;
     /** Show the church logo instead of content. */
     logo: boolean;
+    /** The full-screen video on screen now, with its play position. */
+    video: Playback | null;
+    /** Music playing under everything (walk-in music, announcements). */
+    audio: Playback | null;
   };
   settings: {
     /** Song languages to show, primary first (e.g. ["sq", "en"] for bilingual). */
@@ -148,9 +216,9 @@ export function initialState(): LiveState {
   return {
     rev: 0,
     plan: null,
-    live: { itemId: null, itemTitle: null, itemType: null, slideIndex: 0, slides: [], content: null, next: null },
+    live: { itemId: null, itemTitle: null, itemType: null, slideIndex: 0, slides: [], content: null, next: null, autoAdvance: null },
     preview: { itemId: null, slideIndex: 0 },
-    layers: { background: { kind: 'color', color: '#000000' }, contentVisible: true, message: null, black: false, logo: false },
+    layers: { background: { kind: 'color', color: '#000000' }, contentVisible: true, message: null, black: false, logo: false, video: null, audio: null },
     settings: { languages: [], translations: [], maxLines: 4 },
     look: defaultLook(),
     outputs: [],

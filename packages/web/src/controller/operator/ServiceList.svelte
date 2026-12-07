@@ -91,7 +91,7 @@
       {:else}
         <li class="item" class:is-live={live?.itemId === item.id} class:is-selected={editable && selectedId === item.id}>
           <button class="item-btn" onclick={() => activate(item.id)} use:hint={editable ? app.t('plan.selectHint') : app.t('plan.showHint')}>
-            <span class="ticon"><Icon name={ITEM_ICONS[item.type] ?? 'text'} size={16} /></span>
+            <span class="ticon"><Icon name={item.mediaType === 'video' ? 'video' : item.mediaType === 'audio' ? 'music' : item.loopSec ? 'loop' : (ITEM_ICONS[item.type] ?? 'text')} size={16} /></span>
             <span class="grow title">{item.title || app.t(`item.${item.type}`)}</span>
             {#if live?.itemId === item.id}<span class="live-tag">LIVE</span>{/if}
           </button>

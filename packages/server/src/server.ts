@@ -5,8 +5,8 @@
  * Runs inside the Electron main process, or headless from the CLI. Nothing in
  * here depends on Electron.
  */
-import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import type { Readable } from 'node:stream';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -30,6 +30,9 @@ import {
   type ServerMessage,
   type Song,
   type Background,
+  type SlideDesign,
+  designText,
+  sanitizeDesign,
   type Look,
   type Presentation,
 } from '@hosanna/core';
@@ -40,6 +43,7 @@ import { seedLibrary } from './seed.js';
 import { installBundledBibles } from './bundled.js';
 import { PresentationStore } from './presentations.js';
 import { registerImportRoutes } from './importer.js';
+import { EXT_TYPES, FILE_RE, MEDIA_TYPES, MediaStore, TooLargeError, parseRange } from './media.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -111,6 +115,8 @@ export class HostServer {
   private heartbeat?: NodeJS.Timeout;
   private _port = 0;
   readonly mediaDir: string;
+  readonly media: MediaStore;
+  private ticker?: NodeJS.Timeout;
   /** Set by the desktop shell; null when headless. */
   displayHost: DisplayHost | null = null;
 
@@ -130,6 +136,7 @@ export class HostServer {
     const saved = this.library.getSetting<{ look?: Partial<Look>; background?: Background }>('look', {});
     this.mediaDir = join(opts.dataDir, 'media');
     mkdirSync(this.mediaDir, { recursive: true });
+    this.media = new MediaStore(this.mediaDir);
     this.engine = new Engine(
       {
         getPlan: (id) => this.library.getPlan(id),
@@ -183,10 +190,13 @@ export class HostServer {
         c.ws.ping();
       }
     }, 15_000);
+    // Announcement loops, videos reaching their end, music fading out.
+    this.ticker = setInterval(() => this.engine.tick(), 200);
   }
 
   async stop(): Promise<void> {
     clearInterval(this.heartbeat);
+    clearInterval(this.ticker);
     for (const c of this.clients) c.ws.close();
     await this.app.close();
     this.bibles.close();
@@ -229,7 +239,7 @@ export class HostServer {
     return p;
   }
 
-  private libraryChanged(what: 'songs' | 'plans' | 'bibles' | 'presentations', ids: { songId?: string; planId?: string } = {}): void {
+  private libraryChanged(what: 'songs' | 'plans' | 'bibles' | 'presentations', ids: { songId?: string; planId?: string; presentationId?: string } = {}): void {
     this.engine.refresh(ids);
     this.broadcast({ t: 'library', what });
   }
@@ -371,10 +381,20 @@ export class HostServer {
           ...(typeof s.image === 'string' && /^\/media\/[A-Za-z0-9._-]+$/.test(s.image) ? { image: s.image, textOnImage: !!s.textOnImage } : {}),
           ...(typeof s.notes === 'string' && s.notes ? { notes: s.notes } : {}),
           ...(typeof s.label === 'string' && s.label ? { label: s.label } : {}),
-        }));
+          ...((): { design?: SlideDesign } => {
+            const design = sanitizeDesign(s.design);
+            return design ? { design } : {};
+          })(),
+        }))
+        // Text boxes are the slide's text: mirror them in `lines` for remotes, stage view and search.
+        .map((s) => {
+          const text = designText(s.design);
+          return text.length ? { ...s, lines: text } : s;
+        })
+        .slice(0, 1000);
       try {
         const saved = this.presentations.save({ ...body, slides, id: req.params.id }, body.expectedVersion);
-        this.libraryChanged('presentations');
+        this.libraryChanged('presentations', { presentationId: saved.id });
         return saved;
       } catch (err) {
         if (err instanceof ConflictError) return reply.code(409).send({ error: 'conflict', current: err.current });
@@ -453,48 +473,67 @@ export class HostServer {
       return slides ?? reply.code(404).send({ error: 'not-found' });
     });
 
-    // ---- media (backgrounds) ----------------------------------------------
-    const MEDIA_TYPES: Record<string, { ext: string; kind: 'image' | 'video' }> = {
-      'image/jpeg': { ext: 'jpg', kind: 'image' },
-      'image/png': { ext: 'png', kind: 'image' },
-      'image/webp': { ext: 'webp', kind: 'image' },
-      'image/gif': { ext: 'gif', kind: 'image' },
-      'video/mp4': { ext: 'mp4', kind: 'video' },
-      'video/webm': { ext: 'webm', kind: 'video' },
-    };
-    const EXT_TYPES = Object.fromEntries(Object.entries(MEDIA_TYPES).map(([type, v]) => [v.ext, { type, kind: v.kind }]));
-    app.addContentTypeParser(Object.keys(MEDIA_TYPES), { parseAs: 'buffer', bodyLimit: 300 * 1024 * 1024 }, (_req, body, done) =>
-      done(null, body),
-    );
-    const listMedia = () =>
-      readdirSync(this.mediaDir)
-        // Slide pictures from imported presentations are not backgrounds.
-        .filter((f) => EXT_TYPES[f.split('.').pop() ?? ''] && !f.startsWith('slide-'))
-        .map((f) => ({ url: `/media/${f}`, mediaType: EXT_TYPES[f.split('.').pop()!]!.kind, size: statSync(join(this.mediaDir, f)).size }));
+    // ---- media library (pictures, videos, music) ------------------------------
+    // Uploads arrive as the raw file body and are streamed to disk.
+    app.addContentTypeParser(Object.keys(MEDIA_TYPES), (_req, payload, done) => done(null, payload));
 
     app.get('/api/media', async (req, reply) => {
       if (!this.require(req, reply, READ_ROLES)) return;
-      return listMedia();
+      return this.media.list();
     });
 
-    app.post<{ Querystring: { use?: string } }>('/api/media', async (req, reply) => {
+    app.post<{ Querystring: { use?: string; name?: string; duration?: string } }>('/api/media', async (req, reply) => {
       if (!this.require(req, reply, ['admin', 'editor', 'operator'])) return;
-      const type = MEDIA_TYPES[(req.headers['content-type'] ?? '').split(';')[0]!.trim()];
-      const body = req.body;
-      if (!type || !Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: 'bad-request' });
-      // Content-addressed: the same file uploaded twice is stored once.
-      const prefix = req.query.use === 'slide' ? 'slide-' : '';
-      const name = `${prefix}${createHash('sha256').update(body).digest('hex').slice(0, 24)}.${type.ext}`;
-      const file = join(this.mediaDir, name);
-      if (!existsSync(file)) writeFileSync(file, body);
-      return { url: `/media/${name}`, mediaType: type.kind };
+      const type = (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
+      const body = req.body as Readable | undefined;
+      if (!MEDIA_TYPES[type] || !body || typeof (body as Readable).pipe !== 'function') return reply.code(400).send({ error: 'bad-request' });
+      const prefix = req.query.use === 'slide' ? 'slide-' : req.query.use === 'poster' ? 'poster-' : '';
+      if (prefix === 'poster-' && type !== 'image/jpeg') return reply.code(400).send({ error: 'bad-request' });
+      try {
+        const added = await this.media.add(body, type, { prefix, name: req.query.name, duration: Number(req.query.duration) || undefined });
+        if (!prefix) this.broadcast({ t: 'library', what: 'media' });
+        return added;
+      } catch (err) {
+        if (err instanceof TooLargeError) return reply.code(413).send({ error: 'too-large' });
+        if (err instanceof Error && (err.message === 'empty' || err.message === 'type')) return reply.code(400).send({ error: 'bad-request' });
+        throw err;
+      }
     });
 
+    app.patch<{ Params: { file: string }; Body: { name?: unknown; duration?: unknown; poster?: unknown } }>('/api/media/:file', async (req, reply) => {
+      if (!this.require(req, reply, ['admin', 'editor', 'operator'])) return;
+      const updated = this.media.update(req.params.file, req.body ?? {});
+      if (!updated) return reply.code(404).send({ error: 'not-found' });
+      this.broadcast({ t: 'library', what: 'media' });
+      return updated;
+    });
+
+    app.delete<{ Params: { file: string } }>('/api/media/:file', async (req, reply) => {
+      if (!this.require(req, reply, EDIT_ROLES)) return;
+      if (!this.media.remove(req.params.file)) return reply.code(404).send({ error: 'not-found' });
+      this.broadcast({ t: 'library', what: 'media' });
+      return { ok: true };
+    });
+
+    // Byte ranges let videos seek and let Safari play them at all.
     app.get<{ Params: { file: string } }>('/media/:file', async (req, reply) => {
       const f = req.params.file;
       const info = EXT_TYPES[f.split('.').pop() ?? ''];
-      if (!/^[A-Za-z0-9._-]+$/.test(f) || !info || !existsSync(join(this.mediaDir, f))) return reply.code(404).send({ error: 'not-found' });
-      return reply.header('content-type', info.type).header('cache-control', 'public, max-age=31536000, immutable').send(createReadStream(join(this.mediaDir, f)));
+      const path = join(this.mediaDir, f);
+      if (!FILE_RE.test(f) || !info || !existsSync(path)) return reply.code(404).send({ error: 'not-found' });
+      const size = statSync(path).size;
+      reply.header('content-type', info.type).header('accept-ranges', 'bytes').header('cache-control', 'public, max-age=31536000, immutable');
+      const range = req.headers.range;
+      if (range) {
+        const r = parseRange(range, size);
+        if (!r) return reply.code(416).header('content-range', `bytes */${size}`).send();
+        return reply
+          .code(206)
+          .header('content-range', `bytes ${r.start}-${r.end}/${size}`)
+          .header('content-length', String(r.end - r.start + 1))
+          .send(createReadStream(path, { start: r.start, end: r.end }));
+      }
+      return reply.header('content-length', String(size)).send(createReadStream(path));
     });
 
     // ---- bible -----------------------------------------------------------

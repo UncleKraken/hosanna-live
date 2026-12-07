@@ -10,11 +10,21 @@
 
 ## What it does today
 
-- **Easy the first time, quick every time after.** On first launch a three-step welcome asks for the language, which screen is the projector (each screen flashes its number) and how to start: a ready-made demo service, importing from your old app, or empty. A new service starts from simple cards ("What do you want to show?") or a template (Sunday service, Youth night, Prayer meeting). A labelled side rail (Service, Songs, Bible, Text, Timers, Import) replaces hidden menus, and short first-time tips explain each screen once.
+- **Easy the first time, quick every time after.** On first launch a three-step welcome asks for the language, which screen is the projector (each screen flashes its number) and how to start: a ready-made demo service, importing from your old app, or empty. A new service starts from simple cards ("What do you want to show?") or a template (Sunday service, Youth night, Prayer meeting). A labelled side rail (Service, Songs, Bible, Text, Media, Timers, Import) replaces hidden menus, and short first-time tips explain each screen once.
 - **Every control explains itself.** Hover any button (or long-press it on a touch screen) for a one-line hint and its keyboard shortcut. Hints can be turned off, and the tour replayed, in Settings.
 - **Touch friendly everywhere**, the church computer included: on a touch screen every control grows to a fingertip size (44 px or more), and long-press shows the hint instead of clicking.
 - **Full Settings page** with search: language and appearance, screens and outputs (choose the audience and stage screen, identify screens, single-screen mode), connected devices, keyboard and clicker shortcuts, and advanced options.
 - **Two modes on the church computer, like PowerPoint.** *Prepare* is where you build the service and the look: songs, Bible passages, text slides, countdowns, fonts, colours, backgrounds (colours, gradients, your own images and videos) and animations. Nothing you do there touches the screen until you press **Show now** or **Use this look on screen**. *Live* shows big slide thumbnails coloured by song part, a large *On screen now* and *Next*, and only the buttons you need during a service (Clear text, Logo, Black).
+- **Design your own slides, like PowerPoint or Canva.** Press **New slides** (or **Design slides** on any presentation or text item) and you get a big slide to work on: add **text boxes, pictures (PNG keeps its see-through parts), videos and shapes**, drag them anywhere, resize, turn and layer them, pick from bundled fonts (Montserrat, Oswald, Bebas Neue, Playfair, Lora, Nunito, Caveat, all offline), colours, outlines and boxes behind text. Drop or paste pictures straight onto the slide. Every button explains itself when you hover over it (press and hold on a tablet), and it works by touch: drag with a finger, pinch to resize, twist to turn, double-tap to type.
+  - **Animations:** each item can come in (Fade, Rise, Drop, Zoom, Pop, From left/right, Blur, and for text Typewriter, Word by word, Line by line), go out, and keep moving gently (slow zoom, float, pulse). Each slide can have its own transition (Cut, Fade, Rise, Push, Zoom, Blur, Wipe, Through black).
+  - **Moving backgrounds** made by the app itself (Aurora, Bokeh, Light rays, Waves, Stars, Warm glow): no files, nothing to license. Your own picture or video loops work too.
+  - **Song look:** the same editor decides where lyrics and Bible verses sit on every slide, how they come in (for example word by word) and adds your logo or shapes to every song.
+  - **Safe while live:** editing slides that are on screen never changes the screen; the new version shows when you move to another slide or press Show now.
+
+  ![The slide editor: slides on the left, the big slide in the middle, animations on the right](docs/screenshots/slide-editor.jpg)
+- **Videos, pictures and music.** The **Media** library keeps every welcome video, announcement picture and walk-in song in one place: drop files anywhere on the window (MP4, WebM, MOV, JPG, PNG, GIF, MP3, M4A, WAV, OGG, FLAC; up to 4 GB each), and each one shows its name, length and a still picture. Show a video full screen, play it on repeat, put it behind the words, or add it to the service and choose what happens when it ends (stop, play again, or go on to the next item). Play, pause, seek, repeat and volume work from the church computer **and from any phone or tablet**, and every screen stays on the same second. Music plays under the slides, fades in, and fades out gently with one button. Tick a few pictures to make an **announcement loop** that moves on by itself every few seconds until you move on.
+
+![Media library and playback controls](docs/screenshots/media.jpg)
 - **The worship team runs it from their tablets.** When a phone or tablet connects, it asks how it will be used:
   - **Singer:** big lyrics (with the second language), the next part, and a clock. Singers follow along and cannot change slides by accident.
   - **Musician:** the lyrics with chords above the words, **transpose and capo** (chords are re-spelled correctly), chords on/off, the next part and what is coming up.
@@ -127,12 +137,12 @@ curl -X POST http://CHURCH-PC:7070/api/command \
   -d '{"type":"slide.next"}'
 ```
 
-Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`, `song.show`, `presentation.show`, `countdown.show`, `look.set`, `background.set`, `output.black`, `output.logo`, `layer.clear`, `message.show`, `history.undo`. See [`packages/core/src/protocol.ts`](packages/core/src/protocol.ts).
+Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`, `song.show`, `presentation.show`, `countdown.show`, `look.set`, `background.set`, `output.black`, `output.logo`, `layer.clear`, `message.show`, `history.undo`, `media.show`, `media.play`, `media.pause`, `media.seek`, `media.volume`, `media.stop`, `autoadvance.pause`. A foyer TV can open `/output/main?mute=1` to show the screen without sound. See [`packages/core/src/protocol.ts`](packages/core/src/protocol.ts).
 
 ## Roadmap
 
-- **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings and the richer team views,, including import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
-- **Next:** announcement loops, automatic backups, the Albanian Bible (Kristoforidhi), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
+- **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings, the richer team views, the slide editor with animations and moving backgrounds, video and music playback with announcement loops, and import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
+- **Next:** automatic backups, the Albanian Bible (Kristoforidhi), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
 - **Later:** stage-screen layouts, output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 
 ## Contributing
