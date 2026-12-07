@@ -11,7 +11,16 @@
     selectedId = null,
     onselect = undefined,
     onedit = undefined,
-  }: { editable?: boolean; selectedId?: string | null; onselect?: (id: string) => void; onedit?: (id: string) => void } = $props();
+    onnewslides = undefined,
+    ondesign = undefined,
+  }: {
+    editable?: boolean;
+    selectedId?: string | null;
+    onselect?: (id: string) => void;
+    onedit?: (id: string) => void;
+    onnewslides?: () => void;
+    ondesign?: (presentationId: string) => void;
+  } = $props();
 
   const only = $derived(app.panel === 'timers' ? 'countdown' : app.panel === 'service' ? undefined : app.panel);
 </script>
@@ -25,7 +34,7 @@
       <button class="back" onclick={() => (app.panel = 'service')} use:hint={app.t('rail.backHint')}><Icon name="left" size={16} />{app.t('rail.service')}</button>
     </div>
     <p class="muted help">{app.t(`rail.${app.panel}Help`)}</p>
-    <LibraryPanel only={only} {onedit} />
+    <LibraryPanel only={only} {onedit} {onnewslides} {ondesign} />
   {/if}
 </div>
 

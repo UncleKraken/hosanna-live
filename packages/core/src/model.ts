@@ -8,6 +8,8 @@
  *  - every song and Bible carries license / copyright metadata.
  */
 
+import type { SlideDesign } from './design.js';
+
 export type UUID = string;
 
 /** BCP-47 language code, e.g. "sq" (Albanian), "en". */
@@ -109,6 +111,11 @@ export interface PresentationSlide {
   notes?: string;
   /** Group name from the source app, if any ("Intro", "Point 1"). */
   label?: string;
+  /**
+   * Text boxes, pictures, videos and shapes placed on the slide in the editor,
+   * drawn over `image` when both are present.
+   */
+  design?: SlideDesign;
 }
 
 export interface Presentation extends Record_ {

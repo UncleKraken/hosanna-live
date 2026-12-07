@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { Background, Look } from '@hosanna/core';
+  import type { Background, Look, SlideDesign } from '@hosanna/core';
   import { formatCountdown } from '../../lib/renderer';
   import { thumbLook, videoPoster } from '../shared/thumbLook';
   import { app } from '../store.svelte';
+  import DesignThumb from '../shared/DesignThumb.svelte';
 
   let {
     text,
@@ -17,6 +18,7 @@
     imageOnly = false,
     look = undefined,
     background = undefined,
+    design = undefined,
     onclick,
   }: {
     text: string[];
@@ -34,6 +36,8 @@
     /** Defaults to what is on screen now, so thumbnails match the projector. */
     look?: Look;
     background?: Background;
+    /** Designed slide: drawn as it looks on screen. */
+    design?: SlideDesign;
     onclick: () => void;
   } = $props();
 
@@ -48,9 +52,11 @@
 </script>
 
 <button class="thumb" class:live class:next class:selected {onclick} aria-current={live ? 'true' : undefined} aria-label="{label} {num}: {text[0] ?? ''}">
-  <div class="screen" class:pic={!!image} class:bottom={tl.bottom && !countdownSec} style={image ? '' : tl.screen}>
-    {#if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
-    {#if !imageOnly}<div class="txt" class:cd-title={!!countdownSec} style={tl.text}>{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
+  <div class="screen" class:pic={!!image || !!design} class:bottom={tl.bottom && !countdownSec && !design} style={image || design ? '' : tl.screen}>
+    {#if design}
+      <div class="design"><DesignThumb {design} {image} imageCover={!imageOnly} /></div>
+    {:else if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
+    {#if !imageOnly && !design}<div class="txt" class:cd-title={!!countdownSec} style={tl.text}>{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
     {#if countdownSec}
       <div class="cd" style={tl.text}>{formatCountdown(countdownSec * 1000)}</div>
     {/if}
@@ -108,4 +114,5 @@
   .live-state { color: var(--live); }
   .next-state { color: var(--accent); }
   .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .design { position: absolute; inset: 0; }
 </style>

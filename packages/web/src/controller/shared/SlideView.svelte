@@ -35,7 +35,7 @@
   }
 
   onMount(() => {
-    renderer = new Renderer(box, { profile: 'preview', fade: kind === 'live' ? 150 : 0, clockOffset: () => app.conn?.clockOffset ?? 0 });
+    renderer = new Renderer(box, { profile: 'preview', fade: kind === 'live' ? undefined : 0, animations: kind === 'live', clockOffset: () => app.conn?.clockOffset ?? 0 });
     const s = current();
     if (s) renderer.update(s);
     return () => renderer?.destroy();

@@ -30,6 +30,9 @@ import {
   type ServerMessage,
   type Song,
   type Background,
+  type SlideDesign,
+  designText,
+  sanitizeDesign,
   type Look,
   type Presentation,
 } from '@hosanna/core';
@@ -229,7 +232,7 @@ export class HostServer {
     return p;
   }
 
-  private libraryChanged(what: 'songs' | 'plans' | 'bibles' | 'presentations', ids: { songId?: string; planId?: string } = {}): void {
+  private libraryChanged(what: 'songs' | 'plans' | 'bibles' | 'presentations', ids: { songId?: string; planId?: string; presentationId?: string } = {}): void {
     this.engine.refresh(ids);
     this.broadcast({ t: 'library', what });
   }
@@ -371,10 +374,20 @@ export class HostServer {
           ...(typeof s.image === 'string' && /^\/media\/[A-Za-z0-9._-]+$/.test(s.image) ? { image: s.image, textOnImage: !!s.textOnImage } : {}),
           ...(typeof s.notes === 'string' && s.notes ? { notes: s.notes } : {}),
           ...(typeof s.label === 'string' && s.label ? { label: s.label } : {}),
-        }));
+          ...((): { design?: SlideDesign } => {
+            const design = sanitizeDesign(s.design);
+            return design ? { design } : {};
+          })(),
+        }))
+        // Text boxes are the slide's text: mirror them in `lines` for remotes, stage view and search.
+        .map((s) => {
+          const text = designText(s.design);
+          return text.length ? { ...s, lines: text } : s;
+        })
+        .slice(0, 1000);
       try {
         const saved = this.presentations.save({ ...body, slides, id: req.params.id }, body.expectedVersion);
-        this.libraryChanged('presentations');
+        this.libraryChanged('presentations', { presentationId: saved.id });
         return saved;
       } catch (err) {
         if (err instanceof ConflictError) return reply.code(409).send({ error: 'conflict', current: err.current });
@@ -461,6 +474,8 @@ export class HostServer {
       'image/gif': { ext: 'gif', kind: 'image' },
       'video/mp4': { ext: 'mp4', kind: 'video' },
       'video/webm': { ext: 'webm', kind: 'video' },
+      // H.264 .mov files from phones and Macs play in Chromium.
+      'video/quicktime': { ext: 'mov', kind: 'video' },
     };
     const EXT_TYPES = Object.fromEntries(Object.entries(MEDIA_TYPES).map(([type, v]) => [v.ext, { type, kind: v.kind }]));
     app.addContentTypeParser(Object.keys(MEDIA_TYPES), { parseAs: 'buffer', bodyLimit: 300 * 1024 * 1024 }, (_req, body, done) =>

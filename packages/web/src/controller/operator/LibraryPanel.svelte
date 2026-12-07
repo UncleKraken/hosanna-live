@@ -6,10 +6,16 @@
   import BiblePanel from '../BiblePanel.svelte';
   import ImportPanel from '../ImportPanel.svelte';
   import { addToPlan } from '../planActions';
+  import { hint } from '../shared/hint';
 
   type Tab = 'songs' | 'bible' | 'text' | 'countdown' | 'import';
   /** only: show one kind (chosen from the left rail) without the tab row. */
-  let { onedit = undefined, only = undefined }: { onedit?: (id: string) => void; only?: Tab } = $props();
+  let {
+    onedit = undefined,
+    only = undefined,
+    onnewslides = undefined,
+    ondesign = undefined,
+  }: { onedit?: (id: string) => void; only?: Tab; onnewslides?: () => void; ondesign?: (presentationId: string) => void } = $props();
 
   let picked = $state<Tab>('songs');
   const tab = $derived<Tab>(only ?? picked);
@@ -59,11 +65,18 @@
   </div>
   {/if}
   <div class="content">
-    {#if tab === 'songs'}<SongsPanel {onedit} />{/if}
+    {#if tab === 'songs'}<SongsPanel {onedit} {ondesign} />{/if}
     {#if tab === 'bible'}<BiblePanel />{/if}
     {#if tab === 'import'}<ImportPanel />{/if}
     {#if tab === 'text'}
       <div class="stack">
+        {#if onnewslides}
+          <button class="design-new" onclick={onnewslides} use:hint={app.t('editor.tip.newSlides')}>
+            <span class="dn-title">＋ {app.t('editor.newSlides')}</span>
+            <span class="dn-sub">{app.t('editor.newSlidesHelp')}</span>
+          </button>
+          <div class="or muted">{app.t('editor.orQuickText')}</div>
+        {/if}
         <input bind:value={textTitle} placeholder={app.t('import.titleLabel')} aria-label={app.t('import.titleLabel')} />
         <textarea bind:value={text} placeholder={app.t('prepare.textPlaceholder')} aria-label={app.t('prepare.text')}></textarea>
         <div class="row">
@@ -112,4 +125,8 @@
   .chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
   .num { width: 90px; flex: none; }
   label { margin-top: 0; }
+  .design-new { min-height: 76px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .dn-title { font-weight: 700; font-size: 16px; }
+  .dn-sub { font-size: 13px; color: var(--muted); }
+  .or { font-size: 12px; text-align: center; margin: 2px 0; }
 </style>

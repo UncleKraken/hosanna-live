@@ -15,6 +15,13 @@
 - **Touch friendly everywhere**, the church computer included: on a touch screen every control grows to a fingertip size (44 px or more), and long-press shows the hint instead of clicking.
 - **Full Settings page** with search: language and appearance, screens and outputs (choose the audience and stage screen, identify screens, single-screen mode), connected devices, keyboard and clicker shortcuts, and advanced options.
 - **Two modes on the church computer, like PowerPoint.** *Prepare* is where you build the service and the look: songs, Bible passages, text slides, countdowns, fonts, colours, backgrounds (colours, gradients, your own images and videos) and animations. Nothing you do there touches the screen until you press **Show now** or **Use this look on screen**. *Live* shows big slide thumbnails coloured by song part, a large *On screen now* and *Next*, and only the buttons you need during a service (Clear text, Logo, Black).
+- **Design your own slides, like PowerPoint or Canva.** Press **New slides** (or **Design slides** on any presentation or text item) and you get a big slide to work on: add **text boxes, pictures (PNG keeps its see-through parts), videos and shapes**, drag them anywhere, resize, turn and layer them, pick from bundled fonts (Montserrat, Oswald, Bebas Neue, Playfair, Lora, Nunito, Caveat, all offline), colours, outlines and boxes behind text. Drop or paste pictures straight onto the slide. Every button explains itself when you hover over it (press and hold on a tablet), and it works by touch: drag with a finger, pinch to resize, twist to turn, double-tap to type.
+  - **Animations:** each item can come in (Fade, Rise, Drop, Zoom, Pop, From left/right, Blur, and for text Typewriter, Word by word, Line by line), go out, and keep moving gently (slow zoom, float, pulse). Each slide can have its own transition (Cut, Fade, Rise, Push, Zoom, Blur, Wipe, Through black).
+  - **Moving backgrounds** made by the app itself (Aurora, Bokeh, Light rays, Waves, Stars, Warm glow): no files, nothing to license. Your own picture or video loops work too.
+  - **Song look:** the same editor decides where lyrics and Bible verses sit on every slide, how they come in (for example word by word) and adds your logo or shapes to every song.
+  - **Safe while live:** editing slides that are on screen never changes the screen; the new version shows when you move to another slide or press Show now.
+
+  ![The slide editor: slides on the left, the big slide in the middle, animations on the right](docs/screenshots/slide-editor.jpg)
 - **The worship team runs it from their tablets.** When a phone or tablet connects, it asks how it will be used:
   - **Singer:** big lyrics (with the second language), the next part, and a clock. Singers follow along and cannot change slides by accident.
   - **Musician:** the lyrics with chords above the words, **transpose and capo** (chords are re-spelled correctly), chords on/off, the next part and what is coming up.
@@ -131,7 +138,7 @@ Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`
 
 ## Roadmap
 
-- **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings and the richer team views,, including import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
+- **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings, the richer team views, the slide editor with animations and moving backgrounds, and import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
 - **Next:** announcement loops, automatic backups, the Albanian Bible (Kristoforidhi), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
 - **Later:** stage-screen layouts, output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 

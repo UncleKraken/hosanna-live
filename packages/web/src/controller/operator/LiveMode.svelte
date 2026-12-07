@@ -62,6 +62,7 @@
             next={i === nextIndex}
             countdownSec={s.countdownSec}
             image={s.image}
+            design={s.design}
             imageOnly={s.imageOnly}
             onclick={() => app.goToSlide(i)} />
         {/each}

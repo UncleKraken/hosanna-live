@@ -159,8 +159,12 @@ export class Engine {
   }
 
   /** Library content changed (song edited, plan saved): re-resolve what is live. */
-  refresh(changed?: { planId?: string; songId?: string }): void {
+  refresh(changed?: { planId?: string; songId?: string; presentationId?: string }): void {
     const next = structuredClone(this.s);
+    // Editing slides that are on screen must not change the screen: the new
+    // version shows when the operator moves to another slide or presses Show now.
+    const liveItem = next.live.itemId ? this.findItem(next.live.itemId) : undefined;
+    const keepLive = !!changed?.presentationId && liveItem?.type === 'presentation' && liveItem.refId === changed.presentationId;
     this.slideCache.clear();
     if (this.plan && (!changed || changed.planId === this.plan.id)) {
       const plan = this.source.getPlan(this.plan.id);
@@ -169,7 +173,8 @@ export class Engine {
         next.plan = summarizePlan(plan);
       }
     }
-    if (next.live.itemId) this.resolveLive(next, next.live.itemId, next.live.slideIndex);
+    if (next.live.itemId && !keepLive) this.resolveLive(next, next.live.itemId, next.live.slideIndex);
+    else if (keepLive && liveItem) next.live.slides = this.slidesFor(liveItem).map(summarizeSlide);
     this.commit(this.s, next);
   }
 
@@ -537,11 +542,12 @@ function summarizeSlide(slide: Slide): SlideSummary {
     text: lines,
     ...(slide.countdown ? { countdownSec: slide.countdown.seconds } : {}),
     ...(slide.image ? { image: slide.image.url, ...(slide.image.cover ? {} : { imageOnly: true }) } : {}),
+    ...(slide.design ? { design: slide.design } : {}),
   };
 }
 
 function toContent(slide: Slide): SlideContent {
-  const { lines, languages, labelKey, labelNumber, footer, chords, countdown, image, notes } = slide;
+  const { lines, languages, labelKey, labelNumber, footer, chords, countdown, image, notes, design } = slide;
   return {
     lines,
     languages,
@@ -552,6 +558,7 @@ function toContent(slide: Slide): SlideContent {
     ...(countdown ? { countdown: { ...countdown } } : {}),
     ...(image ? { image: { ...image } } : {}),
     ...(notes ? { notes } : {}),
+    ...(design ? { design } : {}),
   };
 }
 
