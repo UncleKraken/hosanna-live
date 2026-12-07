@@ -15,6 +15,7 @@
     countdownSec = undefined,
     image = undefined,
     imageOnly = false,
+    video = false,
     look = undefined,
     background = undefined,
     onclick,
@@ -31,6 +32,8 @@
     image?: string;
     /** The picture is the whole slide: do not draw the text over it. */
     imageOnly?: boolean;
+    /** `image` is a video: show its first frame. */
+    video?: boolean;
     /** Defaults to what is on screen now, so thumbnails match the projector. */
     look?: Look;
     background?: Background;
@@ -49,7 +52,7 @@
 
 <button class="thumb" class:live class:next class:selected {onclick} aria-current={live ? 'true' : undefined} aria-label="{label} {num}: {text[0] ?? ''}">
   <div class="screen" class:pic={!!image} class:bottom={tl.bottom && !countdownSec} style={image ? '' : tl.screen}>
-    {#if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
+    {#if image && video}<video src="{image}#t=0.5" muted preload="metadata" class:contain={imageOnly}></video>{:else if image}<img src={image} alt="" loading="lazy" class:contain={imageOnly} />{/if}
     {#if !imageOnly}<div class="txt" class:cd-title={!!countdownSec} style={tl.text}>{#each text as line, i (i)}<span>{line}</span>{/each}</div>{/if}
     {#if countdownSec}
       <div class="cd" style={tl.text}>{formatCountdown(countdownSec * 1000)}</div>
@@ -97,8 +100,8 @@
   .txt span { display: block; }
   .txt.cd-title { font-weight: 500; font-size: clamp(8px, 4.4cqw, 15px); margin-bottom: 2%; }
   .screen.pic { background: #000; }
-  .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .screen img.contain { object-fit: contain; }
+  .screen img, .screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .screen img.contain, .screen video.contain { object-fit: contain; background: #000; }
   .screen.pic .txt { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
   .cd { position: relative; font-size: clamp(18px, 16cqw, 54px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
   .meta { display: flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 11px; background: var(--panel); }

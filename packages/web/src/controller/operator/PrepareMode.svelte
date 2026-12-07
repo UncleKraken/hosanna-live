@@ -104,6 +104,7 @@
             countdownSec={s.countdown?.seconds}
             image={s.image?.url}
             imageOnly={s.image ? !s.image.cover : false}
+            video={!!s.image?.video}
             {look}
             {background}
             onclick={() => (slideIndex = i)} />

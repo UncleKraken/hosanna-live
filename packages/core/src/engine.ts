@@ -15,6 +15,7 @@ import { newId } from './ids.js';
 import type { Plan, PlanItem, Presentation, Song } from './model.js';
 import { canSend, type Command, type ErrorCode, type Role } from './protocol.js';
 import { generatePresentationSlides, generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
+import { itemMinutes, mediaSlides, parseClock } from './plan.js';
 import {
   initialState,
   sanitizeBackground,
@@ -165,6 +166,10 @@ export class Engine {
     if (this.plan && (!changed || changed.planId === this.plan.id)) {
       const plan = this.source.getPlan(this.plan.id);
       if (plan) {
+        // Removing the item that is on screen from the plan must not blank the screen.
+        const liveId = next.live.itemId;
+        const old = liveId ? this.plan.items.find((i) => i.id === liveId) : undefined;
+        if (old && !plan.items.some((i) => i.id === liveId)) this.adhoc.set(old.id, old);
         this.plan = plan;
         next.plan = summarizePlan(plan);
       }
@@ -427,6 +432,9 @@ export class Engine {
         slides = pres ? generatePresentationSlides(pres) : [];
         break;
       }
+      case 'media':
+        slides = mediaSlides(item);
+        break;
       case 'countdown': {
         const seconds = item.durationSec && item.durationSec > 0 ? item.durationSec : 300;
         slides = [
@@ -521,7 +529,8 @@ function summarizePlan(plan: Plan): NonNullable<LiveState['plan']> {
   return {
     id: plan.id,
     name: plan.name,
-    items: plan.items.map((i) => ({ id: i.id, type: i.type, title: i.title, notes: i.notes, ...(i.refId ? { refId: i.refId } : {}) })),
+    ...(parseClock(plan.startTime) !== undefined ? { startTime: plan.startTime } : {}),
+    items: plan.items.map((i) => ({ id: i.id, type: i.type, title: i.title, notes: i.notes, minutes: i.type === 'header' ? 0 : itemMinutes(i), ...(i.refId ? { refId: i.refId } : {}) })),
   };
 }
 
@@ -536,7 +545,7 @@ function summarizeSlide(slide: Slide): SlideSummary {
     preview: lines.slice(0, 2).join(' / '),
     text: lines,
     ...(slide.countdown ? { countdownSec: slide.countdown.seconds } : {}),
-    ...(slide.image ? { image: slide.image.url, ...(slide.image.cover ? {} : { imageOnly: true }) } : {}),
+    ...(slide.image ? { image: slide.image.url, ...(slide.image.cover ? {} : { imageOnly: true }), ...(slide.image.video ? { video: true } : {}) } : {}),
   };
 }
 

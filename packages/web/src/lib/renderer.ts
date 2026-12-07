@@ -219,7 +219,10 @@ export class Renderer {
       const buf = this.buffers[next]!;
       this.fill(buf, content);
       buf.classList.toggle('on', !!content);
-      this.buffers[this.active]!.classList.remove('on');
+      const old = this.buffers[this.active]!;
+      old.classList.remove('on');
+      // A video slide that leaves the screen stops (and goes quiet) as it fades.
+      old.querySelector<HTMLVideoElement>('video.hl-slide-img')?.pause();
       this.active = next;
     }
 
@@ -263,10 +266,17 @@ export class Renderer {
     const img = content.image;
     const lowerThird = this.opts.profile === 'lower-third';
     if (img && !lowerThird && (img.cover || this.opts.profile !== 'stage' || !(content.lines[content.languages[0]!] ?? []).length)) {
-      const pic = el('img', `hl-slide-img${img.cover ? ' cover' : ''}`);
-      pic.src = img.url;
-      pic.alt = '';
-      buf.insertBefore(pic, box);
+      if (img.video) {
+        // Planned video: plays once with sound on the audience screen; previews stay silent.
+        const vid = el('video', `hl-slide-img${img.cover ? ' cover' : ''}`);
+        Object.assign(vid, { autoplay: true, playsInline: true, muted: this.opts.profile !== 'audience', src: img.url });
+        buf.insertBefore(vid, box);
+      } else {
+        const pic = el('img', `hl-slide-img${img.cover ? ' cover' : ''}`);
+        pic.src = img.url;
+        pic.alt = '';
+        buf.insertBefore(pic, box);
+      }
       if (!img.cover && this.opts.profile !== 'stage') return;
     }
     if (img && !img.cover && lowerThird) return;

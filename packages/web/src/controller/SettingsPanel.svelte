@@ -12,6 +12,7 @@
     ['→  ↓  Space  PageDown', 'keys.next'],
     ['←  ↑  PageUp', 'keys.prev'],
     ['1 … 9', 'keys.part'],
+    ['N', 'keys.nextItem'],
     ['B  .', 'keys.black'],
     ['C', 'keys.text'],
     ['L', 'keys.logo'],

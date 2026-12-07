@@ -4,6 +4,7 @@
    * each kind of thing to show, ready-made services, and saved ones.
    */
   import { newId, type Plan, type PlanItem } from '@hosanna/core';
+  import { BUILTIN_TEMPLATES, openPlanner, type Step } from '../planner/plans';
   import { app, api, type SidePanelId } from '../store.svelte';
   import Icon, { type IconName } from '../shared/Icon.svelte';
   import { hint } from '../shared/hint';
@@ -25,47 +26,21 @@
     { id: 'import', panel: 'import', icon: 'upload', from: '#3a4250', to: '#15181e' },
   ];
 
-  type Step = Omit<PlanItem, 'id'>;
-  const h = (key: string): Step => ({ type: 'header', title: app.t(key) });
-  const templates: Array<{ id: string; items: () => Step[] }> = [
-    {
-      id: 'sunday',
-      items: () => [
-        h('templates.beforeService'),
-        { type: 'countdown', title: app.t('templates.startsIn'), durationSec: 300 },
-        { type: 'announcement', title: app.t('templates.welcome'), text: app.t('templates.welcomeText') },
-        h('templates.worship'),
-        h('templates.word'),
-        h('templates.response'),
-      ],
-    },
-    {
-      id: 'youth',
-      items: () => [
-        { type: 'countdown', title: app.t('templates.startsIn'), durationSec: 600 },
-        h('templates.worship'),
-        { type: 'announcement', title: app.t('templates.announcements'), text: app.t('templates.announcements') },
-        h('templates.word'),
-      ],
-    },
-    {
-      id: 'prayer',
-      items: () => [h('templates.worship'), h('templates.word'), h('templates.prayerTime')],
-    },
-  ];
+  const templates = BUILTIN_TEMPLATES;
 
   function todayName(): string {
     return app.t('templates.serviceOn', { date: new Date().toLocaleDateString(app.locale, { day: 'numeric', month: 'long' }) });
   }
 
   /** Make sure a service is open, creating today's if needed. */
-  async function ensurePlan(name = todayName(), items: Step[] = []): Promise<boolean> {
+  async function ensurePlan(name = todayName(), items: Step[] = [], startTime?: string): Promise<boolean> {
     if (app.live?.plan && items.length === 0) return true;
     busy = true;
     try {
       const plan = await api<Plan>('/api/plans', { method: 'POST', body: JSON.stringify({ name }) });
       if (items.length) {
         plan.items = items.map((i) => ({ ...i, id: newId() }) as PlanItem);
+        if (startTime) plan.startTime = startTime;
         await api(`/api/plans/${plan.id}`, { method: 'PUT', body: JSON.stringify({ ...plan, expectedVersion: plan.version }) });
       }
       const r = await app.send({ type: 'plan.load', planId: plan.id });
@@ -83,9 +58,9 @@
   }
 
   async function useTemplate(t: (typeof templates)[number]) {
-    if (await ensurePlan(`${app.t(`templates.${t.id}`)} · ${new Date().toLocaleDateString(app.locale, { day: 'numeric', month: 'short' })}`, t.items())) {
-      app.mode = 'prepare';
-      app.panel = 'songs';
+    if (await ensurePlan(`${app.t(`templates.${t.id}`)} · ${new Date().toLocaleDateString(app.locale, { day: 'numeric', month: 'short' })}`, t.items(), t.startTime)) {
+      // A template is a skeleton: fill it in the planner.
+      openPlanner(app.live?.plan?.id);
     }
   }
 </script>

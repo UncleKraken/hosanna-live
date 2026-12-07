@@ -5,6 +5,8 @@
   import type { Plan } from '@hosanna/core';
   import { app, api } from '../store.svelte';
   import { ITEM_ICONS } from '../shared/sections';
+  import { planSchedule } from '@hosanna/core';
+  import { openPlanner } from '../planner/plans';
 
   let {
     editable = false,
@@ -19,6 +21,9 @@
 
   const plan = $derived(app.live?.plan);
   const live = $derived(app.live?.live);
+  const schedule = $derived(plan ? planSchedule(plan.items, plan.startTime) : null);
+  /** Items before the one on screen are done (Live only). */
+  const liveIndex = $derived(plan && live?.itemId ? plan.items.findIndex((i) => i.id === live.itemId) : -1);
 
   $effect(() => {
     void app.libraryVersion.plans;
@@ -64,7 +69,10 @@
 <div class="service">
   <div class="head">
     <span class="eyebrow">{app.t('live.service')}</span>
-    {#if editable}<button class="mini" onclick={() => (creating = !creating)} use:hint={app.t('plan.newHint')}>+ {app.t('plan.new')}</button>{/if}
+    <span class="head-btns">
+      {#if editable}<button class="mini" onclick={() => (creating = !creating)} use:hint={app.t('plan.newHint')}>+ {app.t('plan.new')}</button>{/if}
+      <button class="mini" onclick={() => openPlanner(plan?.id)} use:hint={app.t('planner.openHint')}><Icon name="edit" size={14} />{app.t('planner.open')}</button>
+    </span>
   </div>
   <select class="plan-select" value={plan?.id ?? ''} onchange={(e) => choose((e.target as HTMLSelectElement).value)} aria-label={app.t('live.choosePlan')}>
     {#if !plan}<option value="">{app.t('live.choosePlan')}</option>{/if}
@@ -89,9 +97,10 @@
           {#if editable}<span class="edit"><button onclick={() => move(i, -1)} use:hint={app.t('plan.moveUp')}><Icon name="up" size={16} /></button><button onclick={() => move(i, 1)} use:hint={app.t('plan.moveDown')}><Icon name="down" size={16} /></button><button onclick={() => remove(i)} use:hint={app.t('plan.removeHint')}><Icon name="close" size={16} /></button></span>{/if}
         </li>
       {:else}
-        <li class="item" class:is-live={live?.itemId === item.id} class:is-selected={editable && selectedId === item.id}>
+        <li class="item" class:is-live={live?.itemId === item.id} class:is-selected={editable && selectedId === item.id} class:done={!editable && liveIndex > i}>
           <button class="item-btn" onclick={() => activate(item.id)} use:hint={editable ? app.t('plan.selectHint') : app.t('plan.showHint')}>
-            <span class="ticon"><Icon name={ITEM_ICONS[item.type] ?? 'text'} size={16} /></span>
+            {#if !editable && schedule?.rows[i]?.clock}<span class="clock">{schedule.rows[i]!.clock}</span>{/if}
+            <span class="ticon"><Icon name={!editable && liveIndex > i ? 'check' : (ITEM_ICONS[item.type] ?? 'text')} size={16} /></span>
             <span class="grow title">{item.title || app.t(`item.${item.type}`)}</span>
             {#if live?.itemId === item.id}<span class="live-tag">LIVE</span>{/if}
           </button>
@@ -137,6 +146,11 @@
   .edit button { min-height: 44px; width: 34px; padding: 0; background: transparent; border-color: transparent; color: var(--muted); }
   .edit button:hover { color: var(--text); background: var(--panel-2); }
   .grow { flex: 1; min-width: 0; }
+  .head-btns { display: inline-flex; gap: 4px; }
+  .mini :global(.icon) { color: var(--muted); }
+  .clock { flex: none; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--muted); width: 38px; }
+  .done .item-btn { opacity: 0.55; }
+  .done .ticon { color: var(--ok); }
   .add { order: 10; margin-top: 6px; min-height: 38px; border-style: dashed; background: transparent; color: var(--muted); font-size: 13px; }
   .add:hover { color: var(--text); border-color: var(--accent); }
 </style>
