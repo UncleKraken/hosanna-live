@@ -47,12 +47,12 @@
   With LibreOffice installed, PowerPoint slides are also copied pixel for pixel; without it they are rebuilt from their text, pictures and notes. Imported presentations appear in the library next to songs, go into the service like anything else, show on every screen, and the preacher's tablet shows each slide's speaker notes.
 
   ![Files from other apps dropped into Hosanna Live: songs saved, one to check, a sermon from PowerPoint ready to show](docs/screenshots/import.jpg)
-- **Bible by typing a reference** in English or Albanian: `jn 3 16`, `John 3:16-18`, `Gjoni 3:16`, `rom 8:28`, `1 kor 13`. The King James Version is included.
+- **Bible by typing a reference** in English, Albanian or any interface language: `jn 3 16`, `John 3:16-18`, `Gjoni 3:16`, `Giovanni 3:16`, `Ioan 3:16`, `Ιωάννης 3:16`, `Römer 8:28`, `1 kor 13`. The King James Version is included.
 - **Live controls:** next/back (also arrow keys, space and presentation clickers), 1–9 to jump to a song part, black screen, clear text, logo, undo, and emergency or nursery messages over any slide.
 - **Countdowns** ("Service starts in 4:59") that keep time on every screen, and adjustable lines of lyrics per slide.
 - **Screens:** one screen (press F5 to show the output full screen and control from your phone), two screens (output goes to the projector automatically), or more (audience + stage). Any TV or second computer can show `/output/main`; OBS can use `/output/lower-third` with a transparent background; musicians can open `/stage` on a tablet (current and next lines, clock).
 - **Fast search** by title, songbook number or any line of lyrics, ignoring ë/e and ç/c.
-- **English and Albanian interface** from day one. Every word comes from a translation file, so new languages need no code.
+- **Nine interface languages:** English, Albanian (Shqip), Italian, Greek, Romanian, Spanish, Portuguese, German and French. Pick one in the first-launch setup, in Settings, or on any phone. Every word comes from one file per language (`packages/i18n/locales/`), so adding a language needs no code, and anything not yet translated shows in English.
 - **Fully offline.** Internet is never needed during a service.
 
 | Start a service | Musician on a tablet | Settings |

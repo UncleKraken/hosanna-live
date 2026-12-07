@@ -1,6 +1,6 @@
 /** App-wide reactive state for the controller. */
 import type { LiveState, Role } from '@hosanna/core';
-import { createTranslator, negotiateLocale, type Translator } from '@hosanna/i18n';
+import { createTranslator, matchLocale, negotiateLocale, type Translator } from '@hosanna/i18n';
 import { Connection, type ConnStatus } from '../lib/connection';
 import { readToken, saveToken } from '../lib/token';
 
@@ -33,7 +33,8 @@ function readView(): View | null {
 function initialLocale(): string {
   try {
     const saved = localStorage.getItem(LOCALE_KEY);
-    if (saved) return saved;
+    const ok = saved && matchLocale(saved);
+    if (ok) return ok;
   } catch {
     /* ignore */
   }
@@ -138,10 +139,11 @@ class AppStore {
   }
 
   setLocale(locale: string) {
-    this.locale = locale;
-    document.documentElement.lang = locale;
+    this.locale = matchLocale(locale) ?? 'en';
+    document.documentElement.lang = this.locale;
+    document.documentElement.dir = createTranslator(this.locale).dir;
     try {
-      localStorage.setItem(LOCALE_KEY, locale);
+      localStorage.setItem(LOCALE_KEY, this.locale);
     } catch {
       /* ignore */
     }
