@@ -1,6 +1,7 @@
 export * from './model.js';
 export * from './ids.js';
 export * from './slides.js';
+export * from './plan.js';
 export * from './state.js';
 export * from './protocol.js';
 export * from './engine.js';

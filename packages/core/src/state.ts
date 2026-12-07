@@ -12,6 +12,8 @@ export interface PlanItemSummary {
   /** Song id for song items. */
   refId?: string;
   notes?: string;
+  /** Planned minutes (resolved: typed, countdown length or default). */
+  minutes?: number;
 }
 
 export interface SlideSummary {
@@ -31,6 +33,8 @@ export interface SlideSummary {
   image?: string;
   /** The picture is the whole slide (no text drawn over it). */
   imageOnly?: boolean;
+  /** `image` is a video. */
+  video?: boolean;
 }
 
 export type Background =
@@ -105,7 +109,7 @@ export function sanitizeBackground(input: unknown): Background | null {
 
 export interface LiveState {
   rev: number;
-  plan: { id: string; name: string; items: PlanItemSummary[] } | null;
+  plan: { id: string; name: string; startTime?: string; items: PlanItemSummary[] } | null;
   live: {
     itemId: string | null;
     itemTitle: string | null;

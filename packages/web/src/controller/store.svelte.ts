@@ -82,8 +82,10 @@ class AppStore {
   haptics = $state(readNumber('hosanna.haptics', 1) === 1);
   /** Keep the screen awake on remotes. */
   stayAwake = $state(readNumber('hosanna.stayAwake', 1) === 1);
-  /** Operator screen mode: get things ready, or run the service. */
-  mode = $state<'live' | 'prepare'>('live');
+  /** Operator screen mode: plan the order of service, get slides ready, or run the service. */
+  mode = $state<'plan' | 'prepare' | 'live'>('live');
+  /** The service open in the planner (may differ from the one loaded live). */
+  plannerPlanId = $state<string | null>(null);
   /** Which list the operator's left rail shows: the service order or a kind of content to add. */
   panel = $state<SidePanelId>('service');
   /** Full-page settings on the operator screen. */

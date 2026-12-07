@@ -131,6 +131,41 @@ describe('HostServer', () => {
     output.ws.close();
   });
 
+  it('plans services: dates, start time, templates, copies and clean fields', async () => {
+    const created = await (await api('/api/plans', { method: 'POST', token: admin, body: JSON.stringify({ name: 'Sunday', date: '2026-12-13' }) })).json();
+    expect(created.date).toBe('2026-12-13');
+    const put = await api(`/api/plans/${created.id}`, {
+      method: 'PUT',
+      token: admin,
+      body: JSON.stringify({
+        ...created,
+        expectedVersion: created.version,
+        startTime: '10:00',
+        items: [
+          { id: 'a', type: 'song', title: 'A song', minutes: 6 },
+          { id: 'b', type: 'media', title: 'Bad', media: { url: 'http://x/y.png', mediaType: 'image' }, minutes: -3 },
+          { id: 'c', type: 'media', title: 'Good', media: { url: '/media/abc.png', mediaType: 'image' } },
+        ],
+      }),
+    });
+    const saved = await put.json();
+    expect(saved.expectedVersion).toBeUndefined();
+    expect(saved.startTime).toBe('10:00');
+    expect(saved.items[0].minutes).toBe(6);
+    expect(saved.items[1].media).toBeUndefined();
+    expect(saved.items[1].minutes).toBeUndefined();
+    expect(saved.items[2].media.url).toBe('/media/abc.png');
+
+    const tpl = await (await api('/api/plans', { method: 'POST', token: admin, body: JSON.stringify({ name: 'Sunday', fromTemplate: created.id, isTemplate: true }) })).json();
+    expect(tpl.isTemplate).toBe(true);
+    expect(tpl.startTime).toBe('10:00');
+    expect(tpl.items.map((i: { title: string }) => i.title)).toEqual(['A song', 'Bad', 'Good']);
+    expect(tpl.items[0].id).not.toBe('a');
+    const list = await (await api('/api/plans', { token: admin })).json();
+    expect(list.find((p: { id: string }) => p.id === tpl.id).isTemplate).toBe(true);
+    expect((await api('/api/plans', { method: 'POST', token: admin, body: JSON.stringify({ fromTemplate: 'nope' }) })).status).toBe(404);
+  });
+
   it('accepts commands over HTTP (public API)', async () => {
     const r = await api('/api/command', { method: 'POST', token: admin, body: JSON.stringify({ type: 'bible.show', reference: 'Gjoni 3:16-17', translations: ['KJV'] }) });
     expect(r.status).toBe(200);

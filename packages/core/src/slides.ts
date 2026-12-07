@@ -27,7 +27,7 @@ export interface SlideContent {
    * the finished slide (drawn whole, no text on top); `cover: true` = a
    * background filling the screen with the lines drawn over it.
    */
-  image?: { url: string; cover: boolean };
+  image?: { url: string; cover: boolean; video?: boolean };
   /** Speaker notes (preacher and operator only, never on the audience screen). */
   notes?: string;
 }
