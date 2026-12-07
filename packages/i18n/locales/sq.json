@@ -1,4 +1,6 @@
 {
+  "meta.name": "Shqip",
+  "meta.englishName": "Albanian",
   "app.name": "Hosanna Live",
   "app.tagline": "Prezantim për kishën, i drejtuar nga çdo telefon ose tablet",
   "conn.connecting": "Po lidhet…",

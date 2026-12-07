@@ -64,10 +64,11 @@
     {#if step === 1}
       <h1>{app.t('welcome.languageTitle')}</h1>
       <p class="muted lead">{app.t('welcome.languageHelp')}</p>
-      <div class="choices">
+      <div class="choices langs">
         {#each Object.entries(LOCALES) as [code, l] (code)}
-          <button class="choice" aria-pressed={app.locale === code} onclick={() => app.setLocale(code)}>
+          <button class="choice" lang={code} aria-pressed={app.locale === code} onclick={() => app.setLocale(code)}>
             <strong>{l.name}</strong>
+            {#if l.englishName !== l.name}<small class="muted">{l.englishName}</small>{/if}
           </button>
         {/each}
       </div>
@@ -147,6 +148,9 @@
   .lead { margin: -6px 0 6px; max-width: 640px; font-size: 15px; }
   .choices { display: flex; gap: 14px; flex-wrap: wrap; }
   .choice { min-width: 200px; min-height: 80px; font-size: 18px; background: var(--panel); }
+  .langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); max-width: 760px; }
+  .langs .choice { min-width: 0; min-height: 64px; flex-direction: column; gap: 2px; }
+  .langs small { font-size: 12px; font-weight: 400; }
   .choice[aria-pressed='true'], .screen[aria-pressed='true'] { border: 2px solid var(--accent); background: var(--accent-soft); }
   .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; max-width: 900px; }
   .screen { flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; min-height: 0; text-align: left; background: var(--panel); border-radius: 12px; }

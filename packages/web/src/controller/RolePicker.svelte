@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './shared/Icon.svelte';
+  import LanguageSelect from './shared/LanguageSelect.svelte';
   import { app, type View } from './store.svelte';
   import type { IconName } from './shared/Icon.svelte';
 
@@ -24,9 +25,7 @@
     {/each}
   </div>
   <div class="row foot">
-    <button class="ghost" onclick={() => app.setLocale(app.locale === 'sq' ? 'en' : 'sq')}>
-      {app.locale === 'sq' ? 'English' : 'Shqip'}
-    </button>
+    <LanguageSelect />
     <button class="ghost" onclick={() => app.setTheme(app.theme === 'dark' ? 'light' : 'dark')}>
       <Icon name={app.theme === 'dark' ? 'sun' : 'moon'} size={16} />{app.theme === 'dark' ? app.t('settings.light') : app.t('settings.dark')}
     </button>
