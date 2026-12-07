@@ -4,6 +4,7 @@
   import { app, api, type View } from './store.svelte';
   import { hint } from './shared/hint';
   import Displays from './settings/Displays.svelte';
+  import BackupSync from './settings/BackupSync.svelte';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -244,6 +245,10 @@
       {/each}
     </dl>
   </section>
+  {/if}
+
+  {#if section === 'backup' && isAdmin}
+    <BackupSync />
   {/if}
 
   {#if show('advanced') && isAdmin}

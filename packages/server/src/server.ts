@@ -37,7 +37,11 @@ import { Auth, type Principal } from './auth.js';
 import { BibleStore } from './bible.js';
 import { ConflictError, Library } from './db.js';
 import { seedLibrary } from './seed.js';
-import { installBundledBibles } from './bundled.js';
+import { bundledBibleIds, installBundledBibles } from './bundled.js';
+import { BackupManager, type RestoreResult } from './backup.js';
+import { registerBackupRoutes, type HostDialogs } from './backupRoutes.js';
+import type { LibraryParts, RecordKind } from './records.js';
+import { FolderSync } from './sync.js';
 import { PresentationStore } from './presentations.js';
 import { registerImportRoutes } from './importer.js';
 
@@ -55,6 +59,10 @@ export interface HostOptions {
   /** Seed demo content into an empty library. Default true. */
   seed?: boolean;
   logger?: boolean;
+  /** App version, written into backups. */
+  appVersion?: string;
+  /** Run automatic backups and folder sync on timers. Default true (tests turn it off). */
+  timers?: boolean;
 }
 
 /** A physical screen, as the desktop shell sees it. */
@@ -113,6 +121,11 @@ export class HostServer {
   readonly mediaDir: string;
   /** Set by the desktop shell; null when headless. */
   displayHost: DisplayHost | null = null;
+  /** Native open/save/folder dialogs, set by the desktop shell; null when headless. */
+  dialogs: HostDialogs | null = null;
+  readonly backups: BackupManager;
+  readonly sync: FolderSync;
+  readonly parts: LibraryParts;
 
   constructor(private opts: HostOptions) {
     this.library = new Library(opts.dataDir);
@@ -141,14 +154,55 @@ export class HostServer {
     );
     this.engine.subscribe((patch, state) => {
       this.broadcast({ t: 'patch', rev: patch.rev, baseRev: patch.baseRev, changes: patch.changes, serverTime: Date.now() });
-      if (patch.changes.settings) this.library.setSetting('live', state.settings);
+      if (patch.changes.settings) {
+        this.library.setSetting('live', state.settings);
+        this.sync?.nudge();
+      }
       if (patch.changes.look || patch.changes.layers) {
         this.library.setSetting('look', { look: state.look, background: state.layers.background });
+        if (patch.changes.look) this.sync?.nudge();
       }
     });
 
+    this.parts = {
+      library: this.library,
+      presentations: this.presentations,
+      bibles: this.bibles,
+      mediaDir: this.mediaDir,
+      bundledBibles: new Set(opts.resourcesDir ? bundledBibleIds(join(opts.resourcesDir, 'bibles')) : []),
+    };
+    this.backups = new BackupManager(this.parts, join(opts.dataDir, 'backups'), opts.appVersion ?? '');
+    this.sync = new FolderSync(this.parts, join(opts.dataDir, 'sync-state.json'), opts.appVersion ?? '', (kinds, settings) =>
+      this.libraryArrived(kinds, settings),
+    );
+
     this.app = Fastify({ logger: opts.logger ?? false, bodyLimit: 20 * 1024 * 1024 });
     this.routes();
+  }
+
+  /**
+   * Songs, services or settings arrived from a backup or the sync folder:
+   * refresh what is on screen and tell every open controller.
+   */
+  private libraryArrived(kinds: RecordKind[], settings: string[]): void {
+    this.engine.refresh();
+    for (const k of kinds) {
+      if (k === 'settings') this.broadcast({ t: 'library', what: 'bibles' });
+      else this.broadcast({ t: 'library', what: k });
+    }
+    if (settings.includes('look')) {
+      const v = this.library.getSetting<{ look?: Partial<Look>; background?: Background }>('look', {});
+      if (v.look) this.engine.dispatch({ type: 'look.set', look: v.look }, 'admin');
+      if (v.background) this.engine.dispatch({ type: 'background.set', background: v.background }, 'admin');
+    }
+    if (settings.includes('live')) {
+      const v = this.library.getSetting<{ languages?: string[]; maxLines?: number; translations?: string[] }>('live', {});
+      if (Array.isArray(v.languages)) this.engine.dispatch({ type: 'settings.languages', languages: v.languages }, 'admin');
+      if (typeof v.maxLines === 'number') this.engine.dispatch({ type: 'settings.maxLines', maxLines: v.maxLines }, 'admin');
+      if (Array.isArray(v.translations) && v.translations.length) {
+        this.engine.dispatch({ type: 'settings.translations', translations: v.translations }, 'admin');
+      }
+    }
   }
 
   /** Fall back to the first installed Bible when none is chosen yet. */
@@ -183,10 +237,18 @@ export class HostServer {
         c.ws.ping();
       }
     }, 15_000);
+    if (this.opts.timers !== false) {
+      this.backups.start();
+      this.sync.start();
+    }
   }
 
   async stop(): Promise<void> {
     clearInterval(this.heartbeat);
+    this.backups.stop();
+    this.sync.stop();
+    // Last sync on the way out, so home has today's changes (best effort).
+    if (this.opts.timers !== false && this.sync.settings.folder) await this.sync.run().catch(() => {});
     for (const c of this.clients) c.ws.close();
     await this.app.close();
     this.bibles.close();
@@ -232,6 +294,7 @@ export class HostServer {
   private libraryChanged(what: 'songs' | 'plans' | 'bibles' | 'presentations', ids: { songId?: string; planId?: string } = {}): void {
     this.engine.refresh(ids);
     this.broadcast({ t: 'library', what });
+    this.sync.nudge();
   }
 
   private routes(): void {
@@ -399,6 +462,17 @@ export class HostServer {
       changed: (what, ids) => this.libraryChanged(what, ids),
     });
 
+    registerBackupRoutes({
+      app,
+      parts: this.parts,
+      backups: this.backups,
+      sync: this.sync,
+      appVersion: this.opts.appVersion ?? '',
+      dialogs: () => this.dialogs,
+      require: (req, reply, roles) => this.require(req, reply, roles),
+      restored: (r: RestoreResult) => this.libraryArrived(['songs', 'plans', 'presentations', ...r.kinds], r.kinds.includes('settings') ? ['look', 'live'] : []),
+    });
+
     // ---- plans -----------------------------------------------------------
     app.get('/api/plans', async (req, reply) => {
       if (!this.require(req, reply, READ_ROLES)) return;
@@ -444,7 +518,9 @@ export class HostServer {
 
     app.delete<{ Params: { id: string } }>('/api/plans/:id', async (req, reply) => {
       if (!this.require(req, reply, EDIT_ROLES)) return;
-      return { ok: this.library.deletePlan(req.params.id) };
+      const ok = this.library.deletePlan(req.params.id);
+      if (ok) this.sync.nudge();
+      return { ok };
     });
 
     app.get<{ Params: { id: string; itemId: string } }>('/api/plans/:id/items/:itemId/slides', async (req, reply) => {
