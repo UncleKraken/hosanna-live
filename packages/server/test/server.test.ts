@@ -176,6 +176,52 @@ describe('media and look', () => {
   });
 });
 
+describe('media library', () => {
+  const auth = () => ({ authorization: `Bearer ${admin}` });
+  it('keeps names and lengths, streams byte ranges, and deletes', async () => {
+    const mp3 = Buffer.alloc(5000, 7);
+    const up = await fetch(base + '/api/media?name=' + encodeURIComponent('Walk in - Hosanna.mp3') + '&duration=184.5', {
+      method: 'POST', body: mp3, headers: { 'content-type': 'audio/mpeg', ...auth() },
+    });
+    expect(up.status).toBe(200);
+    const m = (await up.json()) as any;
+    expect(m).toMatchObject({ mediaType: 'audio', name: 'Walk in - Hosanna', duration: 184.5, size: 5000 });
+    expect(m.url).toMatch(/^\/media\/[0-9a-f]{24}\.mp3$/);
+
+    const part = await fetch(base + m.url, { headers: { range: 'bytes=100-199' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 100-199/5000');
+    expect((await part.arrayBuffer()).byteLength).toBe(100);
+    const bad = await fetch(base + m.url, { headers: { range: 'bytes=9000-' } });
+    expect(bad.status).toBe(416);
+
+    const ren = await fetch(base + '/api/media/' + m.url.slice(7), { method: 'PATCH', body: JSON.stringify({ name: 'Walk-in music' }), headers: { 'content-type': 'application/json', ...auth() } });
+    expect(((await ren.json()) as any).name).toBe('Walk-in music');
+
+    // Posters and slide pictures stay out of the library list.
+    const jpg = Buffer.from('ffd8ffe000104a464946', 'hex');
+    const poster = await fetch(base + '/api/media?use=poster', { method: 'POST', body: jpg, headers: { 'content-type': 'image/jpeg', ...auth() } });
+    expect(((await poster.json()) as any).url).toMatch(/^\/media\/poster-/);
+    const list = (await (await fetch(base + '/api/media', { headers: auth() })).json()) as any[];
+    expect(list.some((x) => x.url === m.url && x.name === 'Walk-in music')).toBe(true);
+    expect(list.some((x) => x.url.includes('poster-'))).toBe(false);
+
+    const remote = server.auth.createSessionToken('operator', 'phone');
+    const denied = await fetch(base + '/api/media/' + m.url.slice(7), { method: 'DELETE', headers: { authorization: `Bearer ${remote}` } });
+    expect(denied.status).toBe(403);
+    const del = await fetch(base + '/api/media/' + m.url.slice(7), { method: 'DELETE', headers: auth() });
+    expect(del.status).toBe(200);
+    expect((await fetch(base + m.url)).status).toBe(404);
+  });
+
+  it('refuses unknown types and file names that leave the folder', async () => {
+    const r = await fetch(base + '/api/media', { method: 'POST', body: 'x', headers: { 'content-type': 'application/x-msdownload', ...auth() } });
+    expect([400, 415]).toContain(r.status);
+    expect((await fetch(base + '/media/..%2Findex.json')).status).toBe(404);
+    expect((await fetch(base + '/media/index.json')).status).toBe(404);
+  });
+});
+
 describe('setup and displays', () => {
   it('stores first-launch progress and lets the desktop shell assign screens', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'hl-disp-'));

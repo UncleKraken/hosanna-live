@@ -4,6 +4,7 @@
  * / Companion integrations all send these same commands. Add commands freely;
  * never change the meaning of an existing one without bumping PROTOCOL_VERSION.
  */
+import type { MediaRef } from './model.js';
 import type { Background, LiveState, Look } from './state.js';
 
 export const PROTOCOL_VERSION = 1;
@@ -37,7 +38,23 @@ export type Command =
   | { type: 'settings.languages'; languages: string[] }
   | { type: 'settings.translations'; translations: string[] }
   | { type: 'settings.maxLines'; maxLines: number }
-  | { type: 'history.undo' };
+  | { type: 'history.undo' }
+  /** Show a library file now: a picture or video fills the screen; music starts playing under everything. */
+  | { type: 'media.show'; media: MediaRef; loop?: boolean }
+  | { type: 'media.play'; target: MediaTarget }
+  | { type: 'media.pause'; target: MediaTarget }
+  | { type: 'media.toggle'; target: MediaTarget }
+  /** Jump to this many seconds into the file. */
+  | { type: 'media.seek'; target: MediaTarget; position: number }
+  | { type: 'media.volume'; target: MediaTarget; volume: number }
+  | { type: 'media.loop'; target: MediaTarget; on: boolean }
+  /** Stop: music fades out over `fadeMs` (default 2 s); a video leaves the screen. */
+  | { type: 'media.stop'; target: MediaTarget; fadeMs?: number }
+  /** Pause or resume an announcement loop. */
+  | { type: 'autoadvance.pause'; on?: boolean };
+
+/** The video on screen, or the music layer. */
+export type MediaTarget = 'video' | 'audio';
 
 export type CommandType = Command['type'];
 
@@ -69,6 +86,15 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'settings.translations': OPERATE,
   'settings.maxLines': OPERATE,
   'history.undo': OPERATE,
+  'media.show': OPERATE,
+  'media.play': OPERATE,
+  'media.pause': OPERATE,
+  'media.toggle': OPERATE,
+  'media.seek': OPERATE,
+  'media.volume': OPERATE,
+  'media.loop': OPERATE,
+  'media.stop': OPERATE,
+  'autoadvance.pause': OPERATE,
 };
 
 export function canSend(role: Role, type: CommandType): boolean {
@@ -90,7 +116,7 @@ export type ServerMessage =
   | { t: 'ack'; id?: string; ok: true; rev: number }
   | { t: 'error'; id?: string; code: ErrorCode; message?: string }
   | { t: 'pong'; at: number; serverTime: number }
-  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' | 'presentations' };
+  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' | 'presentations' | 'media' };
 
 export type ErrorCode =
   | 'unauthorized'

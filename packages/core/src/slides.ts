@@ -3,7 +3,7 @@
  * sections, the chosen arrangement and the theme's lines-per-slide rule, so
  * changing theme or screen re-flows every song (design doc section 6).
  */
-import type { LangCode, Line, Presentation, Song, UUID } from './model.js';
+import type { LangCode, Line, MediaRef, Presentation, Song, UUID } from './model.js';
 import { stripChords } from './model.js';
 import { designText, MEDIA_URL_RE, type SlideDesign } from './design.js';
 
@@ -33,6 +33,13 @@ export interface SlideContent {
   notes?: string;
   /** Designed slide: drawn element by element with its own animations. */
   design?: SlideDesign;
+  /**
+   * Full-screen video. How far it has played lives in the live state's
+   * video layer (layers.video), so every screen and remote stays in step.
+   */
+  video?: { url: string; name?: string };
+  /** Music item: nothing new is drawn; the music layer (layers.audio) plays this. */
+  audio?: { url: string; name?: string };
 }
 
 export interface Slide extends SlideContent {
@@ -184,4 +191,14 @@ export function generateTextSlides(text: string, maxLines = 6, lang: LangCode = 
     });
   });
   return slides;
+}
+
+/** The one slide of a media item: a picture filling the screen, a video, or music. */
+export function generateMediaSlides(media: MediaRef | undefined, title: string): Slide[] {
+  if (!media || !MEDIA_URL_RE.test(media.url)) return [];
+  const name = media.name ?? title;
+  const base = { id: `media#${media.mediaType}`, groupIndex: 0, languages: ['und'], lines: { und: [] as string[] } };
+  if (media.mediaType === 'image') return [{ ...base, image: { url: media.url, cover: false } }];
+  if (media.mediaType === 'video') return [{ ...base, video: { url: media.url, ...(name ? { name } : {}) } }];
+  return [{ ...base, audio: { url: media.url, ...(name ? { name } : {}) } }];
 }

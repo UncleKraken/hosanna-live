@@ -34,6 +34,43 @@ export interface SlideSummary {
   imageOnly?: boolean;
   /** Designed slide (text boxes, pictures, shapes), for thumbnails. */
   design?: SlideDesign;
+  /** Full-screen video slide: the video's address (thumbnails show its first frame). */
+  video?: string;
+  /** Music item: the file's address. */
+  audio?: string;
+}
+
+/**
+ * A playing video or piece of music. The host owns it; screens compute where
+ * they should be from `position` at host time `at`, so a projector, a TV and
+ * a phone all show the same moment, and a screen that reconnects catches up.
+ */
+export interface Playback {
+  url: string;
+  name?: string;
+  playing: boolean;
+  /** Seconds into the file at host time `at`. */
+  position: number;
+  /** Host time (ms since epoch) of `position`. */
+  at: number;
+  /** Length in seconds, when known. */
+  duration?: number;
+  /** Start again at the end. */
+  loop: boolean;
+  /** 0 to 1. */
+  volume: number;
+  /** Music only: fading out, gone at this host time. */
+  stopAt?: number;
+}
+
+/** Where a playback is now, in seconds (host time `now`). */
+export function playbackPosition(p: Playback, now: number): number {
+  let pos = p.position + (p.playing ? Math.max(0, now - p.at) / 1000 : 0);
+  if (p.duration && p.duration > 0) {
+    if (p.loop) pos %= p.duration;
+    else pos = Math.min(pos, p.duration);
+  }
+  return Math.max(0, pos);
 }
 
 export type Background =
@@ -135,6 +172,8 @@ export interface LiveState {
     content: SlideContent | null;
     /** Next slide, for the stage view. */
     next: SlideContent | null;
+    /** Announcement loop: the next slide comes by itself at host time `at`. */
+    autoAdvance: { everySec: number; at: number; paused: boolean } | null;
   };
   preview: { itemId: string | null; slideIndex: number };
   layers: {
@@ -146,6 +185,10 @@ export interface LiveState {
     black: boolean;
     /** Show the church logo instead of content. */
     logo: boolean;
+    /** The full-screen video on screen now, with its play position. */
+    video: Playback | null;
+    /** Music playing under everything (walk-in music, announcements). */
+    audio: Playback | null;
   };
   settings: {
     /** Song languages to show, primary first (e.g. ["sq", "en"] for bilingual). */
@@ -167,9 +210,9 @@ export function initialState(): LiveState {
   return {
     rev: 0,
     plan: null,
-    live: { itemId: null, itemTitle: null, itemType: null, slideIndex: 0, slides: [], content: null, next: null },
+    live: { itemId: null, itemTitle: null, itemType: null, slideIndex: 0, slides: [], content: null, next: null, autoAdvance: null },
     preview: { itemId: null, slideIndex: 0 },
-    layers: { background: { kind: 'color', color: '#000000' }, contentVisible: true, message: null, black: false, logo: false },
+    layers: { background: { kind: 'color', color: '#000000' }, contentVisible: true, message: null, black: false, logo: false, video: null, audio: null },
     settings: { languages: [], translations: [], maxLines: 4 },
     look: defaultLook(),
     outputs: [],

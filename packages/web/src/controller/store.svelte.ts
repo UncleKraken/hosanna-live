@@ -95,7 +95,7 @@ class AppStore {
   seenHints = $state<string[]>(readList('hosanna.seenHints'));
   t = $derived<Translator>(createTranslator(this.locale));
   /** Bumped when the host says the library changed, so lists reload. */
-  libraryVersion = $state({ songs: 0, plans: 0, bibles: 0, presentations: 0 });
+  libraryVersion = $state({ songs: 0, plans: 0, bibles: 0, presentations: 0, media: 0 });
   /** Files dropped anywhere on the operator screen, waiting for the import panel. */
   droppedFiles = $state.raw<File[] | null>(null);
   toast = $state<string | null>(null);
