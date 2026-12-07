@@ -1,4 +1,6 @@
 {
+  "meta.name": "English",
+  "meta.englishName": "English",
   "app.name": "Hosanna Live",
   "app.tagline": "Church presentation, controlled from any phone or tablet",
   "conn.connecting": "Connecting…",
