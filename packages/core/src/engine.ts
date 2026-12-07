@@ -24,6 +24,9 @@ import {
   type Look,
   type OutputInfo,
   type SlideSummary,
+  STAGE_LAYOUTS,
+  timerElapsed,
+  type StageLayout,
 } from './state.js';
 import { formatReference, parseReference, refToString, type ScriptureRef } from './bible/reference.js';
 
@@ -82,12 +85,19 @@ export class Engine {
   /** Items shown without being in the plan (quick Bible lookup, song search). */
   private adhoc = new Map<string, PlanItem>();
   private slideCache = new Map<string, Slide[]>();
-  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices'>> = [];
+  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices' | 'stage'>> = [];
   readonly log: ShowLogEntry[] = [];
 
   constructor(
     private source: ContentSource,
-    opts: { languages?: string[]; translations?: string[]; maxLines?: number; look?: Partial<Look>; background?: Background } = {},
+    opts: {
+      languages?: string[];
+      translations?: string[];
+      maxLines?: number;
+      look?: Partial<Look>;
+      background?: Background;
+      stage?: { layout?: string; timerSec?: number; timerLabel?: string };
+    } = {},
   ) {
     this.s.settings.languages = opts.languages ?? [];
     this.s.settings.translations = opts.translations ?? [];
@@ -95,6 +105,10 @@ export class Engine {
     if (opts.look) this.s.look = sanitizeLook(opts.look);
     const bg = sanitizeBackground(opts.background);
     if (bg) this.s.layers.background = bg;
+    const st = opts.stage;
+    if (st?.layout && (STAGE_LAYOUTS as readonly string[]).includes(st.layout)) this.s.stage.layout = st.layout as StageLayout;
+    if (typeof st?.timerSec === 'number' && st.timerSec >= 0 && st.timerSec <= 24 * 3600) this.s.stage.timer.durationSec = Math.round(st.timerSec);
+    if (typeof st?.timerLabel === 'string') this.s.stage.timer.label = st.timerLabel.slice(0, 40);
   }
 
   get state(): LiveState {
@@ -360,6 +374,52 @@ export class Engine {
         else this.plan = null;
         return true;
       }
+      case 'stage.message': {
+        const text = typeof cmd.text === 'string' ? cmd.text.trim().slice(0, 200) : '';
+        s.stage.message = text ? { text, at: Date.now() } : null;
+        return true;
+      }
+      case 'stage.message.clear':
+        s.stage.message = null;
+        return true;
+      case 'stage.timer': {
+        const t = s.stage.timer;
+        const now = Date.now();
+        const action = cmd.action === 'toggle' ? (t.startedAt ? 'pause' : 'start') : cmd.action;
+        if (action === 'start') {
+          if (!t.startedAt) t.startedAt = now;
+        } else if (action === 'pause') {
+          t.elapsedMs = timerElapsed(t, now);
+          t.startedAt = null;
+        } else if (action === 'reset') {
+          t.elapsedMs = 0;
+          t.startedAt = null;
+        } else if (action === 'set') {
+          if (cmd.seconds !== undefined) {
+            const sec = Math.round(Number(cmd.seconds));
+            if (!Number.isFinite(sec) || sec < 0 || sec > 24 * 3600) return { code: 'bad-request', message: 'seconds' };
+            t.durationSec = sec;
+          }
+          if (typeof cmd.label === 'string') t.label = cmd.label.trim().slice(0, 40);
+          // Changing the length keeps the time already run: the preacher can
+          // stretch a sermon without losing the clock. Reset is its own action.
+        } else return { code: 'bad-request', message: 'action' };
+        return true;
+      }
+      case 'stage.layout':
+        if (!STAGE_LAYOUTS.includes(cmd.layout)) return { code: 'bad-request', message: 'layout' };
+        s.stage.layout = cmd.layout;
+        return true;
+      case 'stage.endsAt': {
+        if (cmd.at === null) {
+          s.stage.endsAt = null;
+          return true;
+        }
+        const at = Number(cmd.at);
+        if (!Number.isFinite(at) || Math.abs(at - Date.now()) > 24 * 3600 * 1000) return { code: 'bad-request', message: 'at' };
+        s.stage.endsAt = Math.round(at);
+        return true;
+      }
       default: {
         const unknown: never = cmd;
         return { code: 'bad-request', message: `unknown command ${(unknown as { type: string }).type}` };
@@ -492,7 +552,8 @@ export class Engine {
   }
 
   private pushHistory(state: LiveState): void {
-    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, ...rest } = state;
+    // The stage timer and messages are not part of undo: undoing a slide must never reset the sermon clock.
+    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, stage: _st, ...rest } = state;
     this.history.push(structuredClone(rest));
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }

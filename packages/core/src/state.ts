@@ -103,6 +103,56 @@ export function sanitizeBackground(input: unknown): Background | null {
   return null;
 }
 
+/** What a stage screen shows. Each screen can override it on its own. */
+export type StageLayout = 'lyrics' | 'chords' | 'slides' | 'clock';
+export const STAGE_LAYOUTS: readonly StageLayout[] = ['lyrics', 'chords', 'slides', 'clock'];
+
+/**
+ * The shared timer: one for the whole team, so the operator, the preacher's
+ * tablet and every stage screen show the same time. Count down from
+ * `durationSec`, or count up when it is 0.
+ */
+export interface StageTimer {
+  /** Optional name ("Sermon"). */
+  label: string;
+  /** Countdown length; 0 = count up (a stopwatch). */
+  durationSec: number;
+  /** Host time it was (re)started, or null while paused. */
+  startedAt: number | null;
+  /** Time already run before the last start. */
+  elapsedMs: number;
+}
+
+/** Elapsed ms of a timer at host time `now`. */
+export function timerElapsed(t: StageTimer, now: number): number {
+  return t.elapsedMs + (t.startedAt ? Math.max(0, now - t.startedAt) : 0);
+}
+
+/** Remaining ms of a countdown timer (negative once over), or elapsed for a stopwatch. */
+export function timerValue(t: StageTimer, now: number): number {
+  const e = timerElapsed(t, now);
+  return t.durationSec > 0 ? t.durationSec * 1000 - e : e;
+}
+
+export interface StageState {
+  /** Private note from the operator to the band and preacher; never on the audience screen. */
+  message: { text: string; at: number } | null;
+  timer: StageTimer;
+  /** Layout for stage screens that follow the operator. */
+  layout: StageLayout;
+  /** Host time the service (or the preacher's slot) should end, if set. */
+  endsAt: number | null;
+}
+
+export function initialStage(): StageState {
+  return {
+    message: null,
+    timer: { label: '', durationSec: 0, startedAt: null, elapsedMs: 0 },
+    layout: 'lyrics',
+    endsAt: null,
+  };
+}
+
 export interface LiveState {
   rev: number;
   plan: { id: string; name: string; items: PlanItemSummary[] } | null;
@@ -137,6 +187,8 @@ export interface LiveState {
     maxLines: number;
   };
   look: Look;
+  /** Stage screens: messages to the team, the shared timer, layout. */
+  stage: StageState;
   outputs: OutputInfo[];
   /** Phones, tablets and computers connected as controllers. */
   devices: number;
@@ -153,6 +205,7 @@ export function initialState(): LiveState {
     layers: { background: { kind: 'color', color: '#000000' }, contentVisible: true, message: null, black: false, logo: false },
     settings: { languages: [], translations: [], maxLines: 4 },
     look: defaultLook(),
+    stage: initialStage(),
     outputs: [],
     devices: 0,
     hostTime: Date.now(),

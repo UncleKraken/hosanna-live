@@ -4,6 +4,7 @@
   import { app, api, type View } from './store.svelte';
   import { hint } from './shared/hint';
   import Displays from './settings/Displays.svelte';
+  import StageSettings from './settings/StageSettings.svelte';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -148,6 +149,9 @@
 
   {#if show('screens') && isAdmin}
     <Displays />
+  {/if}
+  {#if show('screens') && canOperate}
+    <StageSettings {base} />
   {/if}
 
   {#if canOperate && show('slides')}

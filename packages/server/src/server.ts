@@ -32,6 +32,7 @@ import {
   type Background,
   type Look,
   type Presentation,
+  type StageLayout,
 } from '@hosanna/core';
 import { Auth, type Principal } from './auth.js';
 import { BibleStore } from './bible.js';
@@ -67,6 +68,9 @@ export interface DisplayInfo {
 }
 
 export type OutputRole = 'audience' | 'stage';
+
+/** Stage preferences kept between restarts (not the running timer or messages). */
+type StageSaved = { layout?: StageLayout; timerSec?: number; timerLabel?: string };
 
 /**
  * Lets the desktop shell (Electron) offer its screens to the Settings page.
@@ -137,13 +141,17 @@ export class HostServer {
         getPassage: (ref, translations) => this.bibles.getPassage(ref, this.defaultTranslations(translations)),
         getPresentation: (id) => this.presentations.get(id),
       },
-      { ...settings, look: saved.look, background: saved.background },
+      { ...settings, look: saved.look, background: saved.background, stage: this.library.getSetting<StageSaved>('stage', {}) },
     );
     this.engine.subscribe((patch, state) => {
       this.broadcast({ t: 'patch', rev: patch.rev, baseRev: patch.baseRev, changes: patch.changes, serverTime: Date.now() });
       if (patch.changes.settings) this.library.setSetting('live', state.settings);
       if (patch.changes.look || patch.changes.layers) {
         this.library.setSetting('look', { look: state.look, background: state.layers.background });
+      }
+      if (patch.changes.stage) {
+        const { layout, timer } = state.stage;
+        this.library.setSetting('stage', { layout, timerSec: timer.durationSec, timerLabel: timer.label });
       }
     });
 

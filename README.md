@@ -15,6 +15,9 @@
 - **Touch friendly everywhere**, the church computer included: on a touch screen every control grows to a fingertip size (44 px or more), and long-press shows the hint instead of clicking.
 - **Full Settings page** with search: language and appearance, screens and outputs (choose the audience and stage screen, identify screens, single-screen mode), connected devices, keyboard and clicker shortcuts, and advanced options.
 - **Two modes on the church computer, like PowerPoint.** *Prepare* is where you build the service and the look: songs, Bible passages, text slides, countdowns, fonts, colours, backgrounds (colours, gradients, your own images and videos) and animations. Nothing you do there touches the screen until you press **Show now** or **Use this look on screen**. *Live* shows big slide thumbnails coloured by song part, a large *On screen now* and *Next*, and only the buttons you need during a service (Clear text, Logo, Black).
+- **Stage screens for the band.** A screen only the band, singers and preacher see (a monitor on the stage, a TV, or any tablet or phone at `/stage`). Four layouts: **Lyrics** (what is on screen now, very big, and the next part), **Chords** (chords above the words, with its own transpose), **Slides** (the real slide now and next, with speaker notes) and **Clock & timers** (for the preacher). A top bar always shows the song part, the clock, the shared timer, any countdown and how long until the service ends, and warns when the church screen is black. The operator chooses the default layout in Settings › Screens; each screen can pick its own from a hidden options button or a link like `/stage?layout=chords&size=1.3`.
+- **Talk to the band without the church seeing.** Send a private message to the stage screens and team tablets ("Repeat the chorus", "Please wrap up", or your own words) with one tap; it blinks so they notice. The church screen still has its own message bar for announcements.
+- **One shared timer.** Start a sermon countdown from the operator screen or the preacher's tablet, and every stage screen shows the same time, turning amber near the end and red when over. Set when the service should end to show the time left.
 - **The worship team runs it from their tablets.** When a phone or tablet connects, it asks how it will be used:
   - **Singer:** big lyrics (with the second language), the next part, and a clock. Singers follow along and cannot change slides by accident.
   - **Musician:** the lyrics with chords above the words, **transpose and capo** (chords are re-spelled correctly), chords on/off, the next part and what is coming up.
@@ -50,7 +53,7 @@
 - **Bible by typing a reference** in English or Albanian: `jn 3 16`, `John 3:16-18`, `Gjoni 3:16`, `rom 8:28`, `1 kor 13`. The King James Version is included.
 - **Live controls:** next/back (also arrow keys, space and presentation clickers), 1–9 to jump to a song part, black screen, clear text, logo, undo, and emergency or nursery messages over any slide.
 - **Countdowns** ("Service starts in 4:59") that keep time on every screen, and adjustable lines of lyrics per slide.
-- **Screens:** one screen (press F5 to show the output full screen and control from your phone), two screens (output goes to the projector automatically), or more (audience + stage). Any TV or second computer can show `/output/main`; OBS can use `/output/lower-third` with a transparent background; musicians can open `/stage` on a tablet (current and next lines, clock).
+- **Screens:** one screen (press F5 to show the output full screen and control from your phone), two screens (output goes to the projector automatically), or more (audience + stage). Any TV or second computer can show `/output/main`; OBS can use `/output/lower-third` with a transparent background; the band can open `/stage` on any tablet or TV (lyrics, chords, slides or clock layouts).
 - **Fast search** by title, songbook number or any line of lyrics, ignoring ë/e and ç/c.
 - **English and Albanian interface** from day one. Every word comes from a translation file, so new languages need no code.
 - **Fully offline.** Internet is never needed during a service.
@@ -127,13 +130,13 @@ curl -X POST http://CHURCH-PC:7070/api/command \
   -d '{"type":"slide.next"}'
 ```
 
-Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`, `song.show`, `presentation.show`, `countdown.show`, `look.set`, `background.set`, `output.black`, `output.logo`, `layer.clear`, `message.show`, `history.undo`. See [`packages/core/src/protocol.ts`](packages/core/src/protocol.ts).
+Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`, `song.show`, `presentation.show`, `countdown.show`, `look.set`, `background.set`, `output.black`, `output.logo`, `layer.clear`, `message.show`, `history.undo`, and for stage screens `stage.message`, `stage.timer`, `stage.layout`, `stage.endsAt`. See [`packages/core/src/protocol.ts`](packages/core/src/protocol.ts).
 
 ## Roadmap
 
 - **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings and the richer team views,, including import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
 - **Next:** announcement loops, automatic backups, the Albanian Bible (Kristoforidhi), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
-- **Later:** stage-screen layouts, output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
+- **Later:** output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 
 ## Contributing
 
