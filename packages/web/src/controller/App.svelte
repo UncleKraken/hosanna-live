@@ -42,6 +42,7 @@
       if (operator) {
         map.c = () => app.send({ type: 'layer.clear', layer: 'content' });
         map.l = () => app.send({ type: 'output.logo' });
+        map.s = () => app.live && app.send({ type: 'stream.set', stream: { visible: !app.live.stream.visible } });
         map.Escape = () => app.send({ type: 'layer.clear', layer: 'all' });
       }
       if (/^[1-9]$/.test(e.key)) {

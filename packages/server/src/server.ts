@@ -31,6 +31,7 @@ import {
   type Song,
   type Background,
   type Look,
+  type StreamLook,
   type Presentation,
 } from '@hosanna/core';
 import { Auth, type Principal } from './auth.js';
@@ -137,11 +138,12 @@ export class HostServer {
         getPassage: (ref, translations) => this.bibles.getPassage(ref, this.defaultTranslations(translations)),
         getPresentation: (id) => this.presentations.get(id),
       },
-      { ...settings, look: saved.look, background: saved.background },
+      { ...settings, look: saved.look, background: saved.background, stream: this.library.getSetting<Partial<StreamLook>>('stream', {}) },
     );
     this.engine.subscribe((patch, state) => {
       this.broadcast({ t: 'patch', rev: patch.rev, baseRev: patch.baseRev, changes: patch.changes, serverTime: Date.now() });
       if (patch.changes.settings) this.library.setSetting('live', state.settings);
+      if (patch.changes.stream) this.library.setSetting('stream', state.stream);
       if (patch.changes.look || patch.changes.layers) {
         this.library.setSetting('look', { look: state.look, background: state.layers.background });
       }
