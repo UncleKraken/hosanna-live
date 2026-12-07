@@ -95,6 +95,7 @@
       {#if layers?.black}<span class="flag">{app.t('live.black')}</span>{/if}
       {#if layers?.logo}<span class="flag neutral">{app.t('live.logo')}</span>{/if}
       {#if layers && !layers.contentVisible}<span class="flag neutral">{app.t('live.textHidden')}</span>{/if}
+      {#if app.live && !app.live.stream.visible}<button class="flag neutral link" onclick={() => app.send({ type: 'stream.set', stream: { visible: true } })} use:hint={{ text: app.t('stream.flagHint'), key: 'S' }}>{app.t('stream.hiddenFlag')}</button>{/if}
       {#if live?.itemId && current}<span class="pos muted">{current.label} · {live.slideIndex + 1}/{live.slides.length}</span>{/if}
     </div>
     <SlideView layers kind="live" label={app.t('live.onScreen')} />
@@ -167,6 +168,7 @@
   .grow { flex: 1; min-width: 0; }
   .flag { background: var(--live); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 700; }
   .flag.neutral { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+  .flag.link { min-height: 0; height: auto; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; padding: 1px 6px; border-radius: 4px; }
   .side-col :global(.slide-view) { border-radius: 6px; border-width: 2px; }
   .next-wrap { width: 62%; }
   .end { aspect-ratio: 16 / 9; width: 62%; border: 1px dashed var(--line-2); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
