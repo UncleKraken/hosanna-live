@@ -82,7 +82,14 @@ Your songs and settings are kept in `~/Library/Application Support/Hosanna Live`
 
 ### Updating
 
-Download the new version and install it over the old one. Your songs, Bibles and settings are kept.
+Hosanna Live updates itself. A few seconds after it starts (and every few hours while it runs) it checks GitHub for a new version. If there is one, it downloads it quietly in the background and installs it **the next time you close the app**. It never restarts on its own, so an update can never interrupt a service. To update straight away, choose **Help → Restart to update**. **Help → Check for updates…** checks by hand. No internet at church is fine: it simply checks again later.
+
+- **Windows (installed version):** fully automatic. Windows asks for administrator permission once when the update installs, because the app is installed for all users.
+- **Windows portable and Mac (until the app is signed):** the app tells you when a new version is out and opens the download page. Install it over the old one. On the Mac, drag it into Applications again. macOS only lets an app replace itself when it is signed with an Apple Developer ID; once the signing secrets below are added, Mac updates become automatic too.
+- Only full releases are offered, never test versions (tags like `v0.4.0-beta.1`).
+- To turn off update checks, untick **Help → Download updates automatically**.
+
+Your songs, Bibles and settings are always kept.
 
 ## Quick start (development)
 
@@ -113,7 +120,7 @@ npm test
 
 Installers are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) on real Windows and macOS machines:
 
-- **Make a release:** push a version tag, for example `git tag v0.3.0 && git push origin v0.3.0` (or create a Release with a new `v…` tag on GitHub). The workflow builds the Windows setup, the Windows portable app and the macOS universal `.dmg`, and attaches them with a `SHA256SUMS.txt` to the GitHub Release for that tag. The version number in the apps comes from the tag. Tags with a dash, like `v0.3.0-beta.1`, become pre-releases.
+- **Make a release:** push a version tag, for example `git tag v0.3.0 && git push origin v0.3.0` (or create a Release with a new `v…` tag on GitHub). The workflow builds the Windows setup, the Windows portable app and the macOS universal `.dmg`, and attaches them with a `SHA256SUMS.txt` to the GitHub Release for that tag, together with the update files (`latest.yml`, `latest-mac.yml`, `.blockmap`, the Mac `.zip`) that installed copies use to update themselves. Do not delete those from a release. The version number in the apps comes from the tag. Tags with a dash, like `v0.3.0-beta.1`, become pre-releases.
 - **Test build without a release:** **Actions → Build desktop apps → Run workflow**, then download the files under *Artifacts* on the finished run.
 
 To build on your own computer: `npm install`, then `npm run build` and `npm run dist:win -w @hosanna/desktop` on Windows or `npm run dist:mac -w @hosanna/desktop` on a Mac. Files appear in `apps/desktop/release/`. Packaging settings are in [`apps/desktop/electron-builder.config.cjs`](apps/desktop/electron-builder.config.cjs).
@@ -136,7 +143,7 @@ Unsigned builds work, but people see the one-time warnings described under [Inst
 | `APPLE_APP_SPECIFIC_PASSWORD` | The app-specific password |
 | `APPLE_TEAM_ID` | Your 10-character Team ID (developer.apple.com → Membership) |
 
-With these the `.dmg` is signed and notarized, and Macs open it with no warning.
+With these the `.dmg` is signed and notarized, Macs open it with no warning, and Mac copies update themselves automatically.
 
 **Windows: a code-signing certificate.** Since 2023, new certificates must live on a hardware token or a cloud signing service, so they cannot simply be stored as a file in GitHub. The practical options are:
 

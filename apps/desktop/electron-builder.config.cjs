@@ -23,7 +23,12 @@ module.exports = {
     { from: '../../packages/web/dist', to: 'web' },
     { from: '../../resources', to: 'resources' },
   ],
-  publish: null, // GitHub Actions uploads the files to the release itself.
+  // Where the installed app looks for updates (Help › Check for updates).
+  // electron-builder only writes the update files here (latest.yml,
+  // latest-mac.yml); GitHub Actions uploads them to the Release.
+  publish: { provider: 'github', owner: 'UncleKraken', repo: 'hosanna-live', releaseType: 'release' },
+  // macOS only lets a signed app replace itself; the app reads this flag.
+  extraMetadata: { macAutoUpdate: macSigned },
 
   win: {
     target: [
@@ -48,7 +53,11 @@ module.exports = {
 
   mac: {
     category: 'public.app-category.productivity',
-    target: [{ target: 'dmg', arch: ['universal'] }],
+    // The .dmg is for people; the .zip is what auto-update downloads.
+    target: [
+      { target: 'dmg', arch: ['universal'] },
+      { target: 'zip', arch: ['universal'] },
+    ],
     artifactName: 'Hosanna-Live-${version}-mac.${ext}',
     identity: macSigned ? undefined : '-',
     hardenedRuntime: true,

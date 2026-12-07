@@ -103,9 +103,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: hosanna-live-${{ matrix.name }}
+          # .yml, .blockmap and the Mac .zip are what installed apps use to update themselves.
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
           if-no-files-found: error
 
   release:
@@ -139,5 +143,7 @@ jobs:
             | Windows (no install, e.g. a USB stick) | `Hosanna-Live-Portable-*.exe` |
             | Mac (Intel and Apple Silicon, macOS 12+) | `Hosanna-Live-*-mac.dmg` |
 
+            Already installed? The app updates itself (Help › Check for updates).
+            The `.zip`, `.blockmap` and `latest*.yml` files are for those automatic updates.
             Phones and tablets need nothing: open the address shown in the app.
             First-time install help: see the [README](https://github.com/${{ github.repository }}#install).

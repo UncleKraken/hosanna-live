@@ -13,6 +13,7 @@
 import { app, BrowserWindow, dialog, Menu, powerSaveBlocker, screen, shell, type Display, type MenuItemConstructorOptions } from 'electron';
 import { join } from 'node:path';
 import { HostServer } from '@hosanna/server';
+import { canSelfUpdate, check, initUpdater, restartToUpdate, setUpdatesEnabled, updatesEnabled, updateState, RELEASES_URL } from './updater';
 
 type OutputRole = 'audience' | 'stage';
 /** "auto", "off", "window" or a display id. */
@@ -73,6 +74,11 @@ async function start() {
 
   openOperator();
   applyOutputs();
+  initUpdater({
+    getEnabled: () => server.library.getSetting('autoUpdate', true),
+    setEnabled: (on) => server.library.setSetting('autoUpdate', on),
+    onChange: buildMenu,
+  });
   buildMenu();
 
   screen.on('display-added', () => applyOutputs());
@@ -248,10 +254,27 @@ function buildMenu() {
     { role: 'windowMenu' },
     {
       role: 'help',
-      submenu: [{ label: 'Hosanna Live on GitHub', click: () => shell.openExternal('https://github.com/UncleKraken/hosanna-live') }],
+      submenu: [...updateMenu(), { type: 'separator' }, { label: 'Hosanna Live on GitHub', click: () => shell.openExternal('https://github.com/UncleKraken/hosanna-live') }],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function updateMenu(): MenuItemConstructorOptions[] {
+  const st = updateState();
+  const items: MenuItemConstructorOptions[] = [];
+  if (st.kind === 'ready') items.push({ label: `Restart to update to ${st.version}`, click: restartToUpdate });
+  else if (st.kind === 'downloading') items.push({ label: `Downloading version ${st.version}… ${st.percent}%`, enabled: false });
+  else if (st.kind === 'available') items.push({ label: `Download version ${st.version}…`, click: () => shell.openExternal(RELEASES_URL) });
+  else items.push({ label: st.kind === 'checking' ? 'Checking for updates…' : 'Check for updates…', enabled: st.kind !== 'checking', click: () => check(true) });
+  items.push({
+    label: canSelfUpdate() ? 'Download updates automatically' : 'Tell me about new versions',
+    type: 'checkbox',
+    checked: updatesEnabled(),
+    click: (item) => setUpdatesEnabled(item.checked),
+  });
+  items.push({ label: `Version ${app.getVersion()}`, enabled: false });
+  return items;
 }
 
 app.on('window-all-closed', () => app.quit());
