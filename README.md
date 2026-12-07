@@ -54,6 +54,12 @@
 - **Fast search** by title, songbook number or any line of lyrics, ignoring ë/e and ç/c.
 - **English and Albanian interface** from day one. Every word comes from a translation file, so new languages need no code.
 - **Fully offline.** Internet is never needed during a service.
+- **Backup and sync: the same library at church and at home.** In *Settings › Backup and sync*:
+  - **Sync between computers** through a folder that Google Drive, OneDrive, Dropbox or iCloud already keeps in step (Hosanna Live finds those folders and offers them with one click; no account or server of ours is needed). Songs, services, presentations, pictures, Bibles you added and shared settings (looks, languages) travel; screen choices stay on each computer. Each item is its own small file, so the cloud copies only what changed. Edits and deletions carry across; when the same song was changed on both computers before they synced, the newer edit wins and the older one is kept as a copy titled with its date, so no work is lost. If a sync would delete much of the library at once (a cloud folder that is not fully downloaded, say), it stops and asks. It syncs every minute, shortly after each change and when the app closes, and lists every computer using the library.
+  - **One backup file** (`.hosanna`) with the whole library, to save on a USB stick or download from a browser. Restore by *adding* to the library (the newer copy of each item wins) or *replacing* it; the current library is always saved first, so a restore can be undone.
+  - **Automatic backups** every 6 hours, day or week, only when something changed, keeping the last 5 to 50 (videos left out to save space), in the app's folder or any folder you choose.
+
+  ![Settings › Backup and sync: synced through Google Drive with two computers, a change kept from both sides](docs/screenshots/backup-sync.jpg)
 
 | Start a service | Musician on a tablet | Settings |
 | --- | --- | --- |

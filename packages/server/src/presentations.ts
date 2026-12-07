@@ -69,6 +69,23 @@ export class PresentationStore {
     return saved;
   }
 
+  /** Ids of every stored presentation. */
+  ids(): string[] {
+    return readdirSync(this.dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => f.slice(0, -5))
+      .filter((id) => ID_RE.test(id));
+  }
+
+  /** Store exactly as given (version and dates kept), for restore and sync. */
+  putRaw(p: Presentation): void {
+    if (!ID_RE.test(p.id)) throw new Error('bad presentation id');
+    const tmp = `${this.file(p.id)}.tmp`;
+    writeFileSync(tmp, JSON.stringify(p));
+    renameSync(tmp, this.file(p.id));
+    this.cache.set(p.id, p);
+  }
+
   delete(id: string): boolean {
     if (!ID_RE.test(id) || !existsSync(this.file(id))) return false;
     unlinkSync(this.file(id));
