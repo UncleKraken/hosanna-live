@@ -288,7 +288,7 @@
   .empty-lib { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 10px; color: var(--muted); text-align: center; }
   .empty-lib p { margin: 0; font-size: 13px; }
   .small { font-size: 12.5px; margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
   .mcard { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .thumb { position: relative; padding: 0; aspect-ratio: 16 / 9; width: 100%; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: #000; min-height: 0 !important; }
   .mcard.sel .thumb { border-color: var(--accent); }

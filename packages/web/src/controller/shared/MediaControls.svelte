@@ -86,7 +86,7 @@
               <Icon name={p.volume > 0 ? 'volume' : 'mute'} size={17} />
             </button>
           {/if}
-          <span class="grow"></span>
+          {#if compact}<span class="grow"></span>{/if}
           <button class="stop" onclick={() => send({ type: 'media.stop', target })} use:hint={app.t(target === 'video' ? 'media.stopVideoHint' : 'media.fadeOutHint')}>
             <Icon name="stop" size={15} />{fading ? app.t('media.fading') : app.t(target === 'video' ? 'media.stop' : 'media.fadeOut')}
           </button>
@@ -110,9 +110,9 @@
   .buttons button.play { background: var(--accent); border-color: var(--accent); color: var(--accent-text, #fff); min-width: 46px; }
   .buttons button.on { background: var(--panel-2); border-color: var(--accent); color: var(--accent); }
   .buttons .stop { gap: 6px; font-size: 12.5px; white-space: nowrap; flex: none; }
-  .vol { display: flex; align-items: center; gap: 2px; }
+  .vol { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; }
   .vol button { border: 0; min-width: 30px; padding: 0 4px; }
-  .vol input { width: 80px; accent-color: var(--accent); }
+  .vol input { width: 100%; min-width: 40px; max-width: 110px; accent-color: var(--accent); }
   .grow { flex: 1; }
   .compact .row { padding: 10px 12px; }
   .compact .buttons button { min-height: 44px; min-width: 48px; }
