@@ -323,6 +323,7 @@ export function registerOnlineRoutes(ctx: OnlineContext): OnlineSongs {
       ows: { enabled: s.ows.enabled },
       lrclib: { enabled: s.lrclib.enabled },
       info: online.info(),
+      canBrowse: !!ctx.openBrowser?.(),
     };
   });
 

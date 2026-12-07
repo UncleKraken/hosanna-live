@@ -10,8 +10,10 @@
  *  - two screens: audience full screen on the second display automatically.
  *  - three+:      audience and stage, each remembered by display.
  */
-import { app, BrowserWindow, dialog, Menu, powerSaveBlocker, screen, shell, type Display, type MenuItemConstructorOptions } from 'electron';
-import { join } from 'node:path';
+import { app, BrowserWindow, dialog, Menu, Notification, powerSaveBlocker, screen, session, shell, type Display, type MenuItemConstructorOptions } from 'electron';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { HostServer } from '@hosanna/server';
 
 type OutputRole = 'audience' | 'stage';
@@ -31,6 +33,7 @@ let assignments: Record<OutputRole, Assignment> = { audience: 'auto', stage: 'of
 let sleepBlocker: number | null = null;
 /** Single-screen mode: audience output temporarily covers the operator's screen. */
 let singleScreenOutput = false;
+let songBrowser: BrowserWindow | null = null;
 
 // Stable data folder name on every OS (%APPDATA%\Hosanna Live, ~/Library/Application Support/Hosanna Live).
 app.setName('Hosanna Live');
@@ -88,6 +91,9 @@ async function start() {
     toggleSingleScreen,
   };
 
+  server.songBrowser = openSongBrowser;
+  setupSongDownloads();
+
   openOperator();
   applyOutputs();
   buildMenu();
@@ -124,6 +130,68 @@ function openOperator() {
   operator.on('closed', () => {
     operator = null;
     app.quit();
+  });
+}
+
+/**
+ * Song browser: a normal browser window for song sites (Worship Together,
+ * Adhurojmë së Bashku). The person browses and downloads as usual; song files
+ * they download (ChordPro, SongSelect, OpenLyrics...) go straight into the
+ * library. Its own session keeps the site's sign-in between uses.
+ */
+const SONG_PARTITION = 'persist:song-sites';
+const SONG_FILES = /\.(?:cho|chordpro|chopro|crd|pro|usr|txt|xml|sng)$/i;
+
+function openSongBrowser(url: string) {
+  if (songBrowser && !songBrowser.isDestroyed()) {
+    songBrowser.loadURL(url);
+    songBrowser.focus();
+    return;
+  }
+  songBrowser = new BrowserWindow({
+    width: 1100,
+    height: 800,
+    title: 'Hosanna Live – Find songs',
+    parent: operator ?? undefined,
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, sandbox: true, partition: SONG_PARTITION },
+  });
+  songBrowser.loadURL(url);
+  // Links that open new windows stay in this window (sign-in pop-ups included).
+  songBrowser.webContents.setWindowOpenHandler(({ url: next }) => {
+    if (/^https:\/\//.test(next)) songBrowser?.loadURL(next);
+    return { action: 'deny' };
+  });
+  songBrowser.on('closed', () => (songBrowser = null));
+}
+
+function setupSongDownloads() {
+  const ses = session.fromPartition(SONG_PARTITION);
+  ses.on('will-download', (_e, item) => {
+    const name = basename(item.getFilename() || 'song.txt');
+    if (!SONG_FILES.test(name) || item.getTotalBytes() > 5 * 1024 * 1024) return; // other files: normal save dialog
+    const dir = mkdtempSync(join(tmpdir(), 'hosanna-song-'));
+    const path = join(dir, name);
+    item.setSavePath(path);
+    item.once('done', async (_ev, state) => {
+      try {
+        if (state !== 'completed') return;
+        const songs = await server.importDownloadedSong(name, new Uint8Array(readFileSync(path)));
+        const added = songs.filter((s) => !s.existing).map((s) => s.title);
+        const had = songs.filter((s) => s.existing).map((s) => s.title);
+        const body = added.length
+          ? `Added to your songs: ${added.join(', ')}`
+          : had.length
+            ? `Already in your songs: ${had.join(', ')}`
+            : `No song found in ${name}`;
+        if (Notification.isSupported()) new Notification({ title: 'Hosanna Live', body }).show();
+        else if (songBrowser) dialog.showMessageBox(songBrowser, { message: body });
+      } catch (err) {
+        dialog.showErrorBox('Hosanna Live', `Could not import ${name}: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   });
 }
 
@@ -285,6 +353,13 @@ function buildMenu() {
       submenu: [
         { label: `Phones: ${server.urls[0] ?? base()}`, enabled: false },
         { label: 'PIN and QR code: Settings tab', enabled: false },
+      ],
+    },
+    {
+      label: 'Songs',
+      submenu: [
+        { label: 'Find songs on Worship Together', click: () => openSongBrowser('https://www.worshiptogether.com/songs/') },
+        { label: 'Open Adhurojmë së Bashku', click: () => openSongBrowser('https://unclekraken.github.io/-Adhurojm-Se-Bashku/') },
       ],
     },
     { role: 'viewMenu' },
