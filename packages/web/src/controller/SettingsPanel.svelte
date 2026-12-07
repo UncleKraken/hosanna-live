@@ -4,6 +4,7 @@
   import { app, api, type View } from './store.svelte';
   import { hint } from './shared/hint';
   import Displays from './settings/Displays.svelte';
+  import OnlineSongs from './settings/OnlineSongs.svelte';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -233,6 +234,8 @@
     </ul>
   </section>
   {/if}
+
+  {#if show('online') && canOperate}<OnlineSongs admin={isAdmin} />{/if}
 
   {#if show('keyboard')}
   <section class="card">

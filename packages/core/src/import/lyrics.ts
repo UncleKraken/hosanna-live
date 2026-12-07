@@ -61,10 +61,10 @@ export interface Label {
 // Section label words per language. Albanian forms include definite and
 // indefinite variants. Order matters: longer / more specific words first.
 const LABEL_WORDS: Array<[SectionKind, string[]]> = [
-  ['prechorus', ['pre chorus', 'prechorus', 'pre refren', 'para refren', 'pararefren', 'prerefren', 'parakorus']],
-  ['chorus', ['chorus', 'refrain', 'refreni', 'refren', 'korusi', 'korus', 'kori', 'kor', 'ref', 'ch', 'c']],
-  ['verse', ['verse', 'vers', 'strofa', 'strofe', 'strofi', 'vargu', 'v']],
-  ['bridge', ['bridge', 'ura', 'kalimi', 'b']],
+  ['prechorus', ['pre chorus', 'prechorus', 'pre refren', 'para refren', 'pararefren', 'prerefren', 'parakorus', 'pre coro', 'precoro', 'pre refrao', 'prerefrao']],
+  ['chorus', ['chorus', 'refrain', 'refreni', 'refren', 'korusi', 'korus', 'kori', 'kor', 'ref', 'coro', 'estribillo', 'refrao', 'ch', 'c']],
+  ['verse', ['verse', 'verso', 'vers', 'estrofa', 'strofa', 'strofe', 'strofi', 'vargu', 'v']],
+  ['bridge', ['bridge', 'puente', 'ponte', 'ura', 'kalimi', 'b']],
   ['tag', ['tag']],
   ['intro', ['intro', 'hyrje', 'hyrja']],
   ['outro', ['outro']],
