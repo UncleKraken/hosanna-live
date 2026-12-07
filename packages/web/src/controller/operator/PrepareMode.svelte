@@ -13,7 +13,7 @@
   import SongEditor from './SongEditor.svelte';
   import SlideEditor from './editor/SlideEditor.svelte';
   import { hint } from '../shared/hint';
-  import { newElement, newId, type Plan, type Presentation, type PresentationSlide, type SlideDesign } from '@hosanna/core';
+  import { newElement, newId, type Plan, type PlanItem, type Presentation, type PresentationSlide, type SlideDesign } from '@hosanna/core';
   import { colorFor } from '../shared/sections';
   import { defaultLook } from '@hosanna/core';
 
@@ -122,6 +122,25 @@
     }
   }
 
+  /** Change one setting of the selected service item (loop timing, what a video does at its end). */
+  async function setItem(change: Partial<Pick<PlanItem, 'loopSec' | 'videoEnd'>>) {
+    const pid = plan?.id;
+    const id = selectedId;
+    if (!pid || !id) return;
+    try {
+      const p = await api<Plan>(`/api/plans/${pid}`);
+      const target = p.items.find((i) => i.id === id);
+      if (!target) return;
+      Object.assign(target, change);
+      if (change.loopSec === 0) delete target.loopSec;
+      await api(`/api/plans/${pid}`, { method: 'PUT', body: JSON.stringify({ ...p, expectedVersion: p.version }) });
+    } catch {
+      app.notify(app.t('common.error'));
+    }
+  }
+  const loopable = $derived(!!item && ['presentation', 'announcement', 'custom', 'scripture'].includes(item.type) && slides.length > 1);
+  const playable = $derived(item?.type === 'media' && (item.mediaType === 'video' || item.mediaType === 'audio'));
+
   const sampleText = $derived(content ? (content.lines[content.languages[0] ?? ''] ?? []).join('\n') : '');
   const primary = (s: Slide) => s.lines[s.languages[0] ?? ''] ?? [];
 </script>
@@ -158,6 +177,25 @@
         {#if (item.type === 'custom' || item.type === 'announcement') && slides.length}
           <button onclick={designText} use:hint={app.t('editor.tip.designText')}><Icon name="edit" size={16} />{app.t('editor.designSlides')}</button>
         {/if}
+        {#if loopable}
+          <label class="opt" use:hint={app.t('media.autoHint')}>
+            <Icon name="loop" size={15} />
+            <select value={item.loopSec ?? 0} onchange={(e) => setItem({ loopSec: Number((e.target as HTMLSelectElement).value) })} aria-label={app.t('media.autoLabel')}>
+              <option value={0}>{app.t('media.autoOff')}</option>
+              {#each [5, 8, 10, 15, 20, 30, 60] as sec (sec)}<option value={sec}>{app.t('media.autoEvery', { count: sec })}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if playable}
+          <label class="opt" use:hint={app.t('media.endHint')}>
+            <span class="opt-l">{app.t('media.whenEnds')}</span>
+            <select value={item.videoEnd ?? 'stop'} onchange={(e) => setItem({ videoEnd: (e.target as HTMLSelectElement).value as PlanItem['videoEnd'] })} aria-label={app.t('media.whenEnds')}>
+              <option value="stop">{app.t('media.endStop')}</option>
+              <option value="loop">{app.t('media.endLoop')}</option>
+              <option value="next">{app.t('media.endNext')}</option>
+            </select>
+          </label>
+        {/if}
         <button class="primary" onclick={() => app.send({ type: 'item.go', itemId: item.id, slide: slideIndex })} use:hint={app.t('prepare.showNowHint')}><Icon name="play" size={15} />{app.t('prepare.showNow')}</button>
       </div>
 
@@ -179,6 +217,8 @@
             live={app.live?.live.itemId === item.id && app.live.live.slideIndex === i}
             countdownSec={s.countdown?.seconds}
             image={s.image?.url}
+            video={s.video?.url}
+            audio={!!s.audio}
             design={s.design}
             imageOnly={s.image ? !s.image.cover : false}
             {look}
@@ -209,6 +249,9 @@
   .right { background: var(--bg-2); border-left: 1px solid var(--line); padding: 16px 16px 0; }
   .toolbar { display: flex; align-items: center; gap: 10px; }
   .t-title { flex: 1; min-width: 0; }
+  .opt { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12.5px; }
+  .opt select { width: auto; min-height: 36px; padding: 4px 8px; font-size: 13px; }
+  .opt-l { white-space: nowrap; }
   h1 { margin: 0; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-title .muted { font-size: 13px; }
   .stage { max-width: 980px; width: 100%; margin: 0 auto; }

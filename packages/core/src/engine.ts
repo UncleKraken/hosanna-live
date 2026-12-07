@@ -716,7 +716,16 @@ function summarizePlan(plan: Plan): NonNullable<LiveState['plan']> {
   return {
     id: plan.id,
     name: plan.name,
-    items: plan.items.map((i) => ({ id: i.id, type: i.type, title: i.title, notes: i.notes, ...(i.refId ? { refId: i.refId } : {}) })),
+    items: plan.items.map((i) => ({
+      id: i.id,
+      type: i.type,
+      title: i.title,
+      notes: i.notes,
+      ...(i.refId ? { refId: i.refId } : {}),
+      ...(i.media ? { mediaType: i.media.mediaType } : {}),
+      ...(i.loopSec ? { loopSec: i.loopSec } : {}),
+      ...(i.videoEnd ? { videoEnd: i.videoEnd } : {}),
+    })),
   };
 }
 

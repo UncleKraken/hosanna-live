@@ -12,6 +12,8 @@
   import FirstHint from './FirstHint.svelte';
   import StartScreen from './StartScreen.svelte';
   import ServiceClock from './ServiceClock.svelte';
+  import MediaControls from '../shared/MediaControls.svelte';
+  import AutoAdvance from '../shared/AutoAdvance.svelte';
   import { colorFor, groupSlides } from '../shared/sections';
 
   let message = $state('');
@@ -62,6 +64,8 @@
             next={i === nextIndex}
             countdownSec={s.countdownSec}
             image={s.image}
+            video={s.video}
+            audio={!!s.audio}
             design={s.design}
             imageOnly={s.imageOnly}
             onclick={() => app.goToSlide(i)} />
@@ -99,6 +103,8 @@
       {#if live?.itemId && current}<span class="pos muted">{current.label} · {live.slideIndex + 1}/{live.slides.length}</span>{/if}
     </div>
     <SlideView layers kind="live" label={app.t('live.onScreen')} />
+    <AutoAdvance />
+    <MediaControls />
 
     <div class="cap"><span class="eyebrow">{app.t('live.nextUp')}{nextLabel ? ` · ${nextLabel}` : ''}</span></div>
     {#if live?.next}

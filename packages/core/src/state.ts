@@ -13,6 +13,12 @@ export interface PlanItemSummary {
   /** Song id for song items. */
   refId?: string;
   notes?: string;
+  /** Media items: picture, video or music (for the right icon). */
+  mediaType?: 'image' | 'video' | 'audio';
+  /** Announcement loop: seconds per slide. */
+  loopSec?: number;
+  /** Media items: what happens when the video or music ends. */
+  videoEnd?: 'stop' | 'loop' | 'next';
 }
 
 export interface SlideSummary {

@@ -12,6 +12,7 @@
     { id: 'songs', icon: 'song' },
     { id: 'bible', icon: 'bible' },
     { id: 'text', icon: 'text' },
+    { id: 'media', icon: 'media' },
     { id: 'timers', icon: 'timer' },
     { id: 'import', icon: 'upload' },
   ];

@@ -43,6 +43,11 @@
         map.c = () => app.send({ type: 'layer.clear', layer: 'content' });
         map.l = () => app.send({ type: 'output.logo' });
         map.Escape = () => app.send({ type: 'layer.clear', layer: 'all' });
+        map.p = () => {
+          const l = app.live?.layers;
+          if (l?.video) app.send({ type: 'media.toggle', target: 'video' });
+          else if (l?.audio) app.send({ type: 'media.toggle', target: 'audio' });
+        };
       }
       if (/^[1-9]$/.test(e.key)) {
         const live = app.live?.live;

@@ -7,7 +7,7 @@
  * change independently: moving to the next verse cross-fades only the text,
  * the background keeps playing.
  */
-import { defaultLook, type Background, type ContentElement, type LiveState, type Look, type SlideContent, type SlideDesign, type Transition } from '@hosanna/core';
+import { defaultLook, playbackPosition, type Background, type ContentElement, type LiveState, type Look, type Playback, type SlideContent, type SlideDesign, type Transition } from '@hosanna/core';
 import {
   FONT_STACKS,
   animateDesignIn,
@@ -35,7 +35,12 @@ export interface RendererOptions {
   /** Play element animations (text coming in, pictures popping). Default true. */
   animations?: boolean;
   clockOffset?: () => number;
+  /** Play sound (videos and music). Default: the audience screen only. */
+  sound?: boolean;
 }
+
+/** Music fades in over this long when it starts from the top. */
+const AUDIO_FADE_IN_MS = 1200;
 
 const W = 1920;
 const H = 1080;
@@ -56,6 +61,7 @@ const STYLE = `
 .hl-bg>.hl-dbg{position:absolute;inset:0}
 .hl-slide-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .hl-slide-img.cover{object-fit:cover}
+.hl-slide-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .hl-content{opacity:0;transition:none}
 .hl-content.on{opacity:1}
 .hl-design{position:absolute;inset:0}
@@ -132,6 +138,13 @@ export class Renderer {
   private resizeObserver: ResizeObserver;
   private clockTimer?: ReturnType<typeof setInterval>;
   private cleanupTimers: Array<ReturnType<typeof setTimeout> | undefined> = [undefined, undefined];
+  /** Last state, for keeping videos and music in step between updates. */
+  private lastState: LiveState | null = null;
+  private mediaTimer?: ReturnType<typeof setInterval>;
+  private mediaTicks = 0;
+  private audioEl?: HTMLAudioElement;
+  /** Music fading out: where the fade started. */
+  private audioFade: { from: number; at: number; url: string } | null = null;
 
   constructor(
     private container: HTMLElement,
@@ -197,6 +210,11 @@ export class Renderer {
     return this.opts.profile === 'audience' || this.opts.profile === 'preview';
   }
 
+  /** Sound on this screen (videos with sound, music). */
+  private get sound(): boolean {
+    return this.opts.sound ?? this.opts.profile === 'audience';
+  }
+
   private get animations(): boolean {
     return this.opts.animations !== false;
   }
@@ -245,6 +263,9 @@ export class Renderer {
     this.message.classList.toggle('on', !!layers.message);
     this.logo.classList.toggle('on', layers.logo);
     this.black.classList.toggle('on', layers.black);
+
+    this.lastState = state;
+    this.syncMedia(true);
 
     if (this.opts.profile === 'stage') {
       const label = live.content?.labelKey ? (this.opts.label?.(live.content.labelKey, live.content.labelNumber) ?? '') : (live.itemTitle ?? '');
@@ -359,6 +380,87 @@ export class Renderer {
   private clear(buf: HTMLDivElement) {
     (buf.children[0] as HTMLDivElement).replaceChildren();
     buf.querySelector('.hl-slide-img')?.remove();
+    const v = buf.querySelector<HTMLVideoElement>('.hl-slide-video');
+    if (v) {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+      v.remove();
+    }
+  }
+
+  private hostNow(): number {
+    return Date.now() + (this.opts.clockOffset?.() ?? 0);
+  }
+
+  /**
+   * Keep the video on screen and the music where the host says they are.
+   * Small drift is left alone (seeking stutters); more than a third of a
+   * second is corrected. Runs on every update and a few times a second.
+   */
+  private syncMedia(force = false) {
+    const state = this.lastState;
+    if (!state) return;
+    const now = this.hostNow();
+    const check = force || ++this.mediaTicks % 10 === 0;
+    // Video on the slide that is showing now.
+    const buf = this.buffers[this.active]!;
+    const v = buf.querySelector<HTMLVideoElement>('.hl-slide-video');
+    const p = state.layers.video;
+    if (v) {
+      if (p && v.getAttribute('src') === p.url) {
+        v.muted = !this.sound || p.volume === 0 || v.dataset.blocked === '1';
+        v.volume = Math.min(1, Math.max(0, p.volume));
+        if (check) syncElement(v, p, now);
+      } else if (!v.paused) v.pause();
+    }
+    // Music layer (sounding screens only).
+    if (this.sound) this.syncAudio(state.layers.audio, now, check);
+    const needTimer = !!(v && p) || !!state.layers.audio;
+    if (needTimer && !this.mediaTimer) this.mediaTimer = setInterval(() => this.syncMedia(), 100);
+    else if (!needTimer && this.mediaTimer && !this.audioFade) {
+      clearInterval(this.mediaTimer);
+      this.mediaTimer = undefined;
+    }
+  }
+
+  private syncAudio(a: Playback | null, now: number, check: boolean) {
+    let el = this.audioEl;
+    if (!a) {
+      // Gone without a fade (stopped at once): fade the last bit quickly anyway.
+      if (el && !el.paused) {
+        if (!this.audioFade) this.audioFade = { from: el.volume, at: now, url: el.getAttribute('src') ?? '' };
+        const k = 1 - (now - this.audioFade.at) / 400;
+        if (k <= 0) {
+          el.pause();
+          this.audioFade = null;
+        } else el.volume = Math.max(0, this.audioFade.from * k);
+      } else this.audioFade = null;
+      return;
+    }
+    if (!el) {
+      el = this.audioEl = document.createElement('audio');
+      el.className = 'hl-audio';
+      el.preload = 'auto';
+      this.root.append(el);
+      el.addEventListener('loadedmetadata', () => this.syncMedia(true));
+    }
+    if (el.getAttribute('src') !== a.url) {
+      el.src = a.url;
+      this.audioFade = null;
+      check = true;
+    }
+    if (check) syncElement(el, a, now);
+    // Volume: fade in from the top, fade out when stopping.
+    let k = 1;
+    const pos = playbackPosition(a, now);
+    if (a.playing && pos < AUDIO_FADE_IN_MS / 1000 && a.position === 0) k = Math.min(1, pos / (AUDIO_FADE_IN_MS / 1000));
+    if (a.stopAt) {
+      if (!this.audioFade || this.audioFade.url !== a.url) this.audioFade = { from: 1, at: now, url: a.url };
+      const total = Math.max(1, a.stopAt - this.audioFade.at);
+      k = Math.max(0, Math.min(k, (a.stopAt - now) / total));
+    } else if (this.audioFade) this.audioFade = null;
+    el.volume = Math.min(1, Math.max(0, a.volume * k));
   }
 
   private styleBox(box: HTMLDivElement, content: SlideContent) {
@@ -420,6 +522,17 @@ export class Renderer {
       if (cd.to) this.countdownTimer = setInterval(tick, 250);
       return;
     }
+    // Full-screen video: drawn whole; the video layer says where it is.
+    if (content.video) {
+      if (this.opts.profile === 'lower-third' || this.opts.profile === 'stage') return;
+      const v = el('video', 'hl-slide-video');
+      Object.assign(v, { muted: true, playsInline: true, preload: 'auto' });
+      v.src = content.video.url;
+      v.addEventListener('loadedmetadata', () => this.syncMedia(true));
+      buf.insertBefore(v, design);
+      return;
+    }
+    if (content.audio) return;
     // Imported presentation slide: the picture is the slide, or a background under the text.
     const img = content.image;
     const lowerThird = this.opts.profile === 'lower-third';
@@ -433,7 +546,7 @@ export class Renderer {
     }
     // Designed slide: the text boxes are the text.
     if (designed) {
-      buildDesign(design, content.design as SlideDesign, { play: true, sound: this.opts.profile === 'audience' });
+      buildDesign(design, content.design as SlideDesign, { play: true, sound: this.sound });
       return;
     }
     if (img && !img.cover && lowerThird) return;
@@ -455,6 +568,9 @@ export class Renderer {
 
   destroy() {
     this.resizeObserver.disconnect();
+    clearInterval(this.mediaTimer);
+    this.audioEl?.pause();
+    this.buffers.forEach((b) => this.clear(b));
     clearInterval(this.clockTimer);
     clearInterval(this.countdownTimer);
     this.cleanupTimers.forEach((t) => clearTimeout(t));
@@ -492,6 +608,32 @@ function fitBetween(box: HTMLElement, max: number, min: number): boolean {
   }
   box.style.setProperty('--fs', `${Math.floor(lo)}px`);
   return true;
+}
+
+/** Seek, play or pause a video/audio element to match the host's playback. */
+function syncElement(m: HTMLMediaElement, p: Playback, now: number) {
+  const duration = p.duration ?? (Number.isFinite(m.duration) && m.duration > 0 ? m.duration : undefined);
+  const target = playbackPosition({ ...p, duration }, now);
+  const ended = !p.loop && !!duration && target >= duration - 0.05;
+  m.loop = p.loop;
+  if (m.readyState >= 1 && Math.abs(m.currentTime - target) > 0.35 && !(ended && m.ended)) {
+    try {
+      m.currentTime = target;
+    } catch {
+      /* not seekable yet */
+    }
+  }
+  const shouldPlay = p.playing && !ended;
+  if (shouldPlay && m.paused) {
+    m.play().catch(() => {
+      // A browser that refuses sound without a tap still shows the picture.
+      if (m instanceof HTMLVideoElement && !m.muted) {
+        m.dataset.blocked = '1';
+        m.muted = true;
+        m.play().catch(() => {});
+      }
+    });
+  } else if (!shouldPlay && !m.paused) m.pause();
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] {

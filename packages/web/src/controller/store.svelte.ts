@@ -49,7 +49,7 @@ function readNumber(key: string, fallback: number): number {
   }
 }
 
-export type SidePanelId = 'service' | 'songs' | 'bible' | 'text' | 'timers' | 'import';
+export type SidePanelId = 'service' | 'songs' | 'bible' | 'text' | 'media' | 'timers' | 'import';
 
 function readList(key: string): string[] {
   try {

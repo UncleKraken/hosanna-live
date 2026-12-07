@@ -5,10 +5,11 @@
   import SongsPanel from '../SongsPanel.svelte';
   import BiblePanel from '../BiblePanel.svelte';
   import ImportPanel from '../ImportPanel.svelte';
+  import MediaPanel from './MediaPanel.svelte';
   import { addToPlan } from '../planActions';
   import { hint } from '../shared/hint';
 
-  type Tab = 'songs' | 'bible' | 'text' | 'countdown' | 'import';
+  type Tab = 'songs' | 'bible' | 'text' | 'media' | 'countdown' | 'import';
   /** only: show one kind (chosen from the left rail) without the tab row. */
   let {
     onedit = undefined,
@@ -27,6 +28,7 @@
     { id: 'songs', icon: 'song', key: 'tab.songs' },
     { id: 'bible', icon: 'bible', key: 'tab.bible' },
     { id: 'text', icon: 'text', key: 'prepare.text' },
+    { id: 'media', icon: 'media', key: 'rail.media' },
     { id: 'countdown', icon: 'timer', key: 'prepare.countdown' },
     { id: 'import', icon: 'upload', key: 'tab.import' },
   ];
@@ -68,6 +70,7 @@
     {#if tab === 'songs'}<SongsPanel {onedit} {ondesign} />{/if}
     {#if tab === 'bible'}<BiblePanel />{/if}
     {#if tab === 'import'}<ImportPanel />{/if}
+    {#if tab === 'media'}<MediaPanel />{/if}
     {#if tab === 'text'}
       <div class="stack">
         {#if onnewslides}

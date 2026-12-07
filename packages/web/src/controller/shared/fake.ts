@@ -10,6 +10,11 @@ export function stateFor(
     ? { ...base.layers }
     : { ...base.layers, black: false, logo: false, message: null, contentVisible: true };
   if (opts.background) layers.background = opts.background;
+  // Only the slide that is live plays the live video; other previews show its first frame.
+  if (!opts.layers && content !== base.live.content) {
+    layers.video = null;
+    layers.audio = null;
+  }
   return {
     ...base,
     look: opts.look ?? base.look,
