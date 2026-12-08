@@ -1,23 +1,45 @@
-# Builds the Windows installer, Windows portable app and macOS (universal) app.
-# Run it from the Actions tab ("Run workflow"), or push a tag like v0.1.0.
-# Builds are unsigned for now: Windows shows "Windows protected your PC"
-# (More info -> Run anyway) and macOS needs right-click -> Open the first time.
+# Builds the Windows installer, Windows portable app and macOS (universal) .dmg.
+#
+#  - Push a tag like v0.2.0 (or publish a GitHub Release with that tag) and the
+#    installers are built and attached to the Release on GitHub, ready to download.
+#  - "Run workflow" on the Actions tab (or a pull request that changes the
+#    packaging) builds them as a test, without a Release; download them from
+#    the finished run's "Artifacts".
+#
+# The version in the installers comes from the tag (v0.3.0 -> 0.3.0).
+# Code signing is optional: add the secrets listed in the README ("Code signing")
+# and the next build is signed. Without them the builds are unsigned.
 name: Build desktop apps
 
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+  # Test-build the installers when a pull request changes the packaging.
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    name: Build (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - name: Windows
+            os: windows-latest
             target: dist:win
-          - os: macos-latest
+          - name: macOS
+            os: macos-latest
             target: dist:mac
     runs-on: ${{ matrix.os }}
     steps:
@@ -26,15 +48,102 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
       - run: npm ci
       - run: npm run build
-      - run: npm run ${{ matrix.target }} -w @hosanna/desktop -- --publish never
+
+      - name: Use the version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "Building version $VERSION"
+          npm pkg set version="$VERSION" -w @hosanna/desktop
+
+      # Pass signing secrets to electron-builder only when they exist, so a
+      # repository without them still gets working (unsigned) builds.
+      - name: Prepare code signing (optional)
+        shell: bash
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          WIN_CERT_P12_BASE64: ${{ secrets.WIN_CERT_P12_BASE64 }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "$MAC_CERT_P12_BASE64" ]; then
+            echo "macOS: signing with Developer ID"
+            {
+              echo "CSC_LINK=$MAC_CERT_P12_BASE64"
+              echo "CSC_KEY_PASSWORD=$MAC_CERT_PASSWORD"
+            } >> "$GITHUB_ENV"
+            if [ -n "$APPLE_TEAM_ID" ]; then
+              echo "macOS: notarizing with Apple"
+              {
+                echo "APPLE_ID=$APPLE_ID"
+                echo "APPLE_APP_SPECIFIC_PASSWORD=$APPLE_APP_SPECIFIC_PASSWORD"
+                echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
+              } >> "$GITHUB_ENV"
+            fi
+          elif [ "$RUNNER_OS" = "Windows" ] && [ -n "$WIN_CERT_P12_BASE64" ]; then
+            echo "Windows: signing with code-signing certificate"
+            {
+              echo "WIN_CSC_LINK=$WIN_CERT_P12_BASE64"
+              echo "WIN_CSC_KEY_PASSWORD=$WIN_CERT_PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets: building unsigned."
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+          fi
+
+      - run: npm run ${{ matrix.target }} -w @hosanna/desktop -- --publish never
+
       - uses: actions/upload-artifact@v4
         with:
-          name: hosanna-live-${{ matrix.os }}
+          name: hosanna-live-${{ matrix.name }}
+          # .yml, .blockmap and the Mac .zip are what installed apps use to update themselves.
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
           if-no-files-found: error
+
+  release:
+    name: Attach to GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Hosanna Live ${{ github.ref_name }}
+          # Tags like v0.3.0-beta.1 are marked as pre-releases.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: dist/*
+          body: |
+            ## Download
+
+            | Computer | File |
+            | --- | --- |
+            | Windows 10/11 (install) | `Hosanna-Live-Setup-*.exe` |
+            | Windows (no install, e.g. a USB stick) | `Hosanna-Live-Portable-*.exe` |
+            | Mac (Intel and Apple Silicon, macOS 12+) | `Hosanna-Live-*-mac.dmg` |
+
+            Already installed? The app updates itself (Help › Check for updates).
+            The `.zip`, `.blockmap` and `latest*.yml` files are for those automatic updates.
+            Phones and tablets need nothing: open the address shown in the app.
+            First-time install help: see the [README](https://github.com/${{ github.repository }}#install).
