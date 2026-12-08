@@ -8,6 +8,7 @@
    * Swipe or arrow keys move slides for musicians and the preacher.
    */
   import { onMount } from 'svelte';
+  import { timerElapsed } from '@hosanna/core';
   import { app } from '../store.svelte';
   import SlideView from '../shared/SlideView.svelte';
   import ChordSheet from '../shared/ChordSheet.svelte';
@@ -46,16 +47,12 @@
   let transpose = $state(pref('transpose', 0));
   let capo = $state(pref('capo', 0));
   let showChords = $state(pref('chords', 1) === 1);
-  let targetMin = $state(pref('targetMin', 30));
-  let timerStart = $state(pref('timerStart', 0));
-  let timerBefore = $state(pref('timerBefore', 0));
+  let localTarget = $state(pref('targetMin', 30));
   $effect(() => save('textScale', textScale));
   $effect(() => save('transpose', transpose));
   $effect(() => save('capo', capo));
   $effect(() => save('chords', showChords ? 1 : 0));
-  $effect(() => save('targetMin', targetMin));
-  $effect(() => save('timerStart', timerStart));
-  $effect(() => save('timerBefore', timerBefore));
+  $effect(() => save('targetMin', localTarget));
 
   // ---- what is on screen -------------------------------------------------------
   const groups = $derived(live ? groupSlides(live.slides, (k, n) => app.label(k, n), live.itemType) : []);
@@ -83,23 +80,28 @@
   const secondLines = (c: { lines: Record<string, string[]>; languages: string[] } | null | undefined) =>
     c && c.languages[1] ? (c.lines[c.languages[1]] ?? []) : [];
 
-  // ---- sermon timer ---------------------------------------------------------------
-  const elapsed = $derived(timerBefore + (timerStart ? now - timerStart : 0));
+  // ---- sermon timer: the shared timer, so the stage screens and the operator see it too ----
+  const timer = $derived(app.live?.stage?.timer);
+  const hostNow = $derived(now + (app.conn?.clockOffset ?? 0));
+  const targetMin = $derived(timer?.durationSec ? Math.round(timer.durationSec / 60) : localTarget);
+  const timerRunning = $derived(!!timer?.startedAt);
+  const elapsed = $derived(timer ? timerElapsed(timer, hostNow) : 0);
   const remaining = $derived(targetMin * 60000 - elapsed);
   const fmt = (ms: number) => {
     const neg = ms < 0;
     const s = Math.floor(Math.abs(ms) / 1000);
     return `${neg ? '−' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
-  function toggleTimer() {
-    if (timerStart) {
-      timerBefore += Date.now() - timerStart;
-      timerStart = 0;
-    } else timerStart = Date.now();
+  async function toggleTimer() {
+    if (!timer?.durationSec) await app.send({ type: 'stage.timer', action: 'set', seconds: targetMin * 60, label: app.t('remote.sermon') });
+    app.send({ type: 'stage.timer', action: 'toggle' });
   }
   function resetTimer() {
-    timerStart = 0;
-    timerBefore = 0;
+    app.send({ type: 'stage.timer', action: 'reset' });
+  }
+  function setTarget(min: number) {
+    localTarget = min;
+    app.send({ type: 'stage.timer', action: 'set', seconds: min * 60 });
   }
 
   onMount(() => {
@@ -149,7 +151,7 @@
         <div><span class="lab">{app.t('remote.speaking')}</span><span class="big">{fmt(elapsed)}</span></div>
         <div><span class="lab">{app.t('remote.left', { min: targetMin })}</span><span class="big" class:warn={remaining < 5 * 60000} class:over={remaining < 0}>{fmt(remaining)}</span></div>
       </div>
-      <button class="pill" onclick={toggleTimer} ondblclick={resetTimer} use:hint={app.t('remote.timerHint')}>{timerStart ? app.t('remote.pause') : elapsed ? app.t('remote.resume') : app.t('remote.start')}</button>
+      <button class="pill" onclick={toggleTimer} ondblclick={resetTimer} use:hint={app.t('remote.timerHint')}>{timerRunning ? app.t('remote.pause') : elapsed ? app.t('remote.resume') : app.t('remote.start')}</button>
     {/if}
     {#if canControl}<button class="pill black" class:on={layers?.black} aria-pressed={!!layers?.black} onclick={() => app.send({ type: 'output.black' })} use:hint={{ text: app.t('live.blackHint'), key: 'B' }}>{app.t('live.black')}</button>{/if}
     <button class="pill sq-pill" onclick={nextSize} use:hint={app.t('remote.textSize')}>Aa</button>
@@ -164,6 +166,9 @@
   {/if}
   {#if layers?.message}
     <div class="op-msg"><span class="lab">{app.t('remote.fromOperator')}</span>{layers.message}</div>
+  {/if}
+  {#if app.live?.stage?.message && view !== 'operator'}
+    <div class="op-msg stage-msg"><span class="lab">{app.t('stage.message')}</span>{app.live.stage.message.text}</div>
   {/if}
 
   {#if groups.length > 1 && view !== 'preacher'}
@@ -249,7 +254,7 @@
         {/if}
         {#if view === 'preacher'}
           <label class="target">{app.t('remote.sermonLength')}
-            <select bind:value={targetMin}>{#each [15, 20, 25, 30, 35, 40, 45, 50, 60] as m (m)}<option value={m}>{m} min</option>{/each}</select>
+            <select value={targetMin} onchange={(e) => setTarget(Number((e.target as HTMLSelectElement).value))}>{#each [...new Set([15, 20, 25, 30, 35, 40, 45, 50, 60, targetMin])].sort((a, b) => a - b) as m (m)}<option value={m}>{m} min</option>{/each}</select>
           </label>
         {/if}
         {#if upcoming.length}

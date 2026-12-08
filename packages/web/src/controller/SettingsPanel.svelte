@@ -6,6 +6,7 @@
   import Displays from './settings/Displays.svelte';
   import Stream from './settings/Stream.svelte';
   import { streamUrl } from './settings/stream';
+  import StageSettings from './settings/StageSettings.svelte';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -189,6 +190,9 @@
 
   {#if show('screens') && isAdmin}
     <Displays />
+  {/if}
+  {#if show('screens') && canOperate}
+    <StageSettings {base} />
   {/if}
 
   {#if canOperate && section === 'stream'}

@@ -13,6 +13,8 @@ import { readToken } from './lib/token';
 import { createTranslator, negotiateLocale } from '@hosanna/i18n';
 
 const role = location.pathname.split('/')[2] ?? 'main';
+// The stage screen has its own page with layouts, timers and messages.
+if (role === 'stage') location.replace(`/stage${location.search}${location.hash}`);
 const isStream = role === 'stream' || role === 'lower-third' || role === 'livestream';
 const profile: Profile = isStream ? 'stream' : role === 'stage' ? 'stage' : 'audience';
 const overrides = isStream ? streamOverridesFromQuery(new URLSearchParams(location.search)) : undefined;

@@ -5,7 +5,7 @@
  * never change the meaning of an existing one without bumping PROTOCOL_VERSION.
  */
 import type { MediaRef } from './model.js';
-import type { Background, LiveState, Look, StreamLook } from './state.js';
+import type { Background, LiveState, Look, StageLayout, StreamLook } from './state.js';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -52,7 +52,18 @@ export type Command =
   /** Stop: music fades out over `fadeMs` (default 2 s); a video leaves the screen. */
   | { type: 'media.stop'; target: MediaTarget; fadeMs?: number }
   /** Pause or resume an announcement loop. */
-  | { type: 'autoadvance.pause'; on?: boolean };
+  | { type: 'autoadvance.pause'; on?: boolean }
+  /** Private message to stage screens and team devices; empty text clears it. */
+  | { type: 'stage.message'; text: string }
+  | { type: 'stage.message.clear' }
+  /**
+   * The shared timer. start / pause / toggle / reset; `set` changes the
+   * countdown length (seconds, 0 = count up) and/or label, keeping the time already run.
+   */
+  | { type: 'stage.timer'; action: 'start' | 'pause' | 'toggle' | 'reset' | 'set'; seconds?: number; label?: string }
+  | { type: 'stage.layout'; layout: StageLayout }
+  /** When the service should end (host ms since epoch), or null to clear. */
+  | { type: 'stage.endsAt'; at: number | null };
 
 /** The video on screen, or the music layer. */
 export type MediaTarget = 'video' | 'audio';
@@ -97,6 +108,11 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'media.loop': OPERATE,
   'media.stop': OPERATE,
   'autoadvance.pause': OPERATE,
+  'stage.message': OPERATE,
+  'stage.message.clear': OPERATE,
+  'stage.timer': OPERATE,
+  'stage.layout': OPERATE,
+  'stage.endsAt': OPERATE,
 };
 
 export function canSend(role: Role, type: CommandType): boolean {

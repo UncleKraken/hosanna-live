@@ -11,12 +11,10 @@
   import SidePanel from './SidePanel.svelte';
   import FirstHint from './FirstHint.svelte';
   import StartScreen from './StartScreen.svelte';
-  import ServiceClock from './ServiceClock.svelte';
   import MediaControls from '../shared/MediaControls.svelte';
   import AutoAdvance from '../shared/AutoAdvance.svelte';
+  import TeamTools from './TeamTools.svelte';
   import { colorFor, groupSlides } from '../shared/sections';
-
-  let message = $state('');
 
   const live = $derived(app.live?.live);
   const layers = $derived(app.live?.layers);
@@ -26,12 +24,6 @@
   const current = $derived(live ? groups.find((g) => g.groupIndex === live.slides[live.slideIndex]?.groupIndex) : undefined);
   const nextLabel = $derived(live && nextIndex >= 0 ? app.label(live.slides[nextIndex]?.labelKey, live.slides[nextIndex]?.labelNumber) : '');
   const empty = $derived(!plan || plan.items.filter((i) => i.type !== 'header').length === 0);
-
-  async function sendMessage() {
-    if (!message.trim()) return;
-    const r = await app.send({ type: 'message.show', text: message });
-    if (r.ok) message = '';
-  }
 
   function toggleText() {
     if (layers && !layers.contentVisible) app.goToSlide(live?.slideIndex ?? 0);
@@ -134,20 +126,7 @@
     </div>
     <button class="clear-all" onclick={() => app.send({ type: 'layer.clear', layer: 'all' })} use:hint={{ text: app.t('live.clearAllHint'), key: 'Esc' }}>{app.t('live.clearAll')} <kbd>Esc</kbd></button>
 
-    <ServiceClock />
-
-    {#if layers?.message}
-      <div class="msg-on">
-        <span class="grow"><span class="eyebrow">{app.t('live.messageOn')}</span><span class="msg-text">{layers.message}</span></span>
-        <button onclick={() => app.send({ type: 'message.clear' })} use:hint={app.t('live.clearMessageHint')}>{app.t('live.clearMessage')}</button>
-      </div>
-    {:else}
-      <form class="msg" onsubmit={(e) => { e.preventDefault(); sendMessage(); }}>
-        <Icon name="message" size={16} />
-        <input bind:value={message} placeholder={app.t('live.messagePlaceholder')} maxlength="300" aria-label={app.t('live.message')} />
-        <button type="submit" disabled={!message.trim()} use:hint={app.t('live.messageHint')}>{app.t('live.send')}</button>
-      </form>
-    {/if}
+    <TeamTools />
   </aside>
 </div>
 
@@ -192,14 +171,6 @@
   .layers button.danger.on small { color: #fff; }
   .clear-all { min-height: 34px; font-size: 12.5px; background: transparent; color: var(--muted); }
   kbd { font: inherit; font-size: 11px; color: var(--muted); }
-  .msg { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg); color: var(--muted); }
-  .msg input { border: 0; background: transparent; min-height: 38px; padding: 0; }
-  .msg input:focus { outline: none; }
-  .msg button { min-height: 30px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; flex: none; }
-  .msg-on { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--live); background: var(--live-soft); }
-  .msg-on .eyebrow { display: block; color: var(--live); }
-  .msg-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .msg-on button { min-height: 32px; font-size: 12.5px; }
   .jump { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 18px; border-top: 1px solid var(--line); background: var(--bg-2); overflow-x: auto; }
   .jump .eyebrow { margin-right: 4px; white-space: nowrap; }
   .jump button { flex: none; min-height: 32px; padding: 0 10px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font-weight: 600; font-size: 12.5px; gap: 7px; box-shadow: inset 3px 0 0 var(--c); }
