@@ -9,6 +9,7 @@
   import { app, api } from '../store.svelte';
   import LiveMode from './LiveMode.svelte';
   import PrepareMode from './PrepareMode.svelte';
+  import PlannerPage from '../planner/PlannerPage.svelte';
   import Rail from './Rail.svelte';
   import SettingsPage from '../settings/SettingsPage.svelte';
   import Welcome from './Welcome.svelte';
@@ -82,11 +83,12 @@
   <header class="top">
     <div class="brand"><span class="logo"><Icon name="logo" size={22} /></span><span class="name">Hosanna Live</span></div>
     <div class="seg-ctl" role="tablist" aria-label={app.t('mode.label')}>
+      <button role="tab" aria-selected={app.mode === 'plan'} onclick={() => (app.mode = 'plan')} use:hint={{ title: app.t('mode.plan'), text: app.t('mode.planTip') }}>{app.t('mode.plan')}</button>
       <button role="tab" aria-selected={app.mode === 'prepare'} onclick={() => (app.mode = 'prepare')} use:hint={{ title: app.t('mode.prepare'), text: app.t('mode.prepareTip') }}>{app.t('mode.prepare')}</button>
       <button role="tab" class="live" aria-selected={app.mode === 'live'} onclick={() => { app.mode = 'live'; app.panel = 'service'; }} use:hint={{ title: app.t('mode.live'), text: app.t('mode.liveTip') }}><span class="rec"></span>{app.t('mode.live')}</button>
     </div>
     <div class="center">
-      {#if app.mode === 'prepare' && onAir}
+      {#if app.mode !== 'live' && onAir}
         <span class="onair"><span class="dot"></span>{app.t('mode.onScreen', { title: onAir })} · <span class="muted">{app.t('mode.prepareHint')}</span></span>
       {:else}
         <span class="plan muted">{app.live?.plan?.name ?? ''}</span>
@@ -115,10 +117,14 @@
   {/if}
 
   <div class="body">
-    <Rail />
-    <div class="mode">
-      {#if app.mode === 'live'}<LiveMode />{:else}<PrepareMode />{/if}
-    </div>
+    {#if app.mode === 'plan'}
+      <div class="mode"><PlannerPage /></div>
+    {:else}
+      <Rail />
+      <div class="mode">
+        {#if app.mode === 'live'}<LiveMode />{:else}<PrepareMode />{/if}
+      </div>
+    {/if}
   </div>
 
   <footer class="statusbar">

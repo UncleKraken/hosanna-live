@@ -19,6 +19,8 @@ export interface PlanItemSummary {
   loopSec?: number;
   /** Media items: what happens when the video or music ends. */
   videoEnd?: 'stop' | 'loop' | 'next';
+  /** Planned minutes (resolved: typed, countdown length or default). */
+  minutes?: number;
 }
 
 export interface SlideSummary {
@@ -341,7 +343,7 @@ export function initialStage(): StageState {
 
 export interface LiveState {
   rev: number;
-  plan: { id: string; name: string; items: PlanItemSummary[] } | null;
+  plan: { id: string; name: string; startTime?: string; items: PlanItemSummary[] } | null;
   live: {
     itemId: string | null;
     itemTitle: string | null;

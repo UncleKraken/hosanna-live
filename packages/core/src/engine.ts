@@ -15,6 +15,7 @@ import { newId } from './ids.js';
 import { sanitizeMediaRef, type MediaRef, type Plan, type PlanItem, type Presentation, type Song } from './model.js';
 import { canSend, type Command, type ErrorCode, type MediaTarget, type Role } from './protocol.js';
 import { generateMediaSlides, generatePresentationSlides, generateSongSlides, generateTextSlides, type Slide, type SlideContent } from './slides.js';
+import { itemMinutes, parseClock } from './plan.js';
 import {
   initialState,
   playbackPosition,
@@ -239,6 +240,10 @@ export class Engine {
     if (this.plan && (!changed || changed.planId === this.plan.id)) {
       const plan = this.source.getPlan(this.plan.id);
       if (plan) {
+        // Removing the item that is on screen from the plan must not blank the screen.
+        const liveId = next.live.itemId;
+        const old = liveId ? this.plan.items.find((i) => i.id === liveId) : undefined;
+        if (old && !plan.items.some((i) => i.id === liveId)) this.adhoc.set(old.id, old);
         this.plan = plan;
         next.plan = summarizePlan(plan);
       }
@@ -786,11 +791,13 @@ function summarizePlan(plan: Plan): NonNullable<LiveState['plan']> {
   return {
     id: plan.id,
     name: plan.name,
+    ...(parseClock(plan.startTime) !== undefined ? { startTime: plan.startTime } : {}),
     items: plan.items.map((i) => ({
       id: i.id,
       type: i.type,
       title: i.title,
       notes: i.notes,
+      minutes: i.type === 'header' ? 0 : itemMinutes(i),
       ...(i.refId ? { refId: i.refId } : {}),
       ...(i.media ? { mediaType: i.media.mediaType } : {}),
       ...(i.loopSec ? { loopSec: i.loopSec } : {}),

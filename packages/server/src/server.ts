@@ -31,6 +31,8 @@ import {
   type ScriptureRef,
   newId,
   nowIso,
+  parseClock,
+  sanitizeMediaRef,
   type ClientMessage,
   type Command,
   type Plan,
@@ -455,7 +457,8 @@ export class HostServer {
       const body = req.body;
       if (!body || typeof body.name !== 'string' || !Array.isArray(body.items)) return reply.code(400).send({ error: 'bad-request' });
       try {
-        const saved = this.library.savePlan({ ...body, id: req.params.id }, body.expectedVersion);
+        const { expectedVersion, ...plan } = body;
+        const saved = this.library.savePlan(cleanPlan({ ...plan, id: req.params.id }), expectedVersion);
         this.libraryChanged('plans', { planId: saved.id });
         return saved;
       } catch (err) {
@@ -464,19 +467,25 @@ export class HostServer {
       }
     });
 
-    app.post<{ Body: { name?: string; fromTemplate?: string } }>('/api/plans', async (req, reply) => {
+    app.post<{ Body: { name?: string; fromTemplate?: string; date?: string; isTemplate?: boolean } }>('/api/plans', async (req, reply) => {
       if (!this.require(req, reply, ['admin', 'editor', 'operator'])) return;
-      const template = req.body?.fromTemplate ? this.library.getPlan(req.body.fromTemplate) : undefined;
+      const body = req.body ?? {};
+      const template = body.fromTemplate ? this.library.getPlan(body.fromTemplate) : undefined;
+      if (body.fromTemplate && !template) return reply.code(404).send({ error: 'not-found' });
       const now = nowIso();
       const plan: Plan = {
         id: newId(),
         version: 1,
         createdAt: now,
         updatedAt: now,
-        name: req.body?.name?.trim() || template?.name || 'Service',
+        name: (typeof body.name === 'string' && body.name.trim()) || template?.name || 'Service',
+        ...(template?.startTime ? { startTime: template.startTime } : {}),
+        ...(template?.notes ? { notes: template.notes } : {}),
+        ...(typeof body.date === 'string' ? { date: body.date } : {}),
+        ...(body.isTemplate ? { isTemplate: true } : {}),
         items: (template?.items ?? []).map((i) => ({ ...i, id: newId() })),
       };
-      const saved = this.library.savePlan(plan);
+      const saved = this.library.savePlan(cleanPlan(plan));
       this.libraryChanged('plans');
       return saved;
     });
@@ -853,4 +862,23 @@ export function lanAddresses(): string[] {
 function initials(name: string): string {
   const words = name.split(/[\s_-]+/).filter((w) => /\p{L}/u.test(w));
   return words.length > 1 ? words.map((w) => w[0]!.toUpperCase()).join('') : name.slice(0, 6).toUpperCase();
+}
+
+/** Keep only well-formed planner fields (dates, times, lengths, media links). */
+export function cleanPlan(plan: Plan): Plan {
+  const out: Plan = { ...plan, name: String(plan.name ?? '').slice(0, 200) };
+  if (out.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(out.date))) delete out.date;
+  if (out.startTime !== undefined && parseClock(out.startTime) === undefined) delete out.startTime;
+  if (out.notes !== undefined && typeof out.notes !== 'string') delete out.notes;
+  out.items = plan.items.map((raw) => {
+    const i = { ...raw };
+    if (i.minutes !== undefined && !(typeof i.minutes === 'number' && i.minutes >= 0 && i.minutes <= 600)) delete i.minutes;
+    if (i.media !== undefined) {
+      const media = sanitizeMediaRef(i.media);
+      if (media) i.media = media;
+      else delete i.media;
+    }
+    return i;
+  });
+  return out;
 }

@@ -28,6 +28,8 @@
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const operator = app.view === 'operator';
+      // The planner never changes the screen; its arrow keys move through the plan.
+      if (operator && app.mode === 'plan') return;
       const map: Record<string, () => void> = {
         ArrowRight: () => app.next(),
         ArrowDown: () => app.next(),
@@ -49,6 +51,7 @@
           if (l?.video) app.send({ type: 'media.toggle', target: 'video' });
           else if (l?.audio) app.send({ type: 'media.toggle', target: 'audio' });
         };
+        map.n = () => app.send({ type: 'item.next' });
       }
       if (/^[1-9]$/.test(e.key)) {
         const live = app.live?.live;

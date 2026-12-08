@@ -23,6 +23,13 @@
   const nextIndex = $derived(live && live.slideIndex + 1 < live.slides.length ? live.slideIndex + 1 : -1);
   const current = $derived(live ? groups.find((g) => g.groupIndex === live.slides[live.slideIndex]?.groupIndex) : undefined);
   const nextLabel = $derived(live && nextIndex >= 0 ? app.label(live.slides[nextIndex]?.labelKey, live.slides[nextIndex]?.labelNumber) : '');
+  /** On the last slide of an item, Next moves into the next part of the service: say which. */
+  const nextItem = $derived.by(() => {
+    if (!live?.itemId || !plan || live.slideIndex < live.slides.length - 1) return null;
+    const items = plan.items.filter((i) => i.type !== 'header');
+    const idx = items.findIndex((i) => i.id === live.itemId);
+    return idx >= 0 ? (items[idx + 1] ?? null) : null;
+  });
   const empty = $derived(!plan || plan.items.filter((i) => i.type !== 'header').length === 0);
 
   function toggleText() {
@@ -108,7 +115,8 @@
 
     <div class="nav">
       <button onclick={() => app.prev()} use:hint={{ text: app.t('live.prevHint'), key: '←' }}><Icon name="left" />{app.t('live.prev')}</button>
-      <button class="primary" onclick={() => app.next()} use:hint={{ text: app.t('live.nextHint'), key: '→ / Space' }}>{app.t('live.nextSlide')}<Icon name="right" /></button>
+      <button class="primary" onclick={() => app.next()} use:hint={{ text: nextItem ? app.t('live.nextItemHint', { title: nextItem.title || app.t(`item.${nextItem.type}`) }) : app.t('live.nextHint'), key: '→ / Space' }}>
+        {#if nextItem}<span class="next-item"><small>{app.t('live.nextItem')}</small>{nextItem.title || app.t(`item.${nextItem.type}`)}</span>{:else}{app.t('live.nextSlide')}{/if}<Icon name="right" /></button>
     </div>
     <div class="layers">
       <button class:on={layers && !layers.contentVisible} aria-pressed={!!layers && !layers.contentVisible} onclick={toggleText}
@@ -160,7 +168,10 @@
   .end { aspect-ratio: 16 / 9; width: 62%; border: 1px dashed var(--line-2); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
   .nav { display: grid; grid-template-columns: 1fr 1.8fr; gap: 8px; margin-top: 2px; }
   .nav button { min-height: 52px; font-size: 14px; font-weight: 600; }
-  .nav .primary { font-size: 15px; }
+  .nav .primary { font-size: 15px; min-width: 0; }
+  .next-item { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
+  .next-item small { font-size: 11px; font-weight: 500; opacity: 0.85; }
+  .next-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .layers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .layers button { min-height: 50px; flex-direction: column; gap: 0; background: transparent; }
   .layers strong { font-size: 12.5px; font-weight: 600; white-space: nowrap; }

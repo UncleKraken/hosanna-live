@@ -161,6 +161,8 @@ export interface PlanItem {
   notes?: string;
   /** Countdown length in seconds (countdown items). */
   durationSec?: number;
+  /** Planned length in minutes, for the service timeline. Omitted = a sensible default per type. */
+  minutes?: number;
   themeId?: UUID;
   /** The file of a media item (full-screen picture, video or music). */
   media?: MediaRef;
@@ -213,6 +215,10 @@ export interface Plan extends Record_ {
   name: string;
   /** ISO date of the service, if any. */
   date?: string;
+  /** Start time of the service, "HH:MM" (24 h), for the timeline. */
+  startTime?: string;
+  /** Notes for the whole service (who preaches, who leads worship). */
+  notes?: string;
   items: PlanItem[];
   isTemplate?: boolean;
 }
