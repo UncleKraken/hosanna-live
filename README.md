@@ -57,7 +57,7 @@
   With LibreOffice installed, PowerPoint slides are also copied pixel for pixel; without it they are rebuilt from their text, pictures and notes. Imported presentations appear in the library next to songs, go into the service like anything else, show on every screen, and the preacher's tablet shows each slide's speaker notes.
 
   ![Files from other apps dropped into Hosanna Live: songs saved, one to check, a sermon from PowerPoint ready to show](docs/screenshots/import.jpg)
-- **Bible by typing a reference** in English or Albanian: `jn 3 16`, `John 3:16-18`, `Gjoni 3:16`, `rom 8:28`, `1 kor 13`. The King James Version is included.
+- **Bible search that forgives typos.** Type a reference, a book name, a topic or a few words (`gjoni3 16`, `jhon 3 16`, `dashuria`, `bariu im`) and pick from the suggestions; tap chapter and verse numbers, use ↑ ↓ Enter, and Page Up/Down for the previous or next verse. References work in English or Albanian: `jn 3 16`, `John 3:16-18`, `Gjoni 3:16`, `rom 8:28`, `1 kor 13`. The King James Version and an Albanian Bible (*Bibla e Shenjtë*, ALB) are included, and you can show both side by side. Import any other Bible your church may use from Settings: OSIS, USFX, USFM, Zefania, OpenSong, FreeShow, OpenLP, Beblia XML or CSV, also zipped.
 - **Live controls:** next/back (also arrow keys, space and presentation clickers), 1–9 to jump to a song part, black screen, clear text, logo, undo, and emergency or nursery messages over any slide.
 - **Countdowns** ("Service starts in 4:59") that keep time on every screen, and adjustable lines of lyrics per slide.
 - **Screens:** one screen (press F5 to show the output full screen and control from your phone), two screens (output goes to the projector automatically), or more (audience + stage). Any TV or second computer can show `/output/main`; OBS can use `/output/lower-third` with a transparent background; musicians can open `/stage` on a tablet (current and next lines, clock).
@@ -226,7 +226,7 @@ Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`
 ## Roadmap
 
 - **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings, the richer team views, the slide editor with animations and moving backgrounds, video and music playback with announcement loops, and import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
-- **Next:** automatic backups, the Albanian Bible (Kristoforidhi), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
+- **Next:** automatic backups, the 1872 Kristoforidhi Albanian Bible, the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
 - **Later:** stage-screen layouts, output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 
 ## Contributing
@@ -235,4 +235,4 @@ Contributions are welcome, especially translations. See [CONTRIBUTING.md](CONTRI
 
 ## License
 
-[GPL-3.0](LICENSE). Hosanna Live will always be free. The King James Version text is in the public domain; see [resources/bibles](resources/bibles/README.md) for sources.
+[GPL-3.0](LICENSE). Hosanna Live will always be free. The bundled King James Version and Albanian Bible texts are in the public domain; see [resources/bibles](resources/bibles/README.md) for sources.

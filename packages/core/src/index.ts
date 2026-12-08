@@ -17,3 +17,6 @@ export * from './import/files.js';
 export * from './import/rtf.js';
 export * from './import/zip.js';
 export { parseXml, type XmlElement } from './import/xml.js';
+export * from './bible/formats.js';
+export * from './bible/xml.js';
+export * from './bible/topics.js';

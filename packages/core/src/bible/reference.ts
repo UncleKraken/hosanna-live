@@ -56,8 +56,85 @@ export function findBook(typed: string): { code?: BookCode; candidates: BookCode
   if (exact.size > 1) return { candidates: [...exact] };
   const prefix = new Set(index.filter((e) => e.key.startsWith(key)).map((e) => e.code));
   if (prefix.size === 1) return { code: [...prefix][0], candidates: [...prefix] };
-  return { candidates: [...prefix] };
+  if (prefix.size > 1) return { candidates: [...prefix] };
+  // Typos: "Joni", "Jhon", "Mateo", "Zbules", "Romakve".
+  const fuzzy = fuzzyBooks(key);
+  if (fuzzy.length === 1) return { code: fuzzy[0], candidates: fuzzy };
+  return { candidates: fuzzy };
 }
+
+/** Allowed typos for a typed key of this length. */
+function maxTypos(len: number): number {
+  return len <= 3 ? 0 : len <= 6 ? 1 : 2;
+}
+
+/** Books whose name is within a few typos of the key (whole name or same-length prefix). */
+function fuzzyBooks(key: string, tolerance = 0.005): BookCode[] {
+  index ??= buildIndex();
+  const max = maxTypos(key.length);
+  if (!max) return [];
+  // Rank by typos, then by how close the name's length is ("jhon" -> John, not Jon).
+  const found = new Map<BookCode, number>();
+  for (const e of index) {
+    if (e.key.length < 3) continue;
+    // Numbered books must keep their number: "1 jon" never becomes "2 John".
+    if (/^\d/.test(key) !== /^\d/.test(e.key) || (/^\d/.test(key) && key[0] !== e.key[0])) continue;
+    const whole = osa(key, e.key);
+    const part = key.length < e.key.length ? osa(key, e.key.slice(0, key.length)) : Infinity;
+    if (Math.min(whole, part) > max) continue;
+    const d = whole <= part ? whole + Math.abs(key.length - e.key.length) / 100 : part + 0.5;
+    found.set(e.code, Math.min(found.get(e.code) ?? Infinity, d));
+  }
+  const best = Math.min(...found.values());
+  return [...found].filter(([, d]) => d <= best + tolerance).sort((a, b) => a[1] - b[1]).map(([c]) => c);
+}
+
+/** Optimal string alignment distance (Levenshtein + adjacent transpositions). */
+export function osa(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 3) return Math.abs(m - n);
+  const d: number[][] = Array.from({ length: m + 1 }, (_, i) => [i, ...Array<number>(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0]![j] = j;
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2]![j - 2]! + 1);
+      d[i]![j] = v;
+    }
+  return d[m]![n]!;
+}
+
+export interface BookSuggestion {
+  code: BookCode;
+  /** Display name in the requested language. */
+  name: string;
+}
+
+/**
+ * Book names to offer while the operator types, best first: exact, then
+ * names starting with the text, then names a few typos away. Any language's
+ * names are matched; results are shown in `lang`.
+ */
+export function suggestBooks(typed: string, lang = 'en', limit = 8): BookSuggestion[] {
+  index ??= buildIndex();
+  const key = foldCompact(typed.trim().replace(/^(i{1,3})\s+/i, (_, r: string) => `${r.length} `));
+  if (!key) return [];
+  const score = new Map<BookCode, number>();
+  const put = (code: BookCode, s: number) => score.set(code, Math.min(score.get(code) ?? Infinity, s));
+  for (const e of index) {
+    if (e.key === key) put(e.code, 0);
+    else if (e.key.startsWith(key)) put(e.code, 1 + BOOKS_ORDER[e.code]! / 1000);
+  }
+  if (score.size < limit) fuzzyBooks(key, 1).forEach((code, i) => put(code, 2 + i / 100));
+  return [...score.entries()]
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, limit)
+    .map(([code]) => ({ code, name: bookName(code, lang) }));
+}
+
+const BOOKS_ORDER: Record<string, number> = Object.fromEntries(BOOK_CODES.map((c, i) => [c, i]));
 
 const REF_RE =
   /^\s*((?:[1-3]|i{1,3})?\s*\.?\s*[\p{L}][\p{L}\s.'’]*?)\s*\.?\s*(\d{1,3})(?:\s*[:.,\s]\s*(\d{1,3}))?(?:\s*[-–—]\s*(\d{1,3})(?:\s*[:.,]\s*(\d{1,3}))?)?\s*$/u;
