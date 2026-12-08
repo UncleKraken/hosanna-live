@@ -6,6 +6,7 @@
  * reference works with the Albanian Bible and vice versa.
  */
 import { BOOK_CODES, BOOK_NAMES, bookName, type BookCode } from './books.js';
+import './book-names-intl.js';
 import { foldCompact } from '../text/fold.js';
 
 export interface ScriptureRef {

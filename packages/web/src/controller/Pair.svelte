@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { app, api, ApiError } from './store.svelte';
+  import LanguageSelect from './shared/LanguageSelect.svelte';
 
   let pin = $state('');
   let name = $state(guessDeviceName());
@@ -58,8 +59,7 @@
       <button class="primary wide" type="submit" disabled={busy}>{app.t('pair.connect')}</button>
     </form>
     <div class="row langs">
-      <button class="ghost" class:sel={app.locale === 'sq'} onclick={() => app.setLocale('sq')}>Shqip</button>
-      <button class="ghost" class:sel={app.locale === 'en'} onclick={() => app.setLocale('en')}>English</button>
+      <LanguageSelect />
     </div>
   </div>
 </div>
@@ -72,5 +72,4 @@
   .wide { width: 100%; margin-top: 18px; }
   .error { color: #ff8b8b; margin: 10px 0 0; }
   .langs { justify-content: center; }
-  .langs .sel { border-color: var(--accent); color: var(--accent); }
 </style>

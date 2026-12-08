@@ -11,7 +11,7 @@
   setHapticsSource(() => app.haptics);
 
   onMount(() => {
-    document.documentElement.lang = app.locale;
+    app.setLocale(app.locale);
     document.documentElement.dataset.theme = app.theme;
     applyScale(app.uiScale);
     app.connect();

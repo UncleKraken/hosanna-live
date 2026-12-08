@@ -124,3 +124,25 @@ describe('typo-tolerant references and suggestions', () => {
     for (const w of ['love', 'dashuri', 'paqe', 'bariu im', 'shpresa', 'zoti']) expect(findBook(w).code, w).toBeUndefined();
   });
 });
+
+describe('book names in more languages', () => {
+  it.each([
+    ['Giovanni 3:16', 'JHN'], ['Juan 3:16', 'JHN'], ['João 3:16', 'JHN'], ['Johannes 3:16', 'JHN'],
+    ['Jean 3:16', 'JHN'], ['Ioan 3:16', 'JHN'], ['Ιωάννης 3:16', 'JHN'], ['Ιωαννης 3:16', 'JHN'],
+    ['Römer 8:28', 'ROM'], ['Romani 8:28', 'ROM'], ['Ρωμαίους 8:28', 'ROM'], ['Salmi 23', 'PSA'],
+    ['Apocalipsis 21:4', 'REV'], ['Offenbarung 21:4', 'REV'], ['1 Corinzi 13', '1CO'], ['Ésaïe 53', 'ISA'],
+  ])('%s', (input, book) => {
+    expect(parseReference(input).ref?.book).toBe(book);
+  });
+
+  it('still reads the English and Albanian short forms', () => {
+    for (const [input, book] of [['jn 3 16', 'JHN'], ['rom 8:28', 'ROM'], ['Gjoni 3:16', 'JHN'], ['1 kor 13', '1CO'], ['ps 23', 'PSA'], ['gen 1', 'GEN'], ['mt 5', 'MAT'], ['heb 11', 'HEB'], ['jas 1', 'JAS']] as const) {
+      expect(parseReference(input).ref?.book, input).toBe(book);
+    }
+  });
+
+  it('shows names in the language asked for', () => {
+    expect(formatReference({ book: 'JHN', chapter: 3, verseStart: 16 }, 'it')).toBe('Giovanni 3:16');
+    expect(formatReference({ book: 'JHN', chapter: 3, verseStart: 16 }, 'el')).toBe('Ιωάννης 3:16');
+  });
+});
