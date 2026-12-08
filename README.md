@@ -61,6 +61,18 @@
   With LibreOffice installed, PowerPoint slides are also copied pixel for pixel; without it they are rebuilt from their text, pictures and notes. Imported presentations appear in the library next to songs, go into the service like anything else, show on every screen, and the preacher's tablet shows each slide's speaker notes.
 
   ![Files from other apps dropped into Hosanna Live: songs saved, one to check, a sermon from PowerPoint ready to show](docs/screenshots/import.jpg)
+- **Find songs online, no typing or pasting.** Search your songs and the app also looks on song sites, then one click shows the song or adds it to the service. It comes in already split into verses and chorus, with chords, and is saved in your songs so it works offline afterwards.
+
+  | Source | What you get |
+  |---|---|
+  | [Adhurojmë së Bashku](https://unclekraken.github.io/-Adhurojm-Se-Bashku/) | Albanian worship songs with chords and their English lines |
+  | [Open Worship Songs](https://github.com/MarceloRemeseiro/open-worship-songs) | About 1,000 songs with chords in English, Spanish and Portuguese |
+  | [LRCLIB](https://lrclib.net) | Lyrics (no chords) for songs in any language |
+  | Worship Together (desktop app) | Opens the site inside Hosanna Live; its free ChordPro downloads go straight into your songs |
+
+  Each source can be turned off in Settings › Online songs. Showing copyrighted songs still needs your church's CCLI licence.
+
+  ![Way Maker found online with chords, ready to show](docs/screenshots/online-search.png)
 - **Bible search that forgives typos.** Type a reference, a book name, a topic or a few words (`gjoni3 16`, `jhon 3 16`, `dashuria`, `bariu im`) and pick from the suggestions; tap chapter and verse numbers, use ↑ ↓ Enter, and Page Up/Down for the previous or next verse. References work in English or Albanian: `jn 3 16`, `John 3:16-18`, `Gjoni 3:16`, `rom 8:28`, `1 kor 13`. The King James Version and an Albanian Bible (*Bibla e Shenjtë*, ALB) are included, and you can show both side by side. Import any other Bible your church may use from Settings: OSIS, USFX, USFM, Zefania, OpenSong, FreeShow, OpenLP, Beblia XML or CSV, also zipped.
 - **Live controls:** next/back (also arrow keys, space and presentation clickers), 1–9 to jump to a song part, black screen, clear text, logo, undo, and emergency or nursery messages over any slide.
 - **Countdowns** ("Service starts in 4:59") that keep time on every screen, and adjustable lines of lyrics per slide.

@@ -8,7 +8,7 @@
 
   const groups: Array<{ head: string; items: string[] }> = [
     { head: 'settings.groupGeneral', items: ['general'] },
-    { head: 'settings.groupPresenting', items: ['screens', 'stream', 'slides'] },
+    { head: 'settings.groupPresenting', items: ['screens', 'stream', 'slides', 'online'] },
     { head: 'settings.groupConnect', items: ['phones', 'keyboard'] },
     { head: 'settings.groupSystem', items: ['backup', 'advanced', 'about'] },
   ];

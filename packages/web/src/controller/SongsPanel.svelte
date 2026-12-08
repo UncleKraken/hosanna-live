@@ -3,6 +3,7 @@
   import { app, api } from './store.svelte';
   import { hint } from './shared/hint';
   import { addToPlan } from './planActions';
+  import OnlineResults from './OnlineResults.svelte';
 
   let {
     onShown = () => {},
@@ -16,6 +17,8 @@
   type PresSummary = { id: string; title: string; slideCount: number; thumb?: string };
   let presentations = $state<PresSummary[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Song sites are searched too, for whoever can add songs. */
+  const online = $derived(app.role === 'admin' || app.role === 'operator' || app.role === 'editor');
 
   async function search() {
     const query = encodeURIComponent(q);
@@ -47,7 +50,7 @@
 <div class="stack">
   <input type="search" bind:value={q} placeholder={app.t('songs.search')} aria-label={app.t('songs.search')} autocomplete="off" enterkeyhint="search" />
   <p class="muted count">{app.t('songs.count', { count: results.length })}</p>
-  {#if results.length === 0 && presentations.length === 0}
+  {#if results.length === 0 && presentations.length === 0 && !(online && q.trim().length >= 2)}
     <p class="empty">{app.t('songs.empty')}</p>
   {/if}
   <ul class="list">
@@ -87,6 +90,7 @@
       {/each}
     </ul>
   {/if}
+  {#if online}<OnlineResults {q} {onShown} />{/if}
 </div>
 
 <style>

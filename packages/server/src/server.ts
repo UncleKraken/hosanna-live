@@ -61,6 +61,7 @@ import { PresentationStore } from './presentations.js';
 import { registerImportRoutes } from './importer.js';
 import { EXT_TYPES, FILE_RE, MEDIA_TYPES, MediaStore, TooLargeError, parseRange } from './media.js';
 import { BibleImportError, readBibleUpload } from './bibleImport.js';
+import { importDownloadedSong, registerOnlineRoutes, type OnlineSongs } from './online.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -80,6 +81,8 @@ export interface HostOptions {
   appVersion?: string;
   /** Run automatic backups and folder sync on timers. Default true (tests turn it off). */
   timers?: boolean;
+  /** Network access for online song search (tests pass a fake). */
+  fetch?: typeof fetch;
 }
 
 /** A physical screen, as the desktop shell sees it. */
@@ -148,6 +151,10 @@ export class HostServer {
   readonly backups: BackupManager;
   readonly sync: FolderSync;
   readonly parts: LibraryParts;
+  /** Set by the desktop shell: opens a song website in the app's own browser. */
+  songBrowser: ((url: string) => void) | null = null;
+  /** Online song search (Adhurojmë së Bashku, Open Worship Songs, LRCLIB). */
+  online!: OnlineSongs;
 
   constructor(private opts: HostOptions) {
     this.library = new Library(opts.dataDir);
@@ -297,6 +304,14 @@ export class HostServer {
   }
 
   // ---------------------------------------------------------------------
+
+  /** A song file downloaded in the desktop song browser: save it to the library. */
+  async importDownloadedSong(name: string, data: Uint8Array): Promise<Array<{ title: string; id: string; existing: boolean }>> {
+    const songs = await importDownloadedSong(this.library, name, data);
+    const added = songs.find((s) => !s.existing);
+    if (added) this.libraryChanged('songs', { songId: added.id });
+    return songs;
+  }
 
   private broadcast(msg: ServerMessage): void {
     const data = JSON.stringify(msg);
@@ -514,6 +529,16 @@ export class HostServer {
       dialogs: () => this.dialogs,
       require: (req, reply, roles) => this.require(req, reply, roles),
       restored: (r: RestoreResult) => this.libraryArrived(['songs', 'plans', 'presentations', ...r.kinds], r.kinds.includes('settings') ? ['look', 'live'] : []),
+    });
+
+    this.online = registerOnlineRoutes({
+      app,
+      library: this.library,
+      dataDir: this.opts.dataDir,
+      require: (req, reply, roles) => this.require(req, reply, roles),
+      changed: (what, ids) => this.libraryChanged(what, ids),
+      openBrowser: () => this.songBrowser,
+      fetchFn: this.opts.fetch,
     });
 
     // ---- plans -----------------------------------------------------------

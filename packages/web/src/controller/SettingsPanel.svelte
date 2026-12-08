@@ -8,6 +8,7 @@
   import { streamUrl } from './settings/stream';
   import StageSettings from './settings/StageSettings.svelte';
   import BackupSync from './settings/BackupSync.svelte';
+  import OnlineSongs from './settings/OnlineSongs.svelte';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -313,6 +314,8 @@
     {#if canOperate}<button class="wide" onclick={() => (app.settingsSection = 'stream')}>{app.t('stream.openSettings')}</button>{/if}
   </section>
   {/if}
+
+  {#if show('online') && canOperate}<OnlineSongs admin={isAdmin} />{/if}
 
   {#if show('keyboard')}
   <section class="card">
