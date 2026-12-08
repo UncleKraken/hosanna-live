@@ -89,7 +89,7 @@ export type Background =
 
 export interface OutputInfo {
   id: string;
-  role: 'audience' | 'stage' | 'lower-third';
+  role: 'audience' | 'stage' | 'lower-third' | 'stream';
   /** "window" for a physical display, "browser" for a remote page. */
   kind: 'window' | 'browser';
   name: string;
@@ -145,6 +145,130 @@ export function sanitizeLook(input: unknown, base: Look = defaultLook()): Look {
     if (design) out.design = design;
     else delete out.design;
   }
+  return out;
+}
+
+/**
+ * How words look on the livestream (OBS, vMix, YouTube, Facebook). The stream
+ * page is a web page with a see-through background, so the camera picture
+ * shows through; nothing here changes the audience screen.
+ */
+export interface StreamLook {
+  /** Words appear on the stream at all (a quick "hide on stream" switch). */
+  visible: boolean;
+  /** bar = words in a box, clean = words with an outline only, full = full-screen slide. */
+  style: 'bar' | 'clean' | 'full';
+  position: 'bottom' | 'top';
+  align: 'center' | 'left';
+  font: Look['font'];
+  /** Multiplies the auto-fit text size (0.6 to 1.4). */
+  scale: number;
+  color: string;
+  /** Box colour and how solid it is (0 = see-through, 1 = solid). */
+  boxColor: string;
+  boxOpacity: number;
+  /** Dark outline around letters so words read on any camera shot. */
+  outline: boolean;
+  uppercase: boolean;
+  /** What is behind the words: see-through, a key colour, or the audience background (full style). */
+  background: 'transparent' | 'green' | 'blue' | 'black' | 'live';
+  /** Show the second song language / Bible translation too. */
+  twoLanguages: boolean;
+  /** Show the song title, Bible reference or copyright line. */
+  footer: boolean;
+  /** Imported PowerPoint / PDF slides: show the picture on the stream. */
+  pictures: boolean;
+  /** Countdowns on the stream. */
+  countdowns: boolean;
+  /** Announcement messages (for example "parents of child 12"): usually only for people in the room. */
+  messages: boolean;
+  /** Logo layer on the stream. */
+  logo: boolean;
+}
+
+export const STREAM_STYLES = ['bar', 'clean', 'full'] as const;
+export const STREAM_BACKGROUNDS = ['transparent', 'green', 'blue', 'black', 'live'] as const;
+
+export function defaultStreamLook(): StreamLook {
+  return {
+    visible: true,
+    style: 'bar',
+    position: 'bottom',
+    align: 'center',
+    font: 'sans',
+    scale: 1,
+    color: '#ffffff',
+    boxColor: '#0a0c14',
+    boxOpacity: 0.82,
+    outline: true,
+    uppercase: false,
+    background: 'transparent',
+    twoLanguages: true,
+    footer: true,
+    pictures: false,
+    countdowns: true,
+    messages: false,
+    logo: false,
+  };
+}
+
+/** The valid fields of a partial stream look; bad or unknown values are dropped. */
+export function pickStreamLook(input: unknown): Partial<StreamLook> {
+  const out: Partial<StreamLook> = {};
+  if (!input || typeof input !== 'object') return out;
+  const i = input as Record<string, unknown>;
+  const hex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  if ((STREAM_STYLES as readonly unknown[]).includes(i.style)) out.style = i.style as StreamLook['style'];
+  if (i.position === 'bottom' || i.position === 'top') out.position = i.position;
+  if (i.align === 'center' || i.align === 'left') out.align = i.align;
+  if (typeof i.font === 'string' && (LOOK_FONTS as readonly string[]).includes(i.font)) out.font = i.font as Look['font'];
+  if (typeof i.scale === 'number' && Number.isFinite(i.scale)) out.scale = Math.min(1.4, Math.max(0.6, i.scale));
+  if (hex(i.color)) out.color = i.color.toLowerCase();
+  if (hex(i.boxColor)) out.boxColor = i.boxColor.toLowerCase();
+  if (typeof i.boxOpacity === 'number' && Number.isFinite(i.boxOpacity)) out.boxOpacity = Math.min(1, Math.max(0, Math.round(i.boxOpacity * 100) / 100));
+  if ((STREAM_BACKGROUNDS as readonly unknown[]).includes(i.background)) out.background = i.background as StreamLook['background'];
+  for (const k of ['visible', 'outline', 'uppercase', 'twoLanguages', 'footer', 'pictures', 'countdowns', 'messages', 'logo'] as const) {
+    if (typeof i[k] === 'boolean') out[k] = i[k] as boolean;
+  }
+  return out;
+}
+
+/** Validate a partial stream look from a client; bad values keep the base value. */
+export function sanitizeStreamLook(input: unknown, base: StreamLook = defaultStreamLook()): StreamLook {
+  return { ...base, ...pickStreamLook(input) };
+}
+
+/**
+ * Read per-page overrides from a stream page URL, so one church can run two
+ * OBS sources with different looks, e.g.
+ * /output/stream?style=clean&pos=top&bg=green&langs=1
+ */
+export function streamOverridesFromQuery(q: URLSearchParams): Partial<StreamLook> {
+  const raw: Record<string, unknown> = {};
+  const bool = (v: string | null) => (v === null ? undefined : v === '1' || v === 'true' || v === 'yes' || v === 'on');
+  const hex = (v: string | null) => (v ? (v.startsWith('#') ? v : `#${v}`) : undefined);
+  raw.style = q.get('style') ?? undefined;
+  raw.position = q.get('pos') ?? q.get('position') ?? undefined;
+  raw.align = q.get('align') ?? undefined;
+  raw.background = q.get('bg') ?? q.get('background') ?? undefined;
+  raw.font = q.get('font') ?? undefined;
+  const num = (v: string | null) => (v === null || v.trim() === '' ? undefined : Number(v));
+  raw.scale = num(q.get('scale') ?? q.get('size'));
+  raw.color = hex(q.get('color'));
+  raw.boxColor = hex(q.get('box'));
+  const op = num(q.get('opacity'));
+  raw.boxOpacity = op !== undefined && op > 1 ? op / 100 : op;
+  raw.outline = bool(q.get('outline'));
+  raw.uppercase = bool(q.get('upper'));
+  const langs = q.get('langs');
+  raw.twoLanguages = langs === '1' ? false : langs === '2' ? true : undefined;
+  raw.footer = bool(q.get('footer'));
+  raw.pictures = bool(q.get('pictures'));
+  raw.countdowns = bool(q.get('countdowns'));
+  raw.messages = bool(q.get('messages'));
+  raw.logo = bool(q.get('logo'));
+  // Only valid keys: the operator's settings fill the rest. "Hide on stream" always wins.
+  const { visible: _v, ...out } = pickStreamLook(raw);
   return out;
 }
 
@@ -205,6 +329,8 @@ export interface LiveState {
     maxLines: number;
   };
   look: Look;
+  /** Livestream page look (/output/stream). */
+  stream: StreamLook;
   outputs: OutputInfo[];
   /** Phones, tablets and computers connected as controllers. */
   devices: number;
@@ -221,6 +347,7 @@ export function initialState(): LiveState {
     layers: { background: { kind: 'color', color: '#000000' }, contentVisible: true, message: null, black: false, logo: false, video: null, audio: null },
     settings: { languages: [], translations: [], maxLines: 4 },
     look: defaultLook(),
+    stream: defaultStreamLook(),
     outputs: [],
     devices: 0,
     hostTime: Date.now(),

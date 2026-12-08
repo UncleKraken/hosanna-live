@@ -20,9 +20,11 @@ import {
   playbackPosition,
   sanitizeBackground,
   sanitizeLook,
+  sanitizeStreamLook,
   type Background,
   type LiveState,
   type Look,
+  type StreamLook,
   type OutputInfo,
   type Playback,
   type SlideSummary,
@@ -87,20 +89,21 @@ export class Engine {
   /** Items shown without being in the plan (quick Bible lookup, song search). */
   private adhoc = new Map<string, PlanItem>();
   private slideCache = new Map<string, Slide[]>();
-  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices'>> = [];
+  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices' | 'stream'>> = [];
   readonly log: ShowLogEntry[] = [];
   /** Host clock (replaceable in tests). */
   private now: () => number = () => Date.now();
 
   constructor(
     private source: ContentSource,
-    opts: { languages?: string[]; translations?: string[]; maxLines?: number; look?: Partial<Look>; background?: Background; now?: () => number } = {},
+    opts: { languages?: string[]; translations?: string[]; maxLines?: number; look?: Partial<Look>; background?: Background; stream?: Partial<StreamLook>; now?: () => number } = {},
   ) {
     if (opts.now) this.now = opts.now;
     this.s.settings.languages = opts.languages ?? [];
     this.s.settings.translations = opts.translations ?? [];
     if (opts.maxLines && opts.maxLines >= 1 && opts.maxLines <= 8) this.s.settings.maxLines = Math.round(opts.maxLines);
     if (opts.look) this.s.look = sanitizeLook(opts.look);
+    if (opts.stream) this.s.stream = sanitizeStreamLook(opts.stream);
     const bg = sanitizeBackground(opts.background);
     if (bg) this.s.layers.background = bg;
   }
@@ -359,6 +362,9 @@ export class Engine {
       }
       case 'look.set':
         s.look = sanitizeLook(cmd.look, s.look);
+        return true;
+      case 'stream.set':
+        s.stream = sanitizeStreamLook(cmd.stream, s.stream);
         return true;
       case 'background.set': {
         const bg = sanitizeBackground(cmd.background);
@@ -687,7 +693,8 @@ export class Engine {
   }
 
   private pushHistory(state: LiveState): void {
-    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, ...rest } = state;
+    // Stream settings are set-up, not show content: undo never changes them.
+    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, stream: _st, ...rest } = state;
     this.history.push(structuredClone(rest));
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }

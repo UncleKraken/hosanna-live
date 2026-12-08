@@ -20,3 +20,4 @@ export { parseXml, type XmlElement } from './import/xml.js';
 export * from './bible/formats.js';
 export * from './bible/xml.js';
 export * from './bible/topics.js';
+export * from './stream.js';

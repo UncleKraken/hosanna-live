@@ -5,7 +5,7 @@
  * never change the meaning of an existing one without bumping PROTOCOL_VERSION.
  */
 import type { MediaRef } from './model.js';
-import type { Background, LiveState, Look } from './state.js';
+import type { Background, LiveState, Look, StreamLook } from './state.js';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -30,6 +30,7 @@ export type Command =
   | { type: 'countdown.show'; seconds: number; title?: string }
   | { type: 'look.set'; look: Partial<Look> }
   | { type: 'background.set'; background: Background }
+  | { type: 'stream.set'; stream: Partial<StreamLook> }
   | { type: 'layer.clear'; layer: LayerName | 'all' }
   | { type: 'output.black'; on?: boolean }
   | { type: 'output.logo'; on?: boolean }
@@ -77,6 +78,7 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'countdown.show': OPERATE,
   'look.set': OPERATE,
   'background.set': OPERATE,
+  'stream.set': OPERATE,
   'layer.clear': OPERATE,
   'output.black': OPERATE,
   'output.logo': OPERATE,

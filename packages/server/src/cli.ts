@@ -30,7 +30,8 @@ console.log(`Hosanna Live host running.
   Admin controller (this computer): http://localhost:${server.port}/#token=${token}
   Phones and tablets:               ${base}   PIN ${pin}
   Audience output:                  ${base}/output/main
-  Stage view:                       ${base}/stage`);
+  Stage view:                       ${base}/stage
+  Livestream (OBS / vMix):          ${base}/output/stream`);
 
 const stop = async () => {
   await server.stop();

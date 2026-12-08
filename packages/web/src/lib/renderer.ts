@@ -7,7 +7,7 @@
  * change independently: moving to the next verse cross-fades only the text,
  * the background keeps playing.
  */
-import { defaultLook, playbackPosition, type Background, type ContentElement, type LiveState, type Look, type Playback, type SlideContent, type SlideDesign, type Transition } from '@hosanna/core';
+import { defaultLook, playbackPosition, sanitizeStreamLook, streamFrame, type StreamLook, type Background, type ContentElement, type LiveState, type Look, type Playback, type SlideContent, type SlideDesign, type Transition } from '@hosanna/core';
 import {
   FONT_STACKS,
   animateDesignIn,
@@ -24,7 +24,8 @@ import {
 
 export { FONT_STACKS };
 
-export type Profile = 'audience' | 'stage' | 'lower-third' | 'preview';
+/** stream = the livestream page (OBS / vMix browser source), styled by state.stream. */
+export type Profile = 'audience' | 'stage' | 'stream' | 'preview';
 
 export interface RendererOptions {
   profile: Profile;
@@ -37,10 +38,15 @@ export interface RendererOptions {
   clockOffset?: () => number;
   /** Play sound (videos and music). Default: the audience screen only. */
   sound?: boolean;
+  /** Stream profile: per-page overrides (from the URL or a settings preview). */
+  stream?: Partial<StreamLook>;
 }
 
 /** Music fades in over this long when it starts from the top. */
 const AUDIO_FADE_IN_MS = 1200;
+
+/** Key colours that video mixers (OBS chroma key, vMix, ATEM) remove best. */
+export const STREAM_KEY_COLORS = { green: '#00b140', blue: '#0047bb', black: '#000000' } as const;
 
 const W = 1920;
 const H = 1080;
@@ -84,12 +90,26 @@ const STYLE = `
 .hl-logo.on{opacity:1}
 .hl-black{background:#000;opacity:0;pointer-events:none}
 .hl-black.on{opacity:1}
-/* lower third: transparent, text in a bar */
-.p-lower-third .hl-bg{background:transparent}
-.p-lower-third .hl-box{top:auto;height:250px;bottom:60px;left:160px;right:160px;background:rgba(10,12,20,.82);border-radius:14px;padding:20px 40px;--fs:56px}
-.p-lower-third .hl-lines{text-shadow:none}
-.p-lower-third .hl-footer{bottom:20px;font-size:28px}
-.p-lower-third .hl-logo,.p-lower-third .hl-black{background:transparent}
+/* livestream: words over the camera picture */
+.p-stream .hl-logo,.p-stream .hl-black{background:transparent}
+.p-stream .hl-black{display:none}
+.p-stream .hl-lines{text-shadow:none}
+.p-stream .hl-lines.secondary{color:inherit;opacity:.86}
+.st-outline .hl-lines,.st-outline .hl-st-foot,.st-outline .hl-countdown,.st-outline .hl-countdown-title,.st-outline .hl-footer{
+  text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000,0 -3px 0 #000,0 3px 0 #000,-3px 0 0 #000,3px 0 0 #000,0 4px 18px rgba(0,0,0,.75)}
+.st-plain .hl-countdown,.st-plain .hl-countdown-title{text-shadow:none}
+.st-bar .hl-box,.st-clean .hl-box{top:auto;bottom:64px;height:270px;left:150px;right:150px;--fs:56px}
+.st-bar .hl-box{background:var(--st-box);border-radius:16px;padding:18px 48px}
+.st-top.st-bar .hl-box,.st-top.st-clean .hl-box{top:56px;bottom:auto}
+.st-left .hl-box{align-items:flex-start;text-align:left}
+.st-left.st-bar .hl-box,.st-left.st-clean .hl-box{left:96px;right:420px}
+.hl-st-foot{font-size:calc(var(--fs) * .5);opacity:.8;margin-top:calc(var(--fs) * .22);font-weight:500}
+.st-bar .hl-countdown,.st-clean .hl-countdown{font-size:150px}
+.st-bar .hl-countdown-title,.st-clean .hl-countdown-title{font-size:44px;margin-bottom:6px}
+.st-bar .hl-message,.st-clean .hl-message{font-size:40px;padding:16px 60px}
+.st-top .hl-message{top:auto;bottom:0;transform:translateY(110%)}
+.st-top .hl-message.on{transform:none}
+.p-stream:not(.st-solid) .hl-logo{color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.8);font-size:72px;align-items:flex-end;padding-bottom:80px}
 /* stage: current big, next small, clock */
 .p-stage .hl-box{top:120px;bottom:420px;left:60px;right:60px;--fs:96px}
 .p-stage .hl-lines{text-shadow:none}
@@ -134,6 +154,8 @@ export class Renderer {
   private lastBg = '';
   private lastLook = '';
   private look: Look = defaultLook();
+  private stream: StreamLook = sanitizeStreamLook(undefined);
+  private lastStream = '';
   private countdownTimer?: ReturnType<typeof setInterval>;
   private resizeObserver: ResizeObserver;
   private clockTimer?: ReturnType<typeof setInterval>;
@@ -225,44 +247,53 @@ export class Renderer {
     return this.look.design?.elements.find((e): e is ContentElement => e.kind === 'content');
   }
 
+  private get isStream() {
+    return this.opts.profile === 'stream';
+  }
+
   update(state: LiveState) {
     const { layers, live } = state;
     // Look (font, colour, transition, song design). A change re-fits the text.
     const look = state.look ?? defaultLook();
-    const lookKey = JSON.stringify(look);
+    if (this.isStream) this.applyStream(sanitizeStreamLook(this.opts.stream, state.stream ?? undefined));
+    const lookKey = JSON.stringify(look) + this.lastStream;
     if (lookKey !== this.lastLook) {
       this.lastLook = lookKey;
       this.look = look;
       const c = this.canvas;
-      c.style.setProperty('--hl-font', FONT_STACKS[look.font] ?? FONT_STACKS.sans);
-      c.style.setProperty('--hl-color', look.color);
+      const st = this.isStream ? this.stream : null;
+      c.style.setProperty('--hl-font', FONT_STACKS[st?.font ?? look.font] ?? FONT_STACKS.sans);
+      c.style.setProperty('--hl-color', st?.color ?? look.color);
       if (this.opts.fade === undefined) c.style.setProperty('--hl-fade', `${look.transition === 'cut' ? 0 : look.transitionMs}ms`);
-      c.classList.toggle('no-shadow', !look.shadow);
-      c.classList.toggle('upper', look.uppercase);
-      c.classList.toggle('pos-bottom', look.position === 'bottom' && this.opts.profile !== 'stage');
+      c.classList.toggle('no-shadow', st ? false : !look.shadow);
+      c.classList.toggle('upper', st?.uppercase ?? look.uppercase);
+      c.classList.toggle('pos-bottom', look.position === 'bottom' && this.opts.profile !== 'stage' && !st);
       this.drawDecorations();
       this.lastKey = '';
     }
-    // Background: cross-fades, so a new video never pops in.
-    const bgKey = JSON.stringify(layers.background);
+    // Background: cross-fades, so a new video never pops in. The stream page may use a key colour instead.
+    const streamBg = this.isStream ? this.stream.background : null;
+    const bgKey = JSON.stringify(layers.background) + (streamBg ?? '');
     if (bgKey !== this.lastBg) {
       const first = this.lastBg === '';
       this.lastBg = bgKey;
-      this.setBackground(layers.background, !first);
+      this.setBackground(layers.background, !first, streamBg);
     }
 
     // Content: transition only when it actually changes.
-    const content = layers.contentVisible ? live.content : null;
+    const frame = this.isStream ? streamFrame(state, this.stream) : null;
+    const content = frame ? frame.content : layers.contentVisible ? live.content : null;
     const key = JSON.stringify(content);
     if (key !== this.lastKey) {
       this.lastKey = key;
       this.swap(content);
     }
 
-    this.message.textContent = layers.message ?? '';
-    this.message.classList.toggle('on', !!layers.message);
-    this.logo.classList.toggle('on', layers.logo);
-    this.black.classList.toggle('on', layers.black);
+    const message = frame ? frame.message : layers.message;
+    this.message.textContent = message ?? '';
+    this.message.classList.toggle('on', !!message);
+    this.logo.classList.toggle('on', frame ? frame.logo : layers.logo);
+    this.black.classList.toggle('on', !frame && layers.black);
 
     this.lastState = state;
     this.syncMedia(true);
@@ -276,12 +307,14 @@ export class Renderer {
     }
   }
 
-  private setBackground(b: Background, fade: boolean) {
-    this.bg.style.background = this.opts.profile === 'lower-third' ? 'transparent' : '#000';
-    if (this.opts.profile === 'lower-third') {
+  private setBackground(b: Background, fade: boolean, streamBg: StreamLook['background'] | null = null) {
+    if (streamBg !== null && streamBg !== 'live') {
+      // Stream page: see-through or a key colour for the video mixer.
       this.bg.replaceChildren();
+      this.bg.style.background = streamBg === 'transparent' ? 'transparent' : STREAM_KEY_COLORS[streamBg as keyof typeof STREAM_KEY_COLORS];
       return;
     }
+    this.bg.style.background = '#000';
     const node = buildBackground(b.kind === 'none' ? { kind: 'color', color: '#000000' } : b);
     const old = [...this.bg.children];
     this.bg.append(node);
@@ -524,7 +557,7 @@ export class Renderer {
     }
     // Full-screen video: drawn whole; the video layer says where it is.
     if (content.video) {
-      if (this.opts.profile === 'lower-third' || this.opts.profile === 'stage') return;
+      if ((this.isStream && this.stream.style !== 'full') || this.opts.profile === 'stage') return;
       const v = el('video', 'hl-slide-video');
       Object.assign(v, { muted: true, playsInline: true, preload: 'auto' });
       v.src = content.video.url;
@@ -535,7 +568,8 @@ export class Renderer {
     if (content.audio) return;
     // Imported presentation slide: the picture is the slide, or a background under the text.
     const img = content.image;
-    const lowerThird = this.opts.profile === 'lower-third';
+    // Bar and clean stream styles draw words only; the picture would cover the camera.
+    const lowerThird = this.isStream && this.stream.style !== 'full';
     const designed = !!content.design && this.designs;
     if (img && !lowerThird && (img.cover || designed || this.opts.profile !== 'stage' || !(content.lines[content.languages[0]!] ?? []).length)) {
       const pic = el('img', `hl-slide-img${img.cover ? ' cover' : ''}`);
@@ -561,9 +595,31 @@ export class Renderer {
       }
       box.append(block);
     });
+    if (lowerThird && content.footer) {
+      // In a bar the reference belongs with the words, not at the screen's edge.
+      footer.textContent = '';
+      box.append(Object.assign(el('div', 'hl-st-foot'), { textContent: content.footer }));
+    }
     const cb = this.contentBox;
-    const max = cb ? cb.size : this.opts.profile === 'lower-third' ? 64 : this.opts.profile === 'stage' ? 110 : 96;
-    fitText(box, this.opts.profile === 'stage' ? max : Math.round(max * this.look.scale), 24);
+    const max = cb ? cb.size : lowerThird ? (this.stream.style === 'bar' ? 64 : 72) : this.opts.profile === 'stage' ? 110 : 96;
+    const scale = this.isStream ? this.stream.scale : this.look.scale;
+    fitText(box, this.opts.profile === 'stage' ? max : Math.round(max * scale), 24);
+  }
+
+  /** Stream profile: apply the stream look as classes on the canvas. */
+  private applyStream(st: StreamLook) {
+    const key = JSON.stringify(st);
+    if (key === this.lastStream) return;
+    this.lastStream = key;
+    this.stream = st;
+    const c = this.canvas;
+    for (const s of ['bar', 'clean', 'full'] as const) c.classList.toggle(`st-${s}`, st.style === s);
+    c.classList.toggle('st-top', st.position === 'top');
+    c.classList.toggle('st-left', st.align === 'left');
+    c.classList.toggle('st-outline', st.outline);
+    c.classList.toggle('st-plain', !st.outline);
+    c.classList.toggle('st-solid', st.background !== 'transparent');
+    c.style.setProperty('--st-box', hexToRgba(st.boxColor, st.boxOpacity));
   }
 
   destroy() {
@@ -634,6 +690,12 @@ function syncElement(m: HTMLMediaElement, p: Playback, now: number) {
       }
     });
   } else if (!shouldPlay && !m.paused) m.pause();
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.replace('#', ''), 16);
+  if (!Number.isFinite(n)) return `rgba(0,0,0,${alpha})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] {

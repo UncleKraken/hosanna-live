@@ -4,6 +4,8 @@
   import { app, api, type View } from './store.svelte';
   import { hint } from './shared/hint';
   import Displays from './settings/Displays.svelte';
+  import Stream from './settings/Stream.svelte';
+  import { streamUrl } from './settings/stream';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -15,6 +17,7 @@
     ['B  .', 'keys.black'],
     ['C', 'keys.text'],
     ['L', 'keys.logo'],
+    ['S', 'keys.stream'],
     ['Esc', 'keys.clear'],
     ['Ctrl+Z', 'keys.undo'],
   ];
@@ -188,6 +191,10 @@
     <Displays />
   {/if}
 
+  {#if canOperate && section === 'stream'}
+    <Stream {base} />
+  {/if}
+
   {#if canOperate && show('slides')}
     <section class="card">
       <h3>{app.t('settings.slides')}</h3>
@@ -295,8 +302,9 @@
     <ul class="links">
       <li><span class="muted">{app.t('settings.outMain')}</span><code>{base}/output/main</code></li>
       <li><span class="muted">{app.t('settings.outStage')}</span><code>{base}/stage</code></li>
-      <li><span class="muted">{app.t('settings.outLower')}</span><code>{base}/output/lower-third</code></li>
+      <li><span class="muted">{app.t('settings.outLower')}</span><code>{streamUrl(base)}</code></li>
     </ul>
+    {#if canOperate}<button class="wide" onclick={() => (app.settingsSection = 'stream')}>{app.t('stream.openSettings')}</button>{/if}
   </section>
   {/if}
 
