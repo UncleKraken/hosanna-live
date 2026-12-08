@@ -10,7 +10,7 @@
     { head: 'settings.groupGeneral', items: ['general'] },
     { head: 'settings.groupPresenting', items: ['screens', 'stream', 'slides'] },
     { head: 'settings.groupConnect', items: ['phones', 'keyboard'] },
-    { head: 'settings.groupSystem', items: ['advanced', 'about'] },
+    { head: 'settings.groupSystem', items: ['backup', 'advanced', 'about'] },
   ];
   const all = groups.flatMap((g) => g.items);
   const visible = $derived(

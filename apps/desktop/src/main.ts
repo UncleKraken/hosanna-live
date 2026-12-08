@@ -58,7 +58,7 @@ async function start() {
   let lastErr: unknown;
   for (let port = 7070; port < 7080; port++) {
     try {
-      server = new HostServer({ dataDir, webRoot, resourcesDir, port });
+      server = new HostServer({ dataDir, webRoot, resourcesDir, port, appVersion: app.getVersion() });
       await server.start();
       lastErr = undefined;
       break;
@@ -87,6 +87,33 @@ async function start() {
     assign: (role, value) => assign(role, value),
     identify: identifyDisplays,
     toggleSingleScreen,
+  };
+
+  // Backup and sync use the system's own file dialogs on this computer.
+  const open = (o: Electron.OpenDialogOptions) => (operator ? dialog.showOpenDialog(operator, o) : dialog.showOpenDialog(o));
+  server.dialogs = {
+    pickFolder: async (title) => {
+      const r = await open({ title, properties: ['openDirectory', 'createDirectory'] });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    saveFile: async (defaultName, title) => {
+      const o: Electron.SaveDialogOptions = {
+        title,
+        defaultPath: join(app.getPath('documents'), defaultName),
+        filters: [{ name: 'Hosanna Live backup', extensions: ['hosanna'] }],
+      };
+      const r = await (operator ? dialog.showSaveDialog(operator, o) : dialog.showSaveDialog(o));
+      return r.canceled ? null : (r.filePath ?? null);
+    },
+    openFile: async (title) => {
+      const r = await open({
+        title,
+        properties: ['openFile'],
+        filters: [{ name: 'Hosanna Live backup', extensions: ['hosanna'] }],
+      });
+      return r.canceled ? null : (r.filePaths[0] ?? null);
+    },
+    openFolder: (path) => void shell.openPath(path),
   };
 
   openOperator();

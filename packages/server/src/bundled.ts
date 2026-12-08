@@ -30,3 +30,18 @@ export function installBundledBibles(store: BibleStore, dir: string): string[] {
   }
   return installed;
 }
+
+/** Ids of the Bibles that ship with the app: backups and sync leave them out. */
+export function bundledBibleIds(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  const ids: string[] = [];
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.json')) continue;
+    try {
+      ids.push((JSON.parse(readFileSync(join(dir, f), 'utf8')) as Manifest).id);
+    } catch {
+      /* not a manifest */
+    }
+  }
+  return ids;
+}

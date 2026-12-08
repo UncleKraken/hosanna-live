@@ -57,8 +57,18 @@ export class MediaStore {
   private meta: Record<string, Meta> = {};
   private readonly indexFile: string;
 
+  private indexMtime = -1;
+
   constructor(readonly dir: string) {
     this.indexFile = join(dir, 'index.json');
+    this.refresh();
+  }
+
+  /** Re-read index.json when something else (a backup restore, folder sync) changed it. */
+  private refresh() {
+    const m = statSync(this.indexFile, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+    if (m === this.indexMtime) return;
+    this.indexMtime = m;
     try {
       const raw = JSON.parse(readFileSync(this.indexFile, 'utf8')) as unknown;
       if (raw && typeof raw === 'object') this.meta = raw as Record<string, Meta>;
@@ -71,10 +81,12 @@ export class MediaStore {
     const tmp = `${this.indexFile}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(this.meta, null, 1));
     renameSync(tmp, this.indexFile);
+    this.indexMtime = statSync(this.indexFile, { throwIfNoEntry: false })?.mtimeMs ?? 0;
   }
 
   /** Library files, newest first. Slide pictures and posters are internal and left out. */
   list(): MediaInfo[] {
+    this.refresh();
     const out: MediaInfo[] = [];
     for (const f of readdirSync(this.dir)) {
       const info = this.info(f);
@@ -84,6 +96,7 @@ export class MediaStore {
   }
 
   info(file: string): MediaInfo | null {
+    this.refresh();
     const ext = EXT_TYPES[file.split('.').pop() ?? ''];
     if (!ext || !FILE_RE.test(file) || file.startsWith('slide-') || file.startsWith('poster-')) return null;
     let st;
@@ -200,4 +213,39 @@ export function parseRange(header: string, size: number): { start: number; end: 
   }
   if (start > end || start >= size) return null;
   return { start, end };
+}
+
+/**
+ * Bring names, lengths and posters from another computer's media index
+ * (a backup or the sync folder) into `targetIndex`. Entries this side already
+ * has win, so a rename here is never undone. Returns true when it changed.
+ */
+export function mergeMediaIndex(targetIndex: string, fromIndex: string): boolean {
+  const read = (f: string): Record<string, Meta> => {
+    try {
+      const raw = JSON.parse(readFileSync(f, 'utf8')) as unknown;
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, Meta>) : {};
+    } catch {
+      return {};
+    }
+  };
+  const target = read(targetIndex);
+  const from = read(fromIndex);
+  let changed = false;
+  for (const [file, meta] of Object.entries(from)) {
+    if (!FILE_RE.test(file) || !meta || typeof meta !== 'object') continue;
+    const cur = (target[file] ??= {});
+    for (const k of ['name', 'duration', 'poster', 'addedAt'] as const) {
+      if (cur[k] === undefined && meta[k] !== undefined) {
+        (cur as Record<string, unknown>)[k] = meta[k];
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    const tmp = `${targetIndex}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify(target, null, 1));
+    renameSync(tmp, targetIndex);
+  }
+  return changed;
 }

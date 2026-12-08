@@ -3,7 +3,7 @@
  * added or removed independently (design doc section 6). Books use standard
  * USFM codes so parallel display and cross-language references work.
  */
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -174,6 +174,29 @@ export class BibleStore {
   importUsfm(meta: BibleMeta, files: Array<{ name: string; content: string }>): number {
     const verses = files.flatMap((f) => parseUsfm(f.content));
     return this.importVerses(meta, verses);
+  }
+
+  /** The database file of a translation, for backups and sync. */
+  fileOf(id: string): string | undefined {
+    return this.open.has(id) ? join(this.dir, `${id}.db`) : undefined;
+  }
+
+  /**
+   * Add a translation from a database file another computer made (backup or
+   * sync folder). Kept as is when this computer already has that translation.
+   */
+  adopt(id: string, file: string): boolean {
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(id) || this.open.has(id)) return false;
+    const dest = join(this.dir, `${id}.db`);
+    copyFileSync(file, `${dest}.tmp`);
+    renameSync(`${dest}.tmp`, dest);
+    try {
+      this.load(id);
+      return true;
+    } catch {
+      this.remove(id);
+      return false;
+    }
   }
 
   /** Remove a translation. `forget` also stops a bundled one from coming back on the next start. */

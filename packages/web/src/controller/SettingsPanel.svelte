@@ -7,6 +7,7 @@
   import Stream from './settings/Stream.svelte';
   import { streamUrl } from './settings/stream';
   import StageSettings from './settings/StageSettings.svelte';
+  import BackupSync from './settings/BackupSync.svelte';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -323,6 +324,10 @@
       {/each}
     </dl>
   </section>
+  {/if}
+
+  {#if section === 'backup' && isAdmin}
+    <BackupSync />
   {/if}
 
   {#if show('advanced') && isAdmin}
