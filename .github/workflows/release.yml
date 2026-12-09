@@ -19,6 +19,29 @@
 #
 # macOS stays unsigned (ad-hoc) unless the Apple secrets in the README are added.
 
+name: Build desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  # Test-build the installers when a pull request changes the packaging.
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/release.yml'
+      - '.signpath/**'
+
+permissions:
+  contents: write
+  # SignPath reads the unsigned files from this run's artifacts.
+  actions: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+
 jobs:
   build:
     name: Build (${{ matrix.name }})
