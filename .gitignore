@@ -8,3 +8,5 @@ data/
 .DS_Store
 release/
 dist-types/
+apps/desktop/app-folder/
+apps/desktop/signed-*/

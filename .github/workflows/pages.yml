@@ -1,0 +1,48 @@
+# Publishes the website in site/ (download page, guide, code signing policy) to
+# GitHub Pages: https://unclekraken.github.io/hosanna-live/
+#
+# One-time setup in the repository: Settings > Pages > Build and deployment >
+# Source: "GitHub Actions". After that every change to site/ on main goes live.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/screenshots/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Put the site together
+        run: |
+          mkdir -p _site/assets
+          cp -r site/* _site/
+          cp docs/screenshots/*.jpg docs/screenshots/*.png _site/assets/
+          cp apps/desktop/build/icon.png _site/assets/icon.png
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

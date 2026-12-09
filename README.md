@@ -4,7 +4,9 @@
 
 *Softuer falas dhe me burim të hapur për prezantime në kishë. Një kompjuter në kishë drejton ekranet; çdokush nga ekipi e kontrollon nga telefoni ose tableti përmes Wi-Fi-së, pa instaluar asgjë.*
 
-> Status: **prototype (v0.4)**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges. Installers for Windows and Mac are on the [Releases page](https://github.com/UncleKraken/hosanna-live/releases) (not code-signed yet, see [Install](#install)).
+**[Download for Windows and Mac](https://unclekraken.github.io/hosanna-live/)** · **[Guide](https://unclekraken.github.io/hosanna-live/guide.html)** · [Udhëzuesi shqip](https://unclekraken.github.io/hosanna-live/guide.html?lang=sq) · [Code signing policy](https://unclekraken.github.io/hosanna-live/code-signing.html)
+
+> Status: **v0.4, the first public release**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges and please [report problems](https://github.com/UncleKraken/hosanna-live/issues). The apps are not code-signed yet, so Windows and macOS ask you to confirm once (see [Install](#install)).
 
 ![Live mode on the church computer](docs/screenshots/live.jpg)
 
@@ -102,7 +104,7 @@
 
 ## Install
 
-Download the newest version from the **[Releases page](https://github.com/UncleKraken/hosanna-live/releases/latest)**. Only the church computer needs it. Phones and tablets install nothing: they open the address shown in the app.
+Download the newest version from the **[website](https://unclekraken.github.io/hosanna-live/)** (English and Albanian, with a short [guide](https://unclekraken.github.io/hosanna-live/guide.html)) or the **[Releases page](https://github.com/UncleKraken/hosanna-live/releases/latest)**. Only the church computer needs it. Phones and tablets install nothing: they open the address shown in the app.
 
 | Computer | Download |
 | --- | --- |
@@ -178,40 +180,30 @@ npm test
 
 Installers are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) on real Windows and macOS machines:
 
-- **Make a release:** push a version tag, for example `git tag v0.3.0 && git push origin v0.3.0` (or create a Release with a new `v…` tag on GitHub). The workflow builds the Windows setup, the Windows portable app and the macOS universal `.dmg`, and attaches them with a `SHA256SUMS.txt` to the GitHub Release for that tag, together with the update files (`latest.yml`, `latest-mac.yml`, `.blockmap`, the Mac `.zip`) that installed copies use to update themselves. Do not delete those from a release. The version number in the apps comes from the tag. Tags with a dash, like `v0.3.0-beta.1`, become pre-releases.
+Step-by-step release instructions, including the one-time GitHub settings and free Windows signing, are in **[docs/RELEASING.md](docs/RELEASING.md)**.
+
+- **Make a release:** push a version tag, for example `git tag v0.4.0 && git push origin v0.4.0` (or create a Release with a new `v…` tag on GitHub). If `docs/release-notes/<tag>.md` exists, it becomes the text of the Release. The workflow builds the Windows setup, the Windows portable app and the macOS universal `.dmg`, and attaches them with a `SHA256SUMS.txt` to the GitHub Release for that tag, together with the update files (`latest.yml`, `latest-mac.yml`, `.blockmap`, the Mac `.zip`) that installed copies use to update themselves. Do not delete those from a release. The version number in the apps comes from the tag. Tags with a dash, like `v0.4.0-beta.1`, become pre-releases.
 - **Test build without a release:** **Actions → Build desktop apps → Run workflow**, then download the files under *Artifacts* on the finished run.
+
+- **Website:** [`site/`](site/) is the download page, guide and code signing policy, in English and Albanian. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes it to GitHub Pages whenever it changes on `main`. The download buttons read the newest release from GitHub, so a new release needs no website change.
 
 To build on your own computer: `npm install`, then `npm run build` and `npm run dist:win -w @hosanna/desktop` on Windows or `npm run dist:mac -w @hosanna/desktop` on a Mac. Files appear in `apps/desktop/release/`. Packaging settings are in [`apps/desktop/electron-builder.config.cjs`](apps/desktop/electron-builder.config.cjs).
 
-### Code signing (optional, not set up yet)
+### Code signing
 
-Unsigned builds work, but people see the one-time warnings described under [Install](#install). Signing removes them. Nothing needs to change in the code: add the secrets below under **Settings → Secrets and variables → Actions** and the next release is signed automatically.
+Unsigned builds work, but people see the one-time warnings described under [Install](#install). Only free options are used.
 
-**macOS: Apple Developer Program** (about **US$99 per year**; registered non-profits can [ask Apple for a fee waiver](https://developer.apple.com/support/membership-fee-waivers/) in some countries).
+**Windows: SignPath Foundation (free for open source).** The release workflow is already wired for it: the program is signed first, then the installer and portable app built around it, and the update files are recomputed so automatic updates keep working. It switches on once the repository has the secret `SIGNPATH_API_TOKEN` and the variable `SIGNPATH_ORGANIZATION_ID`; each release then waits for an approver to approve it on signpath.io. How to apply and what to set up: [docs/RELEASING.md](docs/RELEASING.md#3-free-windows-code-signing-with-signpath-foundation). The artifact configurations to paste into SignPath are in [`.signpath/`](.signpath/artifact-configurations/). If you have an older certificate that can be exported as a `.pfx`/`.p12` file, it also works: add it as `WIN_CERT_P12_BASE64` (base64) and `WIN_CERT_PASSWORD`.
 
-1. Enroll as an individual or organization, then create a **Developer ID Application** certificate and export it from Keychain as a `.p12` file with a password.
-2. Create an [app-specific password](https://support.apple.com/en-us/102654) for your Apple ID (used for notarization).
-3. Add these secrets:
+**macOS: not signed** (Apple's Developer Program costs about US$99 a year). Mac users approve the app once, and Mac copies are told about new versions instead of updating themselves. If an Apple Developer account is ever available (registered non-profits can [ask Apple for a fee waiver](https://developer.apple.com/support/membership-fee-waivers/) in some countries), add these secrets under **Settings → Secrets and variables → Actions** and the next release is signed, notarized and updates itself, with no code change:
 
 | Secret | Value |
 | --- | --- |
-| `MAC_CERT_P12_BASE64` | The `.p12` file, base64-encoded (`base64 -i cert.p12 \| pbcopy`) |
+| `MAC_CERT_P12_BASE64` | A **Developer ID Application** certificate exported as `.p12`, base64-encoded (`base64 -i cert.p12 \| pbcopy`) |
 | `MAC_CERT_PASSWORD` | The `.p12` password |
 | `APPLE_ID` | Your Apple ID email |
-| `APPLE_APP_SPECIFIC_PASSWORD` | The app-specific password |
+| `APPLE_APP_SPECIFIC_PASSWORD` | An [app-specific password](https://support.apple.com/en-us/102654) |
 | `APPLE_TEAM_ID` | Your 10-character Team ID (developer.apple.com → Membership) |
-
-With these the `.dmg` is signed and notarized, Macs open it with no warning, and Mac copies update themselves automatically.
-
-**Windows: a code-signing certificate.** Since 2023, new certificates must live on a hardware token or a cloud signing service, so they cannot simply be stored as a file in GitHub. The practical options are:
-
-| Option | Cost | Notes |
-| --- | --- | --- |
-| [SignPath Foundation](https://signpath.org/) | **Free** for open-source projects | Best fit for Hosanna Live. Apply with the GitHub repo; they sign releases built by GitHub Actions. |
-| [Azure Trusted Signing](https://learn.microsoft.com/azure/trusted-signing/) | About US$10 per month | Cheapest paid option, but only for organizations and individuals in certain countries; check if yours is eligible. |
-| OV certificate from a certificate authority (Sectigo, SSL.com, Certum…) | About US$100–400 per year | Comes on a USB token or the CA's cloud signer. Certum has a cheaper open-source developer certificate. |
-
-Signing builds trust with Windows SmartScreen over time; the warning fades as more people download the signed app. Any of the services above needs one small extra step in the workflow, added once the account exists. If you have an older certificate that can be exported as a `.pfx`/`.p12` file, it works today: add it as `WIN_CERT_P12_BASE64` (base64) and `WIN_CERT_PASSWORD`.
 
 ## How it is built
 
@@ -248,8 +240,8 @@ Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`
 
 ## Roadmap
 
-- **Now (v0.3 prototype):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings, the richer team views, the slide editor with animations and moving backgrounds, video and music playback with announcement loops, livestream lyrics for OBS and vMix, stage screens for the band, and import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
-- **Next:** automatic backups, the 1872 Kristoforidhi Albanian Bible, the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
+- **Now (v0.4, first public release):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings, the richer team views, the slide editor with animations and moving backgrounds, video and music playback with announcement loops, livestream lyrics for OBS and vMix, stage screens for the band, and import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
+- **Next:** free Windows code signing (SignPath Foundation), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
 - **Later:** output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 
 ## Contributing

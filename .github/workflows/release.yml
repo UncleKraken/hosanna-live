@@ -1,32 +1,23 @@
 # Builds the Windows installer, Windows portable app and macOS (universal) .dmg.
 #
-#  - Push a tag like v0.2.0 (or publish a GitHub Release with that tag) and the
+#  - Push a tag like v0.4.0 (or publish a GitHub Release with that tag) and the
 #    installers are built and attached to the Release on GitHub, ready to download.
+#    If docs/release-notes/<tag>.md exists (for example v0.4.0.md), it becomes the
+#    text of the Release, followed by the download table.
 #  - "Run workflow" on the Actions tab (or a pull request that changes the
 #    packaging) builds them as a test, without a Release; download them from
 #    the finished run's "Artifacts".
 #
-# The version in the installers comes from the tag (v0.3.0 -> 0.3.0).
-# Code signing is optional: add the secrets listed in the README ("Code signing")
-# and the next build is signed. Without them the builds are unsigned.
-name: Build desktop apps
-
-on:
-  workflow_dispatch:
-  push:
-    tags: ['v*']
-  # Test-build the installers when a pull request changes the packaging.
-  pull_request:
-    paths:
-      - 'apps/desktop/**'
-      - '.github/workflows/release.yml'
-
-permissions:
-  contents: write
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# The version in the installers comes from the tag (v0.4.0 -> 0.4.0).
+#
+# Windows code signing (free, SignPath Foundation): once the repository has the
+# secret SIGNPATH_API_TOKEN and the variable SIGNPATH_ORGANIZATION_ID (see
+# docs/RELEASING.md), every tagged release is signed in two steps: first the
+# program inside the app, then the installer and portable app around it. Each
+# release waits until a SignPath approver approves it on signpath.io.
+# Without them, and for test builds, the Windows files are unsigned.
+#
+# macOS stays unsigned (ad-hoc) unless the Apple secrets in the README are added.
 
 jobs:
   build:
@@ -37,10 +28,8 @@ jobs:
         include:
           - name: Windows
             os: windows-latest
-            target: dist:win
           - name: macOS
             os: macos-latest
-            target: dist:mac
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -98,7 +87,109 @@ jobs:
             echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
           fi
 
-      - run: npm run ${{ matrix.target }} -w @hosanna/desktop -- --publish never
+      - name: Decide on Windows signing
+        id: signpath
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ] && [ -n "$TOKEN" ] && [ -n "$ORG" ] && [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "Windows: signing with SignPath"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Windows: not signing with SignPath (test build, or SignPath not set up yet)"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ---- macOS: one step.
+      - name: Build Mac app
+        if: runner.os == 'macOS'
+        run: npm run dist:mac -w @hosanna/desktop -- --publish never
+
+      # ---- Windows: built in two stages so SignPath can sign the program first and
+      # the installer around it second. Test builds take the same path, unsigned.
+      # 1. The app folder (no installer yet).
+      - name: Build Windows app folder
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          npx electron-builder --config electron-builder.config.cjs --win dir --x64 --publish never
+          rm -rf app-folder && mv release/win-unpacked app-folder && rm -rf release
+
+      - name: Upload app folder for signing
+        if: steps.signpath.outputs.enabled == 'true'
+        id: unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-win-app
+          path: apps/desktop/app-folder
+          if-no-files-found: error
+
+      - name: Sign the program (SignPath)
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'hosanna-live' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: win-app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          # Time for an approver to approve the request on signpath.io.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: apps/desktop/signed-app
+
+      - name: Use the signed program
+        if: steps.signpath.outputs.enabled == 'true'
+        working-directory: apps/desktop
+        shell: bash
+        run: rm -rf app-folder && mv signed-app app-folder
+
+      # 2. The installer and the portable app, built around the (signed) app folder.
+      - name: Build Windows installers
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        shell: bash
+        run: npx electron-builder --config electron-builder.config.cjs --win nsis portable --x64 --prepackaged app-folder --publish never
+
+      - name: Upload installers for signing
+        if: steps.signpath.outputs.enabled == 'true'
+        id: unsigned-installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-win-installers
+          path: |
+            apps/desktop/release/Hosanna-Live-Setup-*.exe
+            apps/desktop/release/Hosanna-Live-Portable-*.exe
+          if-no-files-found: error
+
+      - name: Sign the installers (SignPath)
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'hosanna-live' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: win-installers
+          github-artifact-id: ${{ steps.unsigned-installers.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: apps/desktop/signed-installers
+
+      # 3. Signing changes the .exe files, so latest.yml and the .blockmap (what
+      #    installed copies use to check and download updates) are recomputed from
+      #    the final files. Unsigned builds run it too, so this step is always tested.
+      - name: Refresh the Windows update files
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          if [ -d signed-installers ]; then cp -f signed-installers/*.exe release/; fi
+          node scripts/refresh-update-info.cjs release
 
       - uses: actions/upload-artifact@v4
         with:
@@ -118,32 +209,52 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/release-notes
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          # Only the finished files, not the unsigned copies sent to SignPath.
+          pattern: hosanna-live-*
           merge-multiple: true
 
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
+      - name: Write the release text
+        shell: bash
+        run: |
+          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+          {
+            if [ -f "$NOTES" ]; then cat "$NOTES"; echo; fi
+            cat <<EOF
+          ## Download
+
+          | Computer | File |
+          | --- | --- |
+          | Windows 10/11 (install) | \`Hosanna-Live-Setup-*.exe\` |
+          | Windows (no install, e.g. a USB stick) | \`Hosanna-Live-Portable-*.exe\` |
+          | Mac (Intel and Apple Silicon, macOS 12+) | \`Hosanna-Live-*-mac.dmg\` |
+
+          Only the church computer needs Hosanna Live. Phones and tablets install nothing: they open the address shown in the app.
+          First time? See the [download page and guide](https://unclekraken.github.io/hosanna-live/) for the one-time Windows and Mac security prompts.
+          Already installed? The app updates itself (Help › Check for updates).
+          The \`.zip\`, \`.blockmap\` and \`latest*.yml\` files are for those automatic updates. \`SHA256SUMS.txt\` lets you check a download.
+
+          [Code signing policy](https://unclekraken.github.io/hosanna-live/code-signing.html)
+          EOF
+          } > release-body.md
+          cat release-body.md
+
       - uses: softprops/action-gh-release@v2
         with:
           name: Hosanna Live ${{ github.ref_name }}
-          # Tags like v0.3.0-beta.1 are marked as pre-releases.
+          # Tags like v0.4.0-beta.1 are marked as pre-releases.
           prerelease: ${{ contains(github.ref_name, '-') }}
+          body_path: release-body.md
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: dist/*
-          body: |
-            ## Download
-
-            | Computer | File |
-            | --- | --- |
-            | Windows 10/11 (install) | `Hosanna-Live-Setup-*.exe` |
-            | Windows (no install, e.g. a USB stick) | `Hosanna-Live-Portable-*.exe` |
-            | Mac (Intel and Apple Silicon, macOS 12+) | `Hosanna-Live-*-mac.dmg` |
-
-            Already installed? The app updates itself (Help › Check for updates).
-            The `.zip`, `.blockmap` and `latest*.yml` files are for those automatic updates.
-            Phones and tablets need nothing: open the address shown in the app.
-            First-time install help: see the [README](https://github.com/${{ github.repository }}#install).
