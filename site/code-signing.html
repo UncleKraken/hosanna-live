@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code signing policy and privacy · Hosanna Live</title>
+  <meta name="title-en" content="Code signing policy and privacy · Hosanna Live">
+  <meta name="title-sq" content="Code signing policy dhe privatësia · Hosanna Live">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="assets/icon.png" alt="">Hosanna Live</a>
+      <nav>
+        <a href="./#download"><span lang="en">Download</span><span lang="sq">Shkarko</span></a>
+        <a href="guide.html"><span lang="en">Guide</span><span lang="sq">Udhëzuesi</span></a>
+        <a href="https://github.com/UncleKraken/hosanna-live">GitHub</a>
+      </nav>
+      <div class="lang" role="group" aria-label="Language / Gjuha">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="sq" aria-pressed="false">Shqip</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="doc">
+<div lang="en">
+  <h1>Code signing policy</h1>
+  <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+  <p class="note">Windows signing is being set up. Releases built before it is active are unsigned; the <a href="https://github.com/UncleKraken/hosanna-live/releases">release notes</a> say which versions are signed.</p>
+
+  <h2>What is signed</h2>
+  <p>Only the Windows files of Hosanna Live that are built from this project's own source code, by GitHub Actions, from a version tag in the <a href="https://github.com/UncleKraken/hosanna-live">public repository</a>: the program <code>Hosanna Live.exe</code>, the installer <code>Hosanna-Live-Setup-&lt;version&gt;.exe</code> and the portable app <code>Hosanna-Live-Portable-&lt;version&gt;.exe</code>. The build steps are in <a href="https://github.com/UncleKraken/hosanna-live/blob/main/.github/workflows/release.yml"><code>release.yml</code></a>. Third-party files that ship inside the app (such as Electron's own libraries) are included as their authors publish them.</p>
+
+  <h2>Team roles</h2>
+  <table>
+    <tr><th>Role</th><th>Who</th></tr>
+    <tr><td>Committers and reviewers</td><td><a href="https://github.com/UncleKraken">UncleKraken</a> (maintainer). Changes from anyone else are reviewed by a maintainer before they are merged.</td></tr>
+    <tr><td>Approvers</td><td><a href="https://github.com/UncleKraken">UncleKraken</a>. Every signing request is approved by hand.</td></tr>
+  </table>
+  <p>All team members use multi-factor authentication on GitHub and SignPath.</p>
+
+  <h2 id="privacy">Privacy policy</h2>
+  <p>Hosanna Live runs on your own computer. It has no accounts, no tracking and no analytics, and it does not send your songs, services or any other information to the Hosanna Live project. It only connects to other systems in these cases, each of which you can turn off:</p>
+  <table>
+    <tr><th>When</th><th>What is contacted</th><th>Turn it off</th></tr>
+    <tr><td>Checking for updates (a few seconds after start and every few hours)</td><td>GitHub (<code>github.com</code>), to read the newest release of Hosanna Live</td><td>Untick <strong>Help › Download updates automatically</strong> (on the Mac and the portable app: <strong>Tell me about new versions</strong>)</td></tr>
+    <tr><td>Searching for songs</td><td>The song sites in Settings › Online songs: Adhurojmë së Bashku (hosted on Supabase), Open Worship Songs (downloaded from GitHub) and LRCLIB. Only the search words are sent.</td><td>Turn off each source in <strong>Settings › Online songs</strong></td></tr>
+    <tr><td>Opening Worship Together inside the app</td><td><code>worshiptogether.com</code>, as in any browser</td><td>Simply do not open it</td></tr>
+    <tr><td>Backup and sync to a cloud folder</td><td>Nothing directly: Hosanna Live writes files into a folder you choose, and your own Google Drive, OneDrive, Dropbox or iCloud app copies them, under that service's own privacy policy</td><td>Do not choose a sync folder</td></tr>
+  </table>
+  <p>Phones and tablets connect to the church computer over your local network only. Each connected device can be disconnected at any time in Settings › Phones and tablets.</p>
+  <p>The sites above have their own privacy policies. This program will not transfer any other information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
+</div>
+
+<div lang="sq">
+  <h1>Code signing policy (politika e nënshkrimit të kodit)</h1>
+  <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>. (Nënshkrimi falas i kodit ofrohet nga SignPath.io, certifikata nga SignPath Foundation.)</p>
+  <p class="note">Nënshkrimi për Windows po përgatitet. Versionet e ndërtuara para se të aktivizohet nuk janë të nënshkruara; <a href="https://github.com/UncleKraken/hosanna-live/releases">shënimet e versioneve</a> tregojnë cilat janë të nënshkruara.</p>
+
+  <h2>Çfarë nënshkruhet</h2>
+  <p>Vetëm skedarët për Windows të Hosanna Live që ndërtohen nga kodi burimor i këtij projekti, nga GitHub Actions, nga një etiketë versioni në <a href="https://github.com/UncleKraken/hosanna-live">depon publike</a>: programi <code>Hosanna Live.exe</code>, instaluesi <code>Hosanna-Live-Setup-&lt;versioni&gt;.exe</code> dhe versioni portativ <code>Hosanna-Live-Portable-&lt;versioni&gt;.exe</code>. Hapat e ndërtimit janë te <a href="https://github.com/UncleKraken/hosanna-live/blob/main/.github/workflows/release.yml"><code>release.yml</code></a>. Skedarët e palëve të treta brenda programit (si libraritë e Electron) përfshihen ashtu si i publikojnë autorët e tyre.</p>
+
+  <h2>Rolet e ekipit</h2>
+  <table>
+    <tr><th>Roli</th><th>Kush</th></tr>
+    <tr><td>Kontribues dhe rishikues (committers and reviewers)</td><td><a href="https://github.com/UncleKraken">UncleKraken</a> (mirëmbajtësi). Ndryshimet nga të tjerët rishikohen nga një mirëmbajtës para se të bashkohen.</td></tr>
+    <tr><td>Miratues (approvers)</td><td><a href="https://github.com/UncleKraken">UncleKraken</a>. Çdo kërkesë për nënshkrim miratohet me dorë.</td></tr>
+  </table>
+  <p>Të gjithë anëtarët e ekipit përdorin vërtetimin me shumë faktorë në GitHub dhe SignPath.</p>
+
+  <h2 id="privacy-sq">Politika e privatësisë</h2>
+  <p>Hosanna Live punon në kompjuterin tënd. Nuk ka llogari, gjurmim apo statistika, dhe nuk i dërgon projektit Hosanna Live këngët, shërbesat apo ndonjë informacion tjetër. Lidhet me sisteme të tjera vetëm në këto raste, secilin prej të cilëve mund ta fikësh:</p>
+  <table>
+    <tr><th>Kur</th><th>Me kë lidhet</th><th>Si ta fikësh</th></tr>
+    <tr><td>Kontrolli për përditësime (pak sekonda pas hapjes dhe çdo disa orë)</td><td>GitHub (<code>github.com</code>), për të parë versionin më të ri të Hosanna Live</td><td>Hiq shenjën te <strong>Help › Download updates automatically</strong> (në Mac dhe te versioni portativ: <strong>Tell me about new versions</strong>)</td></tr>
+    <tr><td>Kërkimi i këngëve</td><td>Faqet e këngëve te Cilësimet › Këngë nga interneti: Adhurojmë së Bashku (në Supabase), Open Worship Songs (shkarkohet nga GitHub) dhe LRCLIB. Dërgohen vetëm fjalët e kërkimit.</td><td>Fik secilin burim te <strong>Cilësimet › Këngë nga interneti</strong></td></tr>
+    <tr><td>Hapja e Worship Together brenda programit</td><td><code>worshiptogether.com</code>, si në çdo shfletues</td><td>Thjesht mos e hap</td></tr>
+    <tr><td>Kopje rezervë dhe sinkronizim në një dosje në re</td><td>Asgjë drejtpërdrejt: Hosanna Live shkruan skedarë në një dosje që zgjedh ti, dhe programi yt i Google Drive, OneDrive, Dropbox ose iCloud i kopjon, sipas politikës së privatësisë së atij shërbimi</td><td>Mos zgjidh dosje sinkronizimi</td></tr>
+  </table>
+  <p>Telefonat dhe tabletat lidhen me kompjuterin e kishës vetëm përmes rrjetit lokal. Çdo pajisje e lidhur mund të shkëputet në çdo kohë te Cilësimet › Telefonat dhe tabletët.</p>
+  <p>Faqet e mësipërme kanë politikat e tyre të privatësisë. Ky program nuk transferon asnjë informacion tjetër te sisteme të tjera në rrjet, përveç kur e kërkon posaçërisht përdoruesi ose personi që e instalon ose e përdor.</p>
+</div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© Hosanna Live contributors · GPL-3.0</span>
+      <a href="./"><span lang="en">Download</span><span lang="sq">Shkarko</span></a>
+      <a href="guide.html"><span lang="en">Guide</span><span lang="sq">Udhëzuesi</span></a>
+      <a href="https://github.com/UncleKraken/hosanna-live">GitHub</a>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>
