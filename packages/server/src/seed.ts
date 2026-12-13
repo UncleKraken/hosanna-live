@@ -46,7 +46,7 @@ export function seedLibrary(library: Library): void {
   const saved = library.saveSong(grace);
 
   const now = nowIso();
-  library.savePlan({
+  const plan = library.savePlan({
     id: newId(),
     version: 1,
     createdAt: now,
@@ -62,4 +62,7 @@ export function seedLibrary(library: Library): void {
       { id: newId(), type: 'scripture', title: 'John 3:16-17', reference: 'JHN 3:16-17' },
     ],
   });
+  // Remembered so that joining a shared library (sync) does not copy the demo
+  // song and service into it from every computer.
+  library.setSetting('demoIds', [saved.id, plan.id]);
 }

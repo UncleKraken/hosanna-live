@@ -8,12 +8,12 @@ Every word in the interface lives in `packages/i18n/locales/<language>.json`.
 
 1. Copy `packages/i18n/locales/en.json` to a new file named with the language code, for example `it.json` for Italian or `pt.json` for Portuguese.
 2. Translate the text on the right side of each line. Keep the keys on the left and anything inside `{curly braces}` exactly as they are. Plurals look like `{count, plural, one {# song} other {# songs}}`: translate the words inside, and add the plural forms your language needs (`few`, `many`).
-3. Add the language to `LOCALES` in `packages/i18n/src/index.ts`.
-4. Run `npm test`: a test checks that no key is missing.
+3. Set `meta.name` to the language's name in itself ("Italiano") and `meta.englishName` to its English name. For a right-to-left language add `"meta.dir": "rtl"`. Nothing else to register: the app finds every file in `locales/` and lists it in Settings, the first-launch setup and on phones.
+4. Run `npm test`: it checks that every message is valid and keeps the same `{placeholders}` as English.
 
 Missing words fall back to English, so a partial translation is still useful.
 
-Bible book names and abbreviations for a language go in `packages/core/src/bible/books.ts`; song section labels (Verse, Strofa, Estrofa...) used by the automatic song import go in `packages/core/src/import/lyrics.ts`.
+Bible book names for a language go in `packages/core/src/bible/book-names-intl.ts` (or `books.ts` with abbreviations); song section labels (Verse, Strofa, Estrofa...) used by the automatic song import go in `packages/core/src/import/lyrics.ts`.
 
 ## Code
 

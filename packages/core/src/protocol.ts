@@ -4,7 +4,8 @@
  * / Companion integrations all send these same commands. Add commands freely;
  * never change the meaning of an existing one without bumping PROTOCOL_VERSION.
  */
-import type { Background, LiveState, Look } from './state.js';
+import type { MediaRef } from './model.js';
+import type { Background, LiveState, Look, StageLayout, StreamLook } from './state.js';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -24,10 +25,12 @@ export type Command =
   | { type: 'preview.set'; itemId: string; slide?: number }
   | { type: 'bible.show'; reference: string; translations?: string[] }
   | { type: 'song.show'; songId: string; arrangementId?: string; slide?: number }
+  | { type: 'presentation.show'; presentationId: string; slide?: number }
   | { type: 'text.show'; text: string; title?: string }
   | { type: 'countdown.show'; seconds: number; title?: string }
   | { type: 'look.set'; look: Partial<Look> }
   | { type: 'background.set'; background: Background }
+  | { type: 'stream.set'; stream: Partial<StreamLook> }
   | { type: 'layer.clear'; layer: LayerName | 'all' }
   | { type: 'output.black'; on?: boolean }
   | { type: 'output.logo'; on?: boolean }
@@ -36,7 +39,34 @@ export type Command =
   | { type: 'settings.languages'; languages: string[] }
   | { type: 'settings.translations'; translations: string[] }
   | { type: 'settings.maxLines'; maxLines: number }
-  | { type: 'history.undo' };
+  | { type: 'history.undo' }
+  /** Show a library file now: a picture or video fills the screen; music starts playing under everything. */
+  | { type: 'media.show'; media: MediaRef; loop?: boolean }
+  | { type: 'media.play'; target: MediaTarget }
+  | { type: 'media.pause'; target: MediaTarget }
+  | { type: 'media.toggle'; target: MediaTarget }
+  /** Jump to this many seconds into the file. */
+  | { type: 'media.seek'; target: MediaTarget; position: number }
+  | { type: 'media.volume'; target: MediaTarget; volume: number }
+  | { type: 'media.loop'; target: MediaTarget; on: boolean }
+  /** Stop: music fades out over `fadeMs` (default 2 s); a video leaves the screen. */
+  | { type: 'media.stop'; target: MediaTarget; fadeMs?: number }
+  /** Pause or resume an announcement loop. */
+  | { type: 'autoadvance.pause'; on?: boolean }
+  /** Private message to stage screens and team devices; empty text clears it. */
+  | { type: 'stage.message'; text: string }
+  | { type: 'stage.message.clear' }
+  /**
+   * The shared timer. start / pause / toggle / reset; `set` changes the
+   * countdown length (seconds, 0 = count up) and/or label, keeping the time already run.
+   */
+  | { type: 'stage.timer'; action: 'start' | 'pause' | 'toggle' | 'reset' | 'set'; seconds?: number; label?: string }
+  | { type: 'stage.layout'; layout: StageLayout }
+  /** When the service should end (host ms since epoch), or null to clear. */
+  | { type: 'stage.endsAt'; at: number | null };
+
+/** The video on screen, or the music layer. */
+export type MediaTarget = 'video' | 'audio';
 
 export type CommandType = Command['type'];
 
@@ -54,10 +84,12 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'preview.set': OPERATE,
   'bible.show': OPERATE,
   'song.show': OPERATE,
+  'presentation.show': OPERATE,
   'text.show': OPERATE,
   'countdown.show': OPERATE,
   'look.set': OPERATE,
   'background.set': OPERATE,
+  'stream.set': OPERATE,
   'layer.clear': OPERATE,
   'output.black': OPERATE,
   'output.logo': OPERATE,
@@ -67,6 +99,20 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'settings.translations': OPERATE,
   'settings.maxLines': OPERATE,
   'history.undo': OPERATE,
+  'media.show': OPERATE,
+  'media.play': OPERATE,
+  'media.pause': OPERATE,
+  'media.toggle': OPERATE,
+  'media.seek': OPERATE,
+  'media.volume': OPERATE,
+  'media.loop': OPERATE,
+  'media.stop': OPERATE,
+  'autoadvance.pause': OPERATE,
+  'stage.message': OPERATE,
+  'stage.message.clear': OPERATE,
+  'stage.timer': OPERATE,
+  'stage.layout': OPERATE,
+  'stage.endsAt': OPERATE,
 };
 
 export function canSend(role: Role, type: CommandType): boolean {
@@ -88,7 +134,7 @@ export type ServerMessage =
   | { t: 'ack'; id?: string; ok: true; rev: number }
   | { t: 'error'; id?: string; code: ErrorCode; message?: string }
   | { t: 'pong'; at: number; serverTime: number }
-  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' };
+  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' | 'presentations' | 'media' };
 
 export type ErrorCode =
   | 'unauthorized'

@@ -1,6 +1,6 @@
 /** App-wide reactive state for the controller. */
 import type { LiveState, Role } from '@hosanna/core';
-import { createTranslator, negotiateLocale, type Translator } from '@hosanna/i18n';
+import { createTranslator, matchLocale, negotiateLocale, type Translator } from '@hosanna/i18n';
 import { Connection, type ConnStatus } from '../lib/connection';
 import { readToken, saveToken } from '../lib/token';
 
@@ -33,7 +33,8 @@ function readView(): View | null {
 function initialLocale(): string {
   try {
     const saved = localStorage.getItem(LOCALE_KEY);
-    if (saved) return saved;
+    const ok = saved && matchLocale(saved);
+    if (ok) return ok;
   } catch {
     /* ignore */
   }
@@ -46,6 +47,17 @@ function readNumber(key: string, fallback: number): number {
     return localStorage.getItem(key) !== null && Number.isFinite(v) ? v : fallback;
   } catch {
     return fallback;
+  }
+}
+
+export type SidePanelId = 'service' | 'songs' | 'bible' | 'text' | 'media' | 'timers' | 'import';
+
+function readList(key: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
   }
 }
 
@@ -71,11 +83,24 @@ class AppStore {
   haptics = $state(readNumber('hosanna.haptics', 1) === 1);
   /** Keep the screen awake on remotes. */
   stayAwake = $state(readNumber('hosanna.stayAwake', 1) === 1);
-  /** Operator screen mode: get things ready, or run the service. */
-  mode = $state<'live' | 'prepare'>('live');
+  /** Operator screen mode: plan the order of service, get slides ready, or run the service. */
+  mode = $state<'plan' | 'prepare' | 'live'>('live');
+  /** The service open in the planner (may differ from the one loaded live). */
+  plannerPlanId = $state<string | null>(null);
+  /** Which list the operator's left rail shows: the service order or a kind of content to add. */
+  panel = $state<SidePanelId>('service');
+  /** Full-page settings on the operator screen. */
+  settingsOpen = $state(false);
+  settingsSection = $state<string>('general');
+  /** First-launch setup and first-time hints (stored on the host, shared by its windows). */
+  setup = $state<{ done: boolean; hints: boolean } | null>(null);
+  /** Hints the operator closed with "Got it" on this computer. */
+  seenHints = $state<string[]>(readList('hosanna.seenHints'));
   t = $derived<Translator>(createTranslator(this.locale));
   /** Bumped when the host says the library changed, so lists reload. */
-  libraryVersion = $state({ songs: 0, plans: 0, bibles: 0 });
+  libraryVersion = $state({ songs: 0, plans: 0, bibles: 0, presentations: 0, media: 0 });
+  /** Files dropped anywhere on the operator screen, waiting for the import panel. */
+  droppedFiles = $state.raw<File[] | null>(null);
   toast = $state<string | null>(null);
   conn: Connection | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -116,10 +141,11 @@ class AppStore {
   }
 
   setLocale(locale: string) {
-    this.locale = locale;
-    document.documentElement.lang = locale;
+    this.locale = matchLocale(locale) ?? 'en';
+    document.documentElement.lang = this.locale;
+    document.documentElement.dir = createTranslator(this.locale).dir;
     try {
-      localStorage.setItem(LOCALE_KEY, locale);
+      localStorage.setItem(LOCALE_KEY, this.locale);
     } catch {
       /* ignore */
     }
@@ -155,6 +181,45 @@ class AppStore {
     } catch {
       /* ignore */
     }
+  }
+
+  async loadSetup() {
+    if (this.role !== 'admin') return;
+    this.setup = await api<{ done: boolean; hints: boolean }>('/api/setup').catch(() => ({ done: true, hints: false }));
+  }
+
+  async saveSetup(change: Partial<{ done: boolean; hints: boolean }>) {
+    this.setup = { ...(this.setup ?? { done: false, hints: true }), ...change };
+    await api('/api/setup', { method: 'PUT', body: JSON.stringify(change) }).catch(() => {});
+  }
+
+  /** A first-time hint is shown until closed, and only while hints are on. */
+  showHint(id: string): boolean {
+    return !!this.setup?.hints && !this.seenHints.includes(id);
+  }
+
+  dismissHint(id: string) {
+    this.seenHints = [...this.seenHints, id];
+    try {
+      localStorage.setItem('hosanna.seenHints', JSON.stringify(this.seenHints));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  resetHints() {
+    this.seenHints = [];
+    try {
+      localStorage.removeItem('hosanna.seenHints');
+    } catch {
+      /* ignore */
+    }
+    this.saveSetup({ hints: true });
+  }
+
+  openSettings(section = 'general') {
+    this.settingsSection = section;
+    this.settingsOpen = true;
   }
 
   next() {
@@ -208,6 +273,19 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? 'error', data);
   return data as T;
+}
+
+/** Fetch from the host API with this device's token, returning the raw response (files, PDFs). */
+export async function apiRaw(path: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { ...(app.token ? { authorization: `Bearer ${app.token}` } : {}), ...(init.headers ?? {}) },
+  });
+  if (res.status === 401) {
+    app.logout();
+    throw new ApiError(401, 'unauthorized');
+  }
+  return res;
 }
 
 export class ApiError extends Error {

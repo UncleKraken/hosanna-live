@@ -3,8 +3,10 @@
 Songbooks in this folder are added to the song library the first time the
 host starts, so a church has its songs ready without importing anything.
 
-The two songbooks *Adhurojmë së bashku* and *Every Tongue* are bundled with
-the permission of their author.
+*Adhurojmë së bashku* is not stored here: the host downloads it from the
+church's song site the first time it is online and keeps it current (see
+`packages/server/src/siteSongbook.ts`). Songs a church edits or deletes are
+left alone. Songbooks whose songs may be redistributed can be bundled here.
 
 ## Folder format
 

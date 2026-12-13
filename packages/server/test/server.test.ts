@@ -131,6 +131,41 @@ describe('HostServer', () => {
     output.ws.close();
   });
 
+  it('plans services: dates, start time, templates, copies and clean fields', async () => {
+    const created = await (await api('/api/plans', { method: 'POST', token: admin, body: JSON.stringify({ name: 'Sunday', date: '2026-12-13' }) })).json();
+    expect(created.date).toBe('2026-12-13');
+    const put = await api(`/api/plans/${created.id}`, {
+      method: 'PUT',
+      token: admin,
+      body: JSON.stringify({
+        ...created,
+        expectedVersion: created.version,
+        startTime: '10:00',
+        items: [
+          { id: 'a', type: 'song', title: 'A song', minutes: 6 },
+          { id: 'b', type: 'media', title: 'Bad', media: { url: 'http://x/y.png', mediaType: 'image' }, minutes: -3 },
+          { id: 'c', type: 'media', title: 'Good', media: { url: '/media/abc.png', mediaType: 'image' } },
+        ],
+      }),
+    });
+    const saved = await put.json();
+    expect(saved.expectedVersion).toBeUndefined();
+    expect(saved.startTime).toBe('10:00');
+    expect(saved.items[0].minutes).toBe(6);
+    expect(saved.items[1].media).toBeUndefined();
+    expect(saved.items[1].minutes).toBeUndefined();
+    expect(saved.items[2].media.url).toBe('/media/abc.png');
+
+    const tpl = await (await api('/api/plans', { method: 'POST', token: admin, body: JSON.stringify({ name: 'Sunday', fromTemplate: created.id, isTemplate: true }) })).json();
+    expect(tpl.isTemplate).toBe(true);
+    expect(tpl.startTime).toBe('10:00');
+    expect(tpl.items.map((i: { title: string }) => i.title)).toEqual(['A song', 'Bad', 'Good']);
+    expect(tpl.items[0].id).not.toBe('a');
+    const list = await (await api('/api/plans', { token: admin })).json();
+    expect(list.find((p: { id: string }) => p.id === tpl.id).isTemplate).toBe(true);
+    expect((await api('/api/plans', { method: 'POST', token: admin, body: JSON.stringify({ fromTemplate: 'nope' }) })).status).toBe(404);
+  });
+
   it('accepts commands over HTTP (public API)', async () => {
     const r = await api('/api/command', { method: 'POST', token: admin, body: JSON.stringify({ type: 'bible.show', reference: 'Gjoni 3:16-17', translations: ['KJV'] }) });
     expect(r.status).toBe(200);
@@ -173,5 +208,82 @@ describe('media and look', () => {
     server.engine.dispatch({ type: 'background.set', background: { kind: 'media', url: media.url, mediaType: 'image' } }, 'admin');
     server.engine.dispatch({ type: 'look.set', look: { font: 'serif' } }, 'admin');
     expect(server.library.getSetting<any>('look', {})).toMatchObject({ look: { font: 'serif' }, background: { url: media.url } });
+  });
+});
+
+describe('media library', () => {
+  const auth = () => ({ authorization: `Bearer ${admin}` });
+  it('keeps names and lengths, streams byte ranges, and deletes', async () => {
+    const mp3 = Buffer.alloc(5000, 7);
+    const up = await fetch(base + '/api/media?name=' + encodeURIComponent('Walk in - Hosanna.mp3') + '&duration=184.5', {
+      method: 'POST', body: mp3, headers: { 'content-type': 'audio/mpeg', ...auth() },
+    });
+    expect(up.status).toBe(200);
+    const m = (await up.json()) as any;
+    expect(m).toMatchObject({ mediaType: 'audio', name: 'Walk in - Hosanna', duration: 184.5, size: 5000 });
+    expect(m.url).toMatch(/^\/media\/[0-9a-f]{24}\.mp3$/);
+
+    const part = await fetch(base + m.url, { headers: { range: 'bytes=100-199' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 100-199/5000');
+    expect((await part.arrayBuffer()).byteLength).toBe(100);
+    const bad = await fetch(base + m.url, { headers: { range: 'bytes=9000-' } });
+    expect(bad.status).toBe(416);
+
+    const ren = await fetch(base + '/api/media/' + m.url.slice(7), { method: 'PATCH', body: JSON.stringify({ name: 'Walk-in music' }), headers: { 'content-type': 'application/json', ...auth() } });
+    expect(((await ren.json()) as any).name).toBe('Walk-in music');
+
+    // Posters and slide pictures stay out of the library list.
+    const jpg = Buffer.from('ffd8ffe000104a464946', 'hex');
+    const poster = await fetch(base + '/api/media?use=poster', { method: 'POST', body: jpg, headers: { 'content-type': 'image/jpeg', ...auth() } });
+    expect(((await poster.json()) as any).url).toMatch(/^\/media\/poster-/);
+    const list = (await (await fetch(base + '/api/media', { headers: auth() })).json()) as any[];
+    expect(list.some((x) => x.url === m.url && x.name === 'Walk-in music')).toBe(true);
+    expect(list.some((x) => x.url.includes('poster-'))).toBe(false);
+
+    const remote = server.auth.createSessionToken('operator', 'phone');
+    const denied = await fetch(base + '/api/media/' + m.url.slice(7), { method: 'DELETE', headers: { authorization: `Bearer ${remote}` } });
+    expect(denied.status).toBe(403);
+    const del = await fetch(base + '/api/media/' + m.url.slice(7), { method: 'DELETE', headers: auth() });
+    expect(del.status).toBe(200);
+    expect((await fetch(base + m.url)).status).toBe(404);
+  });
+
+  it('refuses unknown types and file names that leave the folder', async () => {
+    const r = await fetch(base + '/api/media', { method: 'POST', body: 'x', headers: { 'content-type': 'application/x-msdownload', ...auth() } });
+    expect([400, 415]).toContain(r.status);
+    expect((await fetch(base + '/media/..%2Findex.json')).status).toBe(404);
+    expect((await fetch(base + '/media/index.json')).status).toBe(404);
+  });
+});
+
+describe('setup and displays', () => {
+  it('stores first-launch progress and lets the desktop shell assign screens', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hl-disp-'));
+    const server = new HostServer({ dataDir: dir, port: 0, host: '127.0.0.1' });
+    await server.start();
+    try {
+      const token = server.auth.createSessionToken('admin', 'test');
+      const base = `http://127.0.0.1:${server.port}`;
+      const h = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      expect(await (await fetch(`${base}/api/setup`, { headers: h })).json()).toEqual({ done: false, hints: true });
+      await fetch(`${base}/api/setup`, { method: 'PUT', headers: h, body: JSON.stringify({ done: true }) });
+      expect(await (await fetch(`${base}/api/setup`, { headers: h })).json()).toEqual({ done: true, hints: true });
+
+      expect((await (await fetch(`${base}/api/displays`, { headers: h })).json()).available).toBe(false);
+      const assigned: Record<string, string> = { audience: 'auto', stage: 'off' };
+      server.displayHost = {
+        list: () => [{ id: '1', name: 'Laptop', width: 1920, height: 1080, primary: true }, { id: '2', name: 'Projector', width: 1920, height: 1080, primary: false }],
+        assignments: () => ({ audience: assigned.audience!, stage: assigned.stage! }),
+        assign: (role, value) => (assigned[role] = value),
+      };
+      const ok = await fetch(`${base}/api/displays`, { method: 'PUT', headers: h, body: JSON.stringify({ role: 'audience', value: '2' }) });
+      expect(ok.status).toBe(200);
+      expect(assigned.audience).toBe('2');
+      const bad = await fetch(`${base}/api/displays`, { method: 'PUT', headers: h, body: JSON.stringify({ role: 'audience', value: '9' }) });
+      expect(bad.status).toBe(400);
+    } finally {
+      await server.stop();
+    }
   });
 });

@@ -22,7 +22,7 @@
   .seg { display: inline-flex; flex-direction: column; white-space: pre; }
   .chord { color: var(--chord); font-weight: 700; font-size: 0.82em; padding-right: 0.35em; min-height: 1.1em; }
   .lyric { color: var(--text); }
-  .large { font-size: clamp(22px, 3.2vw, 38px); }
+  .large { font-size: clamp(20px, 3.2vw, 38px); }
   .small { font-size: 18px; color: var(--muted); }
   .small .lyric { color: var(--muted); }
 </style>

@@ -3,8 +3,9 @@
  * sections, the chosen arrangement and the theme's lines-per-slide rule, so
  * changing theme or screen re-flows every song (design doc section 6).
  */
-import type { LangCode, Line, Song, UUID } from './model.js';
+import type { LangCode, Line, MediaRef, Presentation, Song, UUID } from './model.js';
 import { stripChords } from './model.js';
+import { designText, MEDIA_URL_RE, type SlideDesign } from './design.js';
 
 export interface SlideContent {
   /** Lines per language, chords stripped. Primary language first in `languages`. */
@@ -22,6 +23,23 @@ export interface SlideContent {
   chords?: string[];
   /** Countdown slide: counts down to this host time (ms since epoch). */
   countdown?: { to: number; seconds: number };
+  /**
+   * Picture for imported presentation slides. `cover: false` = the picture is
+   * the finished slide (drawn whole, no text on top); `cover: true` = a
+   * background filling the screen with the lines drawn over it.
+   */
+  image?: { url: string; cover: boolean };
+  /** Speaker notes (preacher and operator only, never on the audience screen). */
+  notes?: string;
+  /** Designed slide: drawn element by element with its own animations. */
+  design?: SlideDesign;
+  /**
+   * Full-screen video. How far it has played lives in the live state's
+   * video layer (layers.video), so every screen and remote stays in step.
+   */
+  video?: { url: string; name?: string };
+  /** Music item: nothing new is drawn; the music layer (layers.audio) plays this. */
+  audio?: { url: string; name?: string };
 }
 
 export interface Slide extends SlideContent {
@@ -133,6 +151,25 @@ function proportionalSlice(src: string[], primaryTotal: number, offset: number, 
   return src.slice(start, end);
 }
 
+/** Slides of an imported presentation, one per slide, as they were made. */
+export function generatePresentationSlides(p: Presentation): Slide[] {
+  return p.slides.map((s, i) => {
+    const image = s.image && MEDIA_URL_RE.test(s.image) ? { url: s.image, cover: !!s.textOnImage } : undefined;
+    const design = s.design && (s.design.elements.length || s.design.background) ? s.design : undefined;
+    // A designed slide's text lives in its text boxes; `lines` mirrors it for remotes.
+    const lines = design && s.lines.length === 0 ? designText(design) : s.lines;
+    return {
+      id: `${s.id}#0.0`,
+      groupIndex: i,
+      languages: ['und'],
+      lines: { und: lines },
+      ...(image ? { image } : {}),
+      ...(s.notes ? { notes: s.notes } : {}),
+      ...(design ? { design } : {}),
+    };
+  });
+}
+
 /** Split free text into slides: blank lines separate slides, long blocks are split. */
 export function generateTextSlides(text: string, maxLines = 6, lang: LangCode = 'und'): Slide[] {
   const blocks = text
@@ -154,4 +191,14 @@ export function generateTextSlides(text: string, maxLines = 6, lang: LangCode = 
     });
   });
   return slides;
+}
+
+/** The one slide of a media item: a picture filling the screen, a video, or music. */
+export function generateMediaSlides(media: MediaRef | undefined, title: string): Slide[] {
+  if (!media || !MEDIA_URL_RE.test(media.url)) return [];
+  const name = media.name ?? title;
+  const base = { id: `media#${media.mediaType}`, groupIndex: 0, languages: ['und'], lines: { und: [] as string[] } };
+  if (media.mediaType === 'image') return [{ ...base, image: { url: media.url, cover: false } }];
+  if (media.mediaType === 'video') return [{ ...base, video: { url: media.url, ...(name ? { name } : {}) } }];
+  return [{ ...base, audio: { url: media.url, ...(name ? { name } : {}) } }];
 }

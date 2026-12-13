@@ -11,6 +11,6 @@ export async function addToPlan(item: Omit<PlanItem, 'id'>): Promise<boolean> {
   const plan = await api<Plan>(`/api/plans/${planId}`);
   plan.items.push({ ...item, id: newId() });
   await api(`/api/plans/${planId}`, { method: 'PUT', body: JSON.stringify({ ...plan, expectedVersion: plan.version }) });
-  app.notify(`✓ ${item.title}`);
+  app.notify(app.t('plan.added', { title: item.title }));
   return true;
 }

@@ -11,14 +11,14 @@
   setHapticsSource(() => app.haptics);
 
   onMount(() => {
-    document.documentElement.lang = app.locale;
+    app.setLocale(app.locale);
     document.documentElement.dataset.theme = app.theme;
     applyScale(app.uiScale);
     app.connect();
 
     // Keyboard and presentation clickers (PageDown/PageUp) on every view.
     const onKey = (e: KeyboardEvent) => {
-      if (!app.token || !app.view) return;
+      if (!app.token || !app.view || app.view === 'singer') return;
       const target = e.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && app.view === 'operator') {
@@ -28,6 +28,8 @@
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const operator = app.view === 'operator';
+      // The planner never changes the screen; its arrow keys move through the plan.
+      if (operator && app.mode === 'plan') return;
       const map: Record<string, () => void> = {
         ArrowRight: () => app.next(),
         ArrowDown: () => app.next(),
@@ -42,7 +44,14 @@
       if (operator) {
         map.c = () => app.send({ type: 'layer.clear', layer: 'content' });
         map.l = () => app.send({ type: 'output.logo' });
+        map.s = () => app.live && app.send({ type: 'stream.set', stream: { visible: !app.live.stream.visible } });
         map.Escape = () => app.send({ type: 'layer.clear', layer: 'all' });
+        map.p = () => {
+          const l = app.live?.layers;
+          if (l?.video) app.send({ type: 'media.toggle', target: 'video' });
+          else if (l?.audio) app.send({ type: 'media.toggle', target: 'audio' });
+        };
+        map.n = () => app.send({ type: 'item.next' });
       }
       if (/^[1-9]$/.test(e.key)) {
         const live = app.live?.live;

@@ -7,18 +7,46 @@
  * change independently: moving to the next verse cross-fades only the text,
  * the background keeps playing.
  */
-import { defaultLook, type LiveState, type Look, type SlideContent } from '@hosanna/core';
+import { defaultLook, playbackPosition, sanitizeStreamLook, streamFrame, type StreamLook, type Background, type ContentElement, type LiveState, type Look, type Playback, type SlideContent, type SlideDesign, type Transition } from '@hosanna/core';
+import {
+  FONT_STACKS,
+  animateDesignIn,
+  animateDesignOut,
+  animateIn,
+  animateOut,
+  buildBackground,
+  buildDesign,
+  buildElement,
+  fitElements,
+  injectDesignCss,
+  transitionFrames,
+} from './design-render';
 
-export type Profile = 'audience' | 'stage' | 'lower-third' | 'preview';
+export { FONT_STACKS };
+
+/** stream = the livestream page (OBS / vMix browser source), styled by state.stream. */
+export type Profile = 'audience' | 'stage' | 'stream' | 'preview';
 
 export interface RendererOptions {
   profile: Profile;
   /** Translate a section label key (for the stage view). */
   label?: (key: string, n?: number) => string;
-  /** Fade duration in ms. */
+  /** Fixed fade duration in ms (overrides the look's transition). */
   fade?: number;
+  /** Play element animations (text coming in, pictures popping). Default true. */
+  animations?: boolean;
   clockOffset?: () => number;
+  /** Play sound (videos and music). Default: the audience screen only. */
+  sound?: boolean;
+  /** Stream profile: per-page overrides (from the URL or a settings preview). */
+  stream?: Partial<StreamLook>;
 }
+
+/** Music fades in over this long when it starts from the top. */
+const AUDIO_FADE_IN_MS = 1200;
+
+/** Key colours that video mixers (OBS chroma key, vMix, ATEM) remove best. */
+export const STREAM_KEY_COLORS = { green: '#00b140', blue: '#0047bb', black: '#000000' } as const;
 
 const W = 1920;
 const H = 1080;
@@ -28,8 +56,6 @@ const STYLE = `
 .hl-canvas{position:absolute;left:50%;top:50%;width:${W}px;height:${H}px;transform-origin:0 0;overflow:hidden;
   font-family:var(--hl-font);color:var(--hl-color,#fff)}
 .hl-layer{position:absolute;inset:0;transition:opacity var(--hl-fade,300ms) ease,transform var(--hl-fade,300ms) ease}
-.tr-rise .hl-content{transform:translateY(60px)}
-.tr-rise .hl-content.on{transform:none}
 .no-shadow .hl-lines,.no-shadow .hl-footer{text-shadow:none}
 .upper .hl-lines{text-transform:uppercase}
 .pos-bottom .hl-box{top:auto;height:360px;bottom:110px}
@@ -38,11 +64,20 @@ const STYLE = `
 .no-shadow .hl-countdown,.no-shadow .hl-countdown-title{text-shadow:none}
 .hl-bg{background:#000}
 .hl-bg video,.hl-bg img{width:100%;height:100%;object-fit:cover}
-.hl-content{opacity:0}
+.hl-bg>.hl-dbg{position:absolute;inset:0}
+.hl-slide-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.hl-slide-img.cover{object-fit:cover}
+.hl-slide-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.hl-content{opacity:0;transition:none}
 .hl-content.on{opacity:1}
+.hl-design{position:absolute;inset:0}
+.hl-deco{opacity:0}
+.hl-deco.on{opacity:1}
+.hl-box.designed{right:auto;bottom:auto;box-sizing:border-box;padding:24px 36px}
+.hl-box.designed.no-sh .hl-lines{text-shadow:none}
 .hl-box{position:absolute;left:120px;right:120px;top:90px;bottom:150px;display:flex;flex-direction:column;
   justify-content:center;align-items:center;text-align:center;overflow:hidden;--fs:80px}
-.hl-lines{font-size:var(--fs);line-height:1.22;font-weight:600;text-shadow:0 3px 12px rgba(0,0,0,.85);text-wrap:balance}
+.hl-lines{font-size:var(--fs);line-height:var(--hl-lh,1.22);font-weight:var(--hl-weight,600);text-shadow:0 3px 12px rgba(0,0,0,.85);text-wrap:balance}
 .hl-lines.secondary{font-size:calc(var(--fs) * .72);font-weight:400;font-style:italic;color:#f5d67a;margin-top:calc(var(--fs) * .45)}
 .hl-line{display:block}
 .hl-box.nowrap .hl-line{white-space:nowrap}
@@ -55,12 +90,26 @@ const STYLE = `
 .hl-logo.on{opacity:1}
 .hl-black{background:#000;opacity:0;pointer-events:none}
 .hl-black.on{opacity:1}
-/* lower third: transparent, text in a bar */
-.p-lower-third .hl-bg{background:transparent}
-.p-lower-third .hl-box{top:auto;height:250px;bottom:60px;left:160px;right:160px;background:rgba(10,12,20,.82);border-radius:14px;padding:20px 40px;--fs:56px}
-.p-lower-third .hl-lines{text-shadow:none}
-.p-lower-third .hl-footer{bottom:20px;font-size:28px}
-.p-lower-third .hl-logo,.p-lower-third .hl-black{background:transparent}
+/* livestream: words over the camera picture */
+.p-stream .hl-logo,.p-stream .hl-black{background:transparent}
+.p-stream .hl-black{display:none}
+.p-stream .hl-lines{text-shadow:none}
+.p-stream .hl-lines.secondary{color:inherit;opacity:.86}
+.st-outline .hl-lines,.st-outline .hl-st-foot,.st-outline .hl-countdown,.st-outline .hl-countdown-title,.st-outline .hl-footer{
+  text-shadow:-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,3px 3px 0 #000,0 -3px 0 #000,0 3px 0 #000,-3px 0 0 #000,3px 0 0 #000,0 4px 18px rgba(0,0,0,.75)}
+.st-plain .hl-countdown,.st-plain .hl-countdown-title{text-shadow:none}
+.st-bar .hl-box,.st-clean .hl-box{top:auto;bottom:64px;height:270px;left:150px;right:150px;--fs:56px}
+.st-bar .hl-box{background:var(--st-box);border-radius:16px;padding:18px 48px}
+.st-top.st-bar .hl-box,.st-top.st-clean .hl-box{top:56px;bottom:auto}
+.st-left .hl-box{align-items:flex-start;text-align:left}
+.st-left.st-bar .hl-box,.st-left.st-clean .hl-box{left:96px;right:420px}
+.hl-st-foot{font-size:calc(var(--fs) * .5);opacity:.8;margin-top:calc(var(--fs) * .22);font-weight:500}
+.st-bar .hl-countdown,.st-clean .hl-countdown{font-size:150px}
+.st-bar .hl-countdown-title,.st-clean .hl-countdown-title{font-size:44px;margin-bottom:6px}
+.st-bar .hl-message,.st-clean .hl-message{font-size:40px;padding:16px 60px}
+.st-top .hl-message{top:auto;bottom:0;transform:translateY(110%)}
+.st-top .hl-message.on{transform:none}
+.p-stream:not(.st-solid) .hl-logo{color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.8);font-size:72px;align-items:flex-end;padding-bottom:80px}
 /* stage: current big, next small, clock */
 .p-stage .hl-box{top:120px;bottom:420px;left:60px;right:60px;--fs:96px}
 .p-stage .hl-lines{text-shadow:none}
@@ -72,14 +121,6 @@ const STYLE = `
 .hl-stage-black{position:absolute;right:60px;top:100px;font-size:36px;padding:6px 18px;border-radius:8px;background:#7a1010;display:none}
 .hl-stage-black.on{display:block}
 `;
-
-/** System font stacks only: the show must never wait for the internet. */
-export const FONT_STACKS: Record<Look['font'], string> = {
-  sans: '"Segoe UI","Helvetica Neue",Helvetica,Arial,"Noto Sans",sans-serif',
-  serif: 'Georgia,"Times New Roman",Cambria,"Noto Serif",serif',
-  rounded: '"Arial Rounded MT Bold","SF Pro Rounded",Nunito,"Varela Round","Segoe UI",sans-serif',
-  condensed: '"Arial Narrow","Roboto Condensed","Helvetica Neue Condensed","Segoe UI",sans-serif-condensed,sans-serif',
-};
 
 export function formatCountdown(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -96,7 +137,11 @@ export class Renderer {
   private root: HTMLDivElement;
   private canvas: HTMLDivElement;
   private bg: HTMLDivElement;
+  private under: HTMLDivElement;
+  private over: HTMLDivElement;
   private buffers: HTMLDivElement[];
+  /** What each buffer shows, for exit animations. */
+  private shown: Array<SlideContent | null> = [null, null];
   private active = 0;
   private message: HTMLDivElement;
   private logo: HTMLDivElement;
@@ -109,9 +154,19 @@ export class Renderer {
   private lastBg = '';
   private lastLook = '';
   private look: Look = defaultLook();
+  private stream: StreamLook = sanitizeStreamLook(undefined);
+  private lastStream = '';
   private countdownTimer?: ReturnType<typeof setInterval>;
   private resizeObserver: ResizeObserver;
   private clockTimer?: ReturnType<typeof setInterval>;
+  private cleanupTimers: Array<ReturnType<typeof setTimeout> | undefined> = [undefined, undefined];
+  /** Last state, for keeping videos and music in step between updates. */
+  private lastState: LiveState | null = null;
+  private mediaTimer?: ReturnType<typeof setInterval>;
+  private mediaTicks = 0;
+  private audioEl?: HTMLAudioElement;
+  /** Music fading out: where the fade started. */
+  private audioFade: { from: number; at: number; url: string } | null = null;
 
   constructor(
     private container: HTMLElement,
@@ -123,17 +178,20 @@ export class Renderer {
       document.head.appendChild(s);
       styleInjected = true;
     }
+    injectDesignCss();
     this.root = el('div', `hl-root p-${opts.profile}`);
     this.canvas = el('div', 'hl-canvas');
     this.canvas.style.setProperty('--hl-fade', `${opts.fade ?? 300}ms`);
     this.canvas.style.setProperty('--hl-font', FONT_STACKS.sans);
     this.bg = el('div', 'hl-layer hl-bg');
+    this.under = el('div', 'hl-layer hl-deco');
+    this.over = el('div', 'hl-layer hl-deco');
     this.buffers = [this.makeBuffer(), this.makeBuffer()];
     this.logo = el('div', 'hl-layer hl-logo');
     this.logo.textContent = 'Hosanna Live';
     this.message = el('div', 'hl-message');
     this.black = el('div', 'hl-layer hl-black');
-    this.canvas.append(this.bg, ...this.buffers, this.logo, this.message, this.black);
+    this.canvas.append(this.bg, this.under, ...this.buffers, this.over, this.logo, this.message, this.black);
     if (opts.profile === 'stage') {
       this.stageLabel = el('div', 'hl-stage-label');
       this.stageNext = el('div', 'hl-stage-next');
@@ -157,7 +215,7 @@ export class Renderer {
 
   private makeBuffer(): HTMLDivElement {
     const b = el('div', 'hl-layer hl-content');
-    b.append(el('div', 'hl-box'), el('div', 'hl-footer'));
+    b.append(el('div', 'hl-design'), el('div', 'hl-box'), el('div', 'hl-footer'));
     return b;
   }
 
@@ -169,62 +227,76 @@ export class Renderer {
     this.canvas.style.transform = `scale(${scale}) translate(-50%, -50%)`;
   }
 
+  /** Designs are drawn on the audience screen and previews; the stage view and lower third keep their own layouts. */
+  private get designs(): boolean {
+    return this.opts.profile === 'audience' || this.opts.profile === 'preview';
+  }
+
+  /** Sound on this screen (videos with sound, music). */
+  private get sound(): boolean {
+    return this.opts.sound ?? this.opts.profile === 'audience';
+  }
+
+  private get animations(): boolean {
+    return this.opts.animations !== false;
+  }
+
+  /** The song look's text box, when the look has a design. */
+  private get contentBox(): ContentElement | undefined {
+    if (!this.designs) return undefined;
+    return this.look.design?.elements.find((e): e is ContentElement => e.kind === 'content');
+  }
+
+  private get isStream() {
+    return this.opts.profile === 'stream';
+  }
+
   update(state: LiveState) {
     const { layers, live } = state;
-    // Look (font, colour, transition). A change re-fits the text.
+    // Look (font, colour, transition, song design). A change re-fits the text.
     const look = state.look ?? defaultLook();
-    const lookKey = JSON.stringify(look);
+    if (this.isStream) this.applyStream(sanitizeStreamLook(this.opts.stream, state.stream ?? undefined));
+    const lookKey = JSON.stringify(look) + this.lastStream;
     if (lookKey !== this.lastLook) {
       this.lastLook = lookKey;
       this.look = look;
       const c = this.canvas;
-      c.style.setProperty('--hl-font', FONT_STACKS[look.font] ?? FONT_STACKS.sans);
-      c.style.setProperty('--hl-color', look.color);
+      const st = this.isStream ? this.stream : null;
+      c.style.setProperty('--hl-font', FONT_STACKS[st?.font ?? look.font] ?? FONT_STACKS.sans);
+      c.style.setProperty('--hl-color', st?.color ?? look.color);
       if (this.opts.fade === undefined) c.style.setProperty('--hl-fade', `${look.transition === 'cut' ? 0 : look.transitionMs}ms`);
-      c.classList.toggle('no-shadow', !look.shadow);
-      c.classList.toggle('upper', look.uppercase);
-      c.classList.toggle('pos-bottom', look.position === 'bottom' && this.opts.profile !== 'stage');
-      c.classList.toggle('tr-rise', look.transition === 'rise');
+      c.classList.toggle('no-shadow', st ? false : !look.shadow);
+      c.classList.toggle('upper', st?.uppercase ?? look.uppercase);
+      c.classList.toggle('pos-bottom', look.position === 'bottom' && this.opts.profile !== 'stage' && !st);
+      this.drawDecorations();
       this.lastKey = '';
     }
-    // Background
-    const bgKey = JSON.stringify(layers.background);
+    // Background: cross-fades, so a new video never pops in. The stream page may use a key colour instead.
+    const streamBg = this.isStream ? this.stream.background : null;
+    const bgKey = JSON.stringify(layers.background) + (streamBg ?? '');
     if (bgKey !== this.lastBg) {
+      const first = this.lastBg === '';
       this.lastBg = bgKey;
-      this.bg.replaceChildren();
-      const b = layers.background;
-      this.bg.style.background =
-        this.opts.profile === 'lower-third'
-          ? 'transparent'
-          : b.kind === 'color'
-            ? b.color
-            : b.kind === 'gradient'
-              ? `linear-gradient(160deg, ${b.from}, ${b.to})`
-              : '#000';
-      if (b.kind === 'media' && this.opts.profile !== 'lower-third') {
-        const m = b.mediaType === 'video' ? Object.assign(document.createElement('video'), { autoplay: true, loop: true, muted: true, playsInline: true }) : document.createElement('img');
-        m.src = b.url;
-        this.bg.append(m);
-      }
+      this.setBackground(layers.background, !first, streamBg);
     }
 
-    // Content: cross-fade only when it actually changes.
-    const content = layers.contentVisible ? live.content : null;
+    // Content: transition only when it actually changes.
+    const frame = this.isStream ? streamFrame(state, this.stream) : null;
+    const content = frame ? frame.content : layers.contentVisible ? live.content : null;
     const key = JSON.stringify(content);
     if (key !== this.lastKey) {
       this.lastKey = key;
-      const next = 1 - this.active;
-      const buf = this.buffers[next]!;
-      this.fill(buf, content);
-      buf.classList.toggle('on', !!content);
-      this.buffers[this.active]!.classList.remove('on');
-      this.active = next;
+      this.swap(content);
     }
 
-    this.message.textContent = layers.message ?? '';
-    this.message.classList.toggle('on', !!layers.message);
-    this.logo.classList.toggle('on', layers.logo);
-    this.black.classList.toggle('on', layers.black);
+    const message = frame ? frame.message : layers.message;
+    this.message.textContent = message ?? '';
+    this.message.classList.toggle('on', !!message);
+    this.logo.classList.toggle('on', frame ? frame.logo : layers.logo);
+    this.black.classList.toggle('on', !frame && layers.black);
+
+    this.lastState = state;
+    this.syncMedia(true);
 
     if (this.opts.profile === 'stage') {
       const label = live.content?.labelKey ? (this.opts.label?.(live.content.labelKey, live.content.labelNumber) ?? '') : (live.itemTitle ?? '');
@@ -235,14 +307,241 @@ export class Renderer {
     }
   }
 
+  private setBackground(b: Background, fade: boolean, streamBg: StreamLook['background'] | null = null) {
+    if (streamBg !== null && streamBg !== 'live') {
+      // Stream page: see-through or a key colour for the video mixer.
+      this.bg.replaceChildren();
+      this.bg.style.background = streamBg === 'transparent' ? 'transparent' : STREAM_KEY_COLORS[streamBg as keyof typeof STREAM_KEY_COLORS];
+      return;
+    }
+    this.bg.style.background = '#000';
+    const node = buildBackground(b.kind === 'none' ? { kind: 'color', color: '#000000' } : b);
+    const old = [...this.bg.children];
+    this.bg.append(node);
+    if (fade && old.length) {
+      const a = node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-in-out' });
+      a.onfinish = () => old.forEach((o) => o.remove());
+      a.oncancel = a.onfinish;
+    } else {
+      old.forEach((o) => o.remove());
+    }
+  }
+
+  /** Pictures and shapes of the song look, below and above the text box. */
+  private drawDecorations() {
+    this.under.replaceChildren();
+    this.over.replaceChildren();
+    const design = this.designs ? this.look.design : undefined;
+    if (!design) return;
+    let target = this.under;
+    for (const e of design.elements) {
+      if (e.kind === 'content') {
+        target = this.over;
+        continue;
+      }
+      target.append(buildElement(e, { play: true }));
+    }
+    fitElements(this.under, design);
+    fitElements(this.over, design);
+  }
+
+  private transitionFor(content: SlideContent | null, previous: SlideContent | null): Transition {
+    if (this.opts.fade !== undefined) return { kind: this.opts.fade > 0 ? 'fade' : 'cut', ms: this.opts.fade };
+    const own = content?.design?.transition ?? (!content ? previous?.design?.transition : undefined);
+    if (own && this.designs) return own;
+    return { kind: this.look.transition, ms: this.look.transition === 'cut' ? 0 : this.look.transitionMs };
+  }
+
+  private swap(content: SlideContent | null) {
+    const prevIndex = this.active;
+    const nextIndex = 1 - prevIndex;
+    const old = this.buffers[prevIndex]!;
+    const neu = this.buffers[nextIndex]!;
+    const previous = this.shown[prevIndex] ?? null;
+    for (const b of [old, neu]) for (const a of b.getAnimations({ subtree: true })) a.finish();
+    clearTimeout(this.cleanupTimers[nextIndex]);
+
+    this.fill(neu, content);
+    this.shown[nextIndex] = content;
+    old.after(neu); // the incoming slide is drawn on top
+    neu.classList.toggle('on', !!content);
+    old.classList.remove('on');
+    this.active = nextIndex;
+
+    const tr = this.transitionFor(content, previous);
+    const ms = tr.kind === 'cut' ? 0 : Math.max(tr.ms, 0);
+    const frames = transitionFrames(tr.kind);
+    const inDelay = frames.outFirst ? ms / 2 : 0;
+    const legMs = frames.outFirst ? ms / 2 : ms;
+
+    // Exits: elements that have their own exit animate out; the slide waits for them.
+    let elementsOut = 0;
+    if (previous && this.animations && this.designs) {
+      if (previous.design) elementsOut = animateDesignOut(old.querySelector<HTMLElement>('.hl-design')!, previous.design);
+      const box = this.contentBox;
+      if (box && !previous.design && previous.lines) elementsOut = Math.max(elementsOut, animateOut(old.querySelector<HTMLElement>('.hl-box')!, box.anim));
+    }
+    let outMs = 0;
+    if (ms > 0 && previous) {
+      const holds = elementsOut > 0 && (tr.kind === 'fade' || tr.kind === 'dip' || tr.kind === 'rise');
+      outMs = holds ? elementsOut : legMs;
+      old.animate(holds ? [{ opacity: 1 }, { opacity: 1 }] : frames.out, { duration: Math.max(outMs, 1), easing: 'ease-in-out' });
+    } else if (elementsOut > 0) {
+      outMs = elementsOut;
+      old.animate([{ opacity: 1 }, { opacity: 1 }], { duration: elementsOut });
+    }
+    if (ms > 0 && content) neu.animate(frames.in, { duration: Math.max(legMs, 1), delay: inDelay, fill: 'backwards', easing: 'ease-in-out' });
+
+    // Entrances of the new slide's elements, after the slide itself arrives.
+    if (content && this.animations && this.designs) {
+      if (content.design) animateDesignIn(neu.querySelector<HTMLElement>('.hl-design')!, content.design, inDelay);
+      const box = this.contentBox;
+      if (box && !content.design && !content.countdown) animateIn(neu.querySelector<HTMLElement>('.hl-box')!, box.anim, inDelay);
+    }
+
+    // Decorations of the song look show with song, Bible and text slides.
+    const deco = !!content && !content.design && !(content.image && !content.image.cover);
+    this.under.classList.toggle('on', deco);
+    this.over.classList.toggle('on', deco);
+
+    // Stop the old slide's videos once it is gone.
+    this.cleanupTimers[prevIndex] = setTimeout(() => {
+      if (this.active !== prevIndex) this.clear(old);
+    }, Math.max(outMs, ms) + 100);
+  }
+
+  private clear(buf: HTMLDivElement) {
+    (buf.children[0] as HTMLDivElement).replaceChildren();
+    buf.querySelector('.hl-slide-img')?.remove();
+    const v = buf.querySelector<HTMLVideoElement>('.hl-slide-video');
+    if (v) {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+      v.remove();
+    }
+  }
+
+  private hostNow(): number {
+    return Date.now() + (this.opts.clockOffset?.() ?? 0);
+  }
+
+  /**
+   * Keep the video on screen and the music where the host says they are.
+   * Small drift is left alone (seeking stutters); more than a third of a
+   * second is corrected. Runs on every update and a few times a second.
+   */
+  private syncMedia(force = false) {
+    const state = this.lastState;
+    if (!state) return;
+    const now = this.hostNow();
+    const check = force || ++this.mediaTicks % 10 === 0;
+    // Video on the slide that is showing now.
+    const buf = this.buffers[this.active]!;
+    const v = buf.querySelector<HTMLVideoElement>('.hl-slide-video');
+    const p = state.layers.video;
+    if (v) {
+      if (p && v.getAttribute('src') === p.url) {
+        v.muted = !this.sound || p.volume === 0 || v.dataset.blocked === '1';
+        v.volume = Math.min(1, Math.max(0, p.volume));
+        if (check) syncElement(v, p, now);
+      } else if (!v.paused) v.pause();
+    }
+    // Music layer (sounding screens only).
+    if (this.sound) this.syncAudio(state.layers.audio, now, check);
+    const needTimer = !!(v && p) || !!state.layers.audio;
+    if (needTimer && !this.mediaTimer) this.mediaTimer = setInterval(() => this.syncMedia(), 100);
+    else if (!needTimer && this.mediaTimer && !this.audioFade) {
+      clearInterval(this.mediaTimer);
+      this.mediaTimer = undefined;
+    }
+  }
+
+  private syncAudio(a: Playback | null, now: number, check: boolean) {
+    let el = this.audioEl;
+    if (!a) {
+      // Gone without a fade (stopped at once): fade the last bit quickly anyway.
+      if (el && !el.paused) {
+        if (!this.audioFade) this.audioFade = { from: el.volume, at: now, url: el.getAttribute('src') ?? '' };
+        const k = 1 - (now - this.audioFade.at) / 400;
+        if (k <= 0) {
+          el.pause();
+          this.audioFade = null;
+        } else el.volume = Math.max(0, this.audioFade.from * k);
+      } else this.audioFade = null;
+      return;
+    }
+    if (!el) {
+      el = this.audioEl = document.createElement('audio');
+      el.className = 'hl-audio';
+      el.preload = 'auto';
+      this.root.append(el);
+      el.addEventListener('loadedmetadata', () => this.syncMedia(true));
+    }
+    if (el.getAttribute('src') !== a.url) {
+      el.src = a.url;
+      this.audioFade = null;
+      check = true;
+    }
+    if (check) syncElement(el, a, now);
+    // Volume: fade in from the top, fade out when stopping.
+    let k = 1;
+    const pos = playbackPosition(a, now);
+    if (a.playing && pos < AUDIO_FADE_IN_MS / 1000 && a.position === 0) k = Math.min(1, pos / (AUDIO_FADE_IN_MS / 1000));
+    if (a.stopAt) {
+      if (!this.audioFade || this.audioFade.url !== a.url) this.audioFade = { from: 1, at: now, url: a.url };
+      const total = Math.max(1, a.stopAt - this.audioFade.at);
+      k = Math.max(0, Math.min(k, (a.stopAt - now) / total));
+    } else if (this.audioFade) this.audioFade = null;
+    el.volume = Math.min(1, Math.max(0, a.volume * k));
+  }
+
+  private styleBox(box: HTMLDivElement, content: SlideContent) {
+    const cb = this.contentBox;
+    const designed = !!cb && !content.design;
+    box.classList.toggle('designed', designed);
+    if (!designed) {
+      box.removeAttribute('style');
+      return;
+    }
+    const s = box.style;
+    s.left = `${cb.x}px`;
+    s.top = `${cb.y}px`;
+    s.width = `${cb.w}px`;
+    s.height = `${cb.h}px`;
+    s.transform = cb.rotation ? `rotate(${cb.rotation}deg)` : '';
+    s.opacity = cb.opacity < 1 ? String(cb.opacity) : '';
+    s.fontFamily = FONT_STACKS[cb.font] ?? FONT_STACKS.sans;
+    s.color = cb.color;
+    s.setProperty('--hl-weight', cb.bold ? '700' : '400');
+    s.setProperty('--hl-lh', String(cb.lineHeight));
+    s.fontStyle = cb.italic ? 'italic' : '';
+    s.textTransform = cb.uppercase ? 'uppercase' : '';
+    s.letterSpacing = cb.letterSpacing ? `${cb.letterSpacing}em` : '';
+    s.textAlign = cb.align;
+    s.alignItems = cb.align === 'left' ? 'flex-start' : cb.align === 'right' ? 'flex-end' : 'center';
+    s.justifyContent = cb.valign === 'top' ? 'flex-start' : cb.valign === 'bottom' ? 'flex-end' : 'center';
+    s.background = cb.fill ?? '';
+    s.borderRadius = cb.radius ? `${cb.radius}px` : '';
+    if (cb.outlineWidth > 0) {
+      s.setProperty('-webkit-text-stroke', `${cb.outlineWidth * 2}px ${cb.outlineColor}`);
+      s.setProperty('paint-order', 'stroke fill');
+    }
+    box.classList.toggle('no-sh', !cb.shadow);
+  }
+
   private fill(buf: HTMLDivElement, content: SlideContent | null) {
-    const box = buf.children[0] as HTMLDivElement;
-    const footer = buf.children[1] as HTMLDivElement;
+    const design = buf.children[0] as HTMLDivElement;
+    const box = buf.children[1] as HTMLDivElement;
+    const footer = buf.children[2] as HTMLDivElement;
+    design.replaceChildren();
     box.replaceChildren();
+    buf.querySelector('.hl-slide-img')?.remove();
     footer.textContent = content?.footer ?? '';
     clearInterval(this.countdownTimer);
     this.countdownTimer = undefined;
     if (!content) return;
+    this.styleBox(box, content);
     if (content.countdown) {
       const cd = content.countdown;
       const title = (content.lines[content.languages[0]!] ?? []).join(' ');
@@ -256,6 +555,35 @@ export class Renderer {
       if (cd.to) this.countdownTimer = setInterval(tick, 250);
       return;
     }
+    // Full-screen video: drawn whole; the video layer says where it is.
+    if (content.video) {
+      if ((this.isStream && this.stream.style !== 'full') || this.opts.profile === 'stage') return;
+      const v = el('video', 'hl-slide-video');
+      Object.assign(v, { muted: true, playsInline: true, preload: 'auto' });
+      v.src = content.video.url;
+      v.addEventListener('loadedmetadata', () => this.syncMedia(true));
+      buf.insertBefore(v, design);
+      return;
+    }
+    if (content.audio) return;
+    // Imported presentation slide: the picture is the slide, or a background under the text.
+    const img = content.image;
+    // Bar and clean stream styles draw words only; the picture would cover the camera.
+    const lowerThird = this.isStream && this.stream.style !== 'full';
+    const designed = !!content.design && this.designs;
+    if (img && !lowerThird && (img.cover || designed || this.opts.profile !== 'stage' || !(content.lines[content.languages[0]!] ?? []).length)) {
+      const pic = el('img', `hl-slide-img${img.cover ? ' cover' : ''}`);
+      pic.src = img.url;
+      pic.alt = '';
+      buf.insertBefore(pic, design);
+      if (!img.cover && this.opts.profile !== 'stage' && !designed) return;
+    }
+    // Designed slide: the text boxes are the text.
+    if (designed) {
+      buildDesign(design, content.design as SlideDesign, { play: true, sound: this.sound });
+      return;
+    }
+    if (img && !img.cover && lowerThird) return;
     const langs = this.opts.profile === 'stage' ? content.languages.slice(0, 1) : content.languages.slice(0, 2);
     langs.forEach((lang, i) => {
       const block = el('div', `hl-lines${i > 0 ? ' secondary' : ''}`);
@@ -267,14 +595,41 @@ export class Renderer {
       }
       box.append(block);
     });
-    const max = this.opts.profile === 'lower-third' ? 64 : this.opts.profile === 'stage' ? 110 : 96;
-    fitText(box, this.opts.profile === 'stage' ? max : Math.round(max * this.look.scale), 24);
+    if (lowerThird && content.footer) {
+      // In a bar the reference belongs with the words, not at the screen's edge.
+      footer.textContent = '';
+      box.append(Object.assign(el('div', 'hl-st-foot'), { textContent: content.footer }));
+    }
+    const cb = this.contentBox;
+    const max = cb ? cb.size : lowerThird ? (this.stream.style === 'bar' ? 64 : 72) : this.opts.profile === 'stage' ? 110 : 96;
+    const scale = this.isStream ? this.stream.scale : this.look.scale;
+    fitText(box, this.opts.profile === 'stage' ? max : Math.round(max * scale), 24);
+  }
+
+  /** Stream profile: apply the stream look as classes on the canvas. */
+  private applyStream(st: StreamLook) {
+    const key = JSON.stringify(st);
+    if (key === this.lastStream) return;
+    this.lastStream = key;
+    this.stream = st;
+    const c = this.canvas;
+    for (const s of ['bar', 'clean', 'full'] as const) c.classList.toggle(`st-${s}`, st.style === s);
+    c.classList.toggle('st-top', st.position === 'top');
+    c.classList.toggle('st-left', st.align === 'left');
+    c.classList.toggle('st-outline', st.outline);
+    c.classList.toggle('st-plain', !st.outline);
+    c.classList.toggle('st-solid', st.background !== 'transparent');
+    c.style.setProperty('--st-box', hexToRgba(st.boxColor, st.boxOpacity));
   }
 
   destroy() {
     this.resizeObserver.disconnect();
+    clearInterval(this.mediaTimer);
+    this.audioEl?.pause();
+    this.buffers.forEach((b) => this.clear(b));
     clearInterval(this.clockTimer);
     clearInterval(this.countdownTimer);
+    this.cleanupTimers.forEach((t) => clearTimeout(t));
     this.root.remove();
   }
 }
@@ -309,6 +664,38 @@ function fitBetween(box: HTMLElement, max: number, min: number): boolean {
   }
   box.style.setProperty('--fs', `${Math.floor(lo)}px`);
   return true;
+}
+
+/** Seek, play or pause a video/audio element to match the host's playback. */
+function syncElement(m: HTMLMediaElement, p: Playback, now: number) {
+  const duration = p.duration ?? (Number.isFinite(m.duration) && m.duration > 0 ? m.duration : undefined);
+  const target = playbackPosition({ ...p, duration }, now);
+  const ended = !p.loop && !!duration && target >= duration - 0.05;
+  m.loop = p.loop;
+  if (m.readyState >= 1 && Math.abs(m.currentTime - target) > 0.35 && !(ended && m.ended)) {
+    try {
+      m.currentTime = target;
+    } catch {
+      /* not seekable yet */
+    }
+  }
+  const shouldPlay = p.playing && !ended;
+  if (shouldPlay && m.paused) {
+    m.play().catch(() => {
+      // A browser that refuses sound without a tap still shows the picture.
+      if (m instanceof HTMLVideoElement && !m.muted) {
+        m.dataset.blocked = '1';
+        m.muted = true;
+        m.play().catch(() => {});
+      }
+    });
+  } else if (!shouldPlay && !m.paused) m.pause();
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.replace('#', ''), 16);
+  if (!Number.isFinite(n)) return `rgba(0,0,0,${alpha})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] {

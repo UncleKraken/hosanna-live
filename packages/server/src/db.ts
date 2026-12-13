@@ -185,6 +185,38 @@ export class Library {
     return rows.map((r) => summarize(JSON.parse(r.data) as Song));
   }
 
+  /** Every song as stored, for backups and sync. */
+  allSongs(): Song[] {
+    return (this.db.prepare('SELECT data FROM songs').all() as Array<{ data: string }>).map((r) => JSON.parse(r.data) as Song);
+  }
+
+  /**
+   * Store a song exactly as given (version and dates kept), for restore and
+   * sync: a copy pulled from another computer must hash the same here.
+   */
+  putSongRaw(song: Song): void {
+    const body = song.sections
+      .flatMap((s) => Object.values(s.lines).flat())
+      .map(stripChords)
+      .join('\n');
+    const titles = [song.title, ...(song.alternateTitles ?? []), ...(song.songbooks ?? []).map((b) => `${b.book} ${b.number}`)].join(' ');
+    this.db.exec('BEGIN');
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO songs (id, version, title, data, updated_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET version = excluded.version, title = excluded.title, data = excluded.data, updated_at = excluded.updated_at`,
+        )
+        .run(song.id, song.version || 1, song.title, JSON.stringify(song), song.updatedAt || nowIso());
+      this.db.prepare('DELETE FROM songs_fts WHERE id = ?').run(song.id);
+      this.db.prepare('INSERT INTO songs_fts (id, title, body) VALUES (?, ?, ?)').run(song.id, fold(titles), fold(body));
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
   countSongs(): number {
     return (this.db.prepare('SELECT COUNT(*) AS n FROM songs').get() as { n: number }).n;
   }
@@ -228,6 +260,22 @@ export class Library {
     return saved;
   }
 
+  /** Every plan as stored, templates included. */
+  allPlans(): Plan[] {
+    return (this.db.prepare('SELECT data FROM plans').all() as Array<{ data: string }>).map((r) => JSON.parse(r.data) as Plan);
+  }
+
+  /** Store a plan exactly as given (see putSongRaw). */
+  putPlanRaw(plan: Plan): void {
+    this.db
+      .prepare(
+        `INSERT INTO plans (id, version, name, is_template, data, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET version = excluded.version, name = excluded.name, is_template = excluded.is_template,
+           data = excluded.data, updated_at = excluded.updated_at`,
+      )
+      .run(plan.id, plan.version || 1, plan.name, plan.isTemplate ? 1 : 0, JSON.stringify(plan), plan.updatedAt || nowIso());
+  }
+
   deletePlan(id: string): boolean {
     return Number(this.db.prepare('DELETE FROM plans WHERE id = ?').run(id).changes) > 0;
   }
@@ -269,6 +317,16 @@ export class Library {
   getSetting<T>(key: string, fallback: T): T {
     const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
     return row ? (JSON.parse(row.value) as T) : fallback;
+  }
+
+  /** All settings as key -> value. */
+  allSettings(): Record<string, unknown> {
+    const rows = this.db.prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
+    return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)]));
+  }
+
+  deleteSetting(key: string): void {
+    this.db.prepare('DELETE FROM settings WHERE key = ?').run(key);
   }
 
   setSetting(key: string, value: unknown): void {
