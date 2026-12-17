@@ -705,6 +705,7 @@ export class Engine {
       itemId,
       itemTitle: item.title,
       itemType: item.type,
+      itemLanguages: item.type === 'song' && item.refId ? this.source.getSong(item.refId)?.languages : undefined,
       slideIndex: index,
       slides: slides.map(summarizeSlide),
       content: current ? toContent(current) : null,

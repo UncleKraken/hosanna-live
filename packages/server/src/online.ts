@@ -36,6 +36,7 @@ import {
   type Song,
 } from '@hosanna/core';
 import type { Library } from './db.js';
+import { addStarterSongs, starterLanguages } from './starterLibrary.js';
 
 export interface OnlineSettings {
   asb: { enabled: boolean; url: string; key: string };
@@ -244,6 +245,8 @@ export interface OnlineContext {
   /** Opens a song site in the desktop app's browser; absent when headless. */
   openBrowser?: () => ((url: string) => void) | null;
   fetchFn?: Fetch;
+  /** The host's copy of a picture, as a path the clients can load. */
+  artworkPath?: (url: string | undefined) => string | undefined;
 }
 
 const READ: Role[] = ['admin', 'operator', 'editor'];
@@ -284,7 +287,7 @@ export function registerOnlineRoutes(ctx: OnlineContext): OnlineSongs {
     const sources = req.query.sources ? req.query.sources.split(',').filter(isSource) : ONLINE_SOURCES;
     const { hits, status } = await online.search(q, sources);
     return {
-      hits: hits.map((h) => ({ ...h, inLibrary: findInLibrary(library, h) })),
+      hits: hits.map(({ image, ...h }) => ({ ...h, artwork: ctx.artworkPath?.(image), inLibrary: findInLibrary(library, h) })),
       status,
       canBrowse: !!ctx.openBrowser?.(),
     };
@@ -313,6 +316,27 @@ export function registerOnlineRoutes(ctx: OnlineContext): OnlineSongs {
     const saved = library.saveSong(song);
     ctx.changed('songs', { songId: saved.id });
     return { song: saved, existing: false };
+  });
+
+  // A ready library: whole languages of the Open Worship Songs collection.
+  app.get('/api/online/starter', async (req, reply) => {
+    if (!ctx.require(req, reply, READ)) return;
+    try {
+      return { languages: starterLanguages(library, await online.catalog('ows')) };
+    } catch {
+      return { languages: [], offline: true };
+    }
+  });
+
+  app.post<{ Body: { languages?: unknown } }>('/api/online/starter', async (req, reply) => {
+    if (!ctx.require(req, reply, ['admin', 'editor'])) return;
+    const langs = Array.isArray(req.body?.languages) ? req.body.languages.filter((l): l is string => typeof l === 'string').slice(0, 10) : [];
+    if (!langs.length) return reply.code(400).send({ error: 'bad-request' });
+    const entries = await online.catalog('ows').catch(() => null);
+    if (!entries) return reply.code(503).send({ error: 'offline' });
+    const r = addStarterSongs(library, entries, langs);
+    if (r.added) ctx.changed('songs');
+    return { ...r, languages: starterLanguages(library, entries) };
   });
 
   app.get('/api/online/settings', async (req, reply) => {

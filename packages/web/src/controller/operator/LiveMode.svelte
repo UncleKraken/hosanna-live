@@ -32,6 +32,26 @@
   });
   const empty = $derived(!plan || plan.items.filter((i) => i.type !== 'header').length === 0);
 
+  /** Which of the live song's languages are on screen: one of them, or both. */
+  const songLangs = $derived((live?.itemLanguages ?? []).slice(0, 2));
+  const shownLangs = $derived.by(() => {
+    const chosen = (app.live?.settings.languages ?? []).filter((l) => songLangs.includes(l));
+    return chosen.length ? chosen : songLangs.slice(0, 1);
+  });
+  function langName(code: string): string {
+    const key = `common.language.${code}`;
+    const known = app.t(key);
+    if (known !== key) return known;
+    try {
+      return new Intl.DisplayNames([app.locale], { type: 'language' }).of(code) ?? code;
+    } catch {
+      return code;
+    }
+  }
+  function showLangs(langs: string[]) {
+    app.send({ type: 'settings.languages', languages: langs });
+  }
+
   function toggleText() {
     if (layers && !layers.contentVisible) app.goToSlide(live?.slideIndex ?? 0);
     else app.send({ type: 'layer.clear', layer: 'content' });
@@ -103,6 +123,15 @@
       {#if live?.itemId && current}<span class="pos muted">{current.label} · {live.slideIndex + 1}/{live.slides.length}</span>{/if}
     </div>
     <SlideView layers kind="live" label={app.t('live.onScreen')} />
+    {#if songLangs.length > 1}
+      <div class="langs seg-ctl" role="group" aria-label={app.t('live.lyricsLanguage')}
+        use:hint={{ title: app.t('live.lyricsLanguage'), text: app.t('live.lyricsLanguageHint') }}>
+        {#each songLangs as l (l)}
+          <button aria-pressed={shownLangs.length === 1 && shownLangs[0] === l} onclick={() => showLangs([l])}>{langName(l)}</button>
+        {/each}
+        <button aria-pressed={shownLangs.length === 2} onclick={() => showLangs(shownLangs.length === 1 && shownLangs[0] === songLangs[1] ? [songLangs[1]!, songLangs[0]!] : songLangs)}>{app.t('live.bothLanguages')}</button>
+      </div>
+    {/if}
     <AutoAdvance />
     <MediaControls />
 
@@ -172,6 +201,8 @@
   .next-item { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
   .next-item small { font-size: 11px; font-weight: 500; opacity: 0.85; }
   .next-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .langs { display: flex; width: 100%; }
+  .langs button { flex: 1; padding: 0 8px; font-size: 13px; }
   .layers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .layers button { min-height: 50px; flex-direction: column; gap: 0; background: transparent; }
   .layers strong { font-size: 12.5px; font-weight: 600; white-space: nowrap; }

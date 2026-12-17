@@ -37,9 +37,15 @@ export interface SiteSyncResult {
   kept: number;
 }
 
+/**
+ * Bump when the app reads site songs differently (chords, English lines), so
+ * library copies the church has not edited are rebuilt with the better reading.
+ */
+const READER_VERSION = 2;
+
 function hashEntry(e: CatalogEntry): string {
   return createHash('sha1')
-    .update(JSON.stringify([e.title, e.artist, e.key, e.alt, e.text]))
+    .update(JSON.stringify([READER_VERSION, e.title, e.artist, e.key, e.alt, e.text, e.image, e.youtube]))
     .digest('hex');
 }
 

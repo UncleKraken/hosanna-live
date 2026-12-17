@@ -35,6 +35,10 @@ export interface OnlineHit {
   hasChords: boolean;
   /** "hymn" or "popular" for Open Worship Songs. */
   kind?: string;
+  /** Picture the source shows for the song (an https address). */
+  image?: string;
+  /** A recording of the song (YouTube address). */
+  youtube?: string;
 }
 
 /** A searchable entry kept in the host's cache. `text` is the full song in the source's own format. */
@@ -57,9 +61,16 @@ export interface AsbRow {
   bpm?: number | null;
   lyrics_guitar?: string | null;
   lyrics_piano?: string | null;
+  thumb_url?: string | null;
+  youtube?: string | null;
 }
 
-export const ASB_COLUMNS = 'id,title,original,artist,key,capo,bpm,lyrics_guitar,lyrics_piano';
+export const ASB_COLUMNS = 'id,title,original,artist,key,capo,bpm,lyrics_guitar,lyrics_piano,thumb_url,youtube';
+
+const httpsUrl = (u: string | null | undefined): string | undefined => {
+  const t = (u ?? '').trim();
+  return /^https:\/\/\S+$/.test(t) ? t : undefined;
+};
 
 export function asbEntries(rows: AsbRow[]): CatalogEntry[] {
   const out: CatalogEntry[] = [];
@@ -74,6 +85,8 @@ export function asbEntries(rows: AsbRow[]): CatalogEntry[] {
       artist: r.artist?.trim() || undefined,
       alt: unwrap(r.original) ? [unwrap(r.original)!] : undefined,
       key: r.key?.trim() || undefined,
+      image: httpsUrl(r.thumb_url),
+      youtube: httpsUrl(r.youtube),
       language: 'sq',
       hasChords: hasChordLines(text),
       firstLine: firstLyricLine(text),
@@ -140,7 +153,8 @@ export function asbTextToSong(text: string, title: string): LyricsImportResult {
     }
     if (isChordLine(line)) {
       cur.chord = line;
-    } else if (/^\s*\(.*\)\s*$/.test(line) && cur.sq.length) {
+    } else if (/^\s*\(/.test(line) && cur.sq.length) {
+      // "(English line)"; the closing bracket is sometimes forgotten.
       cur.en[cur.sq.length - 1] = line.trim().replace(/^\(|\)$/g, '').trim();
     } else {
       cur.sq.push(cur.chord ? mergeChords(cur.chord, line.trim()) : line.trim());
@@ -148,6 +162,11 @@ export function asbTextToSong(text: string, title: string): LyricsImportResult {
       cur.chord = undefined;
     }
   }
+  // A repeated line often has its translation written only the first time.
+  const known = new Map<string, string>();
+  const plain = (l: string) => fold(stripChords(l));
+  for (const p of parts) p.sq.forEach((l, i) => p.en[i] && known.set(plain(l), p.en[i]!));
+  for (const p of parts) p.sq.forEach((l, i) => (p.en[i] ??= known.get(plain(l))));
   const input: PartInput[] = [];
   parts.forEach((p, i) => {
     if (!p.part || !p.sq.length) return;
@@ -311,6 +330,8 @@ export function entryToSong(e: CatalogEntry): LyricsImportResult {
   if (e.alt?.length) song.alternateTitles = [...new Set([...song.alternateTitles, ...e.alt])];
   if (e.artist && !song.authors.length) song.authors = [e.artist];
   if (e.key && !song.key) song.key = e.key;
+  if (e.image) song.artwork = e.image;
+  if (e.youtube) song.youtube = e.youtube;
   let extra: { capo?: number; bpm?: number } = {};
   try {
     extra = extraJson ? JSON.parse(extraJson) : {};
