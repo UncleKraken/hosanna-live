@@ -1183,5 +1183,10 @@
   "live.startService": "Fillo shërbesën",
   "mode.planCaption": "Hapi 1: rendit shërbesën. Asgjë këtu nuk ndryshon ekranin.",
   "mode.prepareCaption": "Hapi 2: përgatit slajdet dhe pamjen. Asgjë këtu nuk ndryshon ekranin.",
-  "mode.liveCaption": "Hapi 3: drejto shërbesën. Ajo që klikon shfaqet në ekran."
+  "mode.liveCaption": "Hapi 3: drejto shërbesën. Ajo që klikon shfaqet në ekran.",
+  "practice.toggle": "Prova",
+  "practice.hint": "Modaliteti i provës: drejto shërbesën me grupin dhe telefonat, ndërsa ekrani i kishës dhe transmetimi mbeten të errët dhe pa zë.",
+  "practice.banner": "Modaliteti i provës është aktiv. Ekrani i kishës dhe transmetimi mbeten të errët; ekranet e grupit dhe telefonat punojnë si zakonisht.",
+  "practice.end": "Mbyll provën",
+  "practice.flag": "Provë: ekrani i kishës i errët"
 }

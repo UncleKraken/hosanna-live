@@ -1183,5 +1183,10 @@
   "live.startService": "Empezar el culto",
   "mode.planCaption": "Paso 1: ordena el culto. Nada aquí cambia la pantalla.",
   "mode.prepareCaption": "Paso 2: prepara las diapositivas y el aspecto. Nada aquí cambia la pantalla.",
-  "mode.liveCaption": "Paso 3: dirige el culto. Lo que pulses sale en pantalla."
+  "mode.liveCaption": "Paso 3: dirige el culto. Lo que pulses sale en pantalla.",
+  "practice.toggle": "Ensayo",
+  "practice.hint": "Modo ensayo: dirige el culto con la banda y los teléfonos mientras la pantalla de la iglesia y la transmisión quedan oscuras y en silencio.",
+  "practice.banner": "El modo ensayo está activo. La pantalla de la iglesia y la transmisión quedan oscuras; las pantallas de la banda y los teléfonos funcionan como siempre.",
+  "practice.end": "Terminar ensayo",
+  "practice.flag": "Ensayo: pantalla de la iglesia oscura"
 }

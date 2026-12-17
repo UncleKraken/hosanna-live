@@ -93,7 +93,7 @@ export class Engine {
   /** Items shown without being in the plan (quick Bible lookup, song search). */
   private adhoc = new Map<string, PlanItem>();
   private slideCache = new Map<string, Slide[]>();
-  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices' | 'stream' | 'stage'>> = [];
+  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices' | 'stream' | 'stage' | 'practice'>> = [];
   readonly log: ShowLogEntry[] = [];
   /** Host clock (replaceable in tests). */
   private now: () => number = () => Date.now();
@@ -414,6 +414,9 @@ export class Engine {
         return true;
       case 'output.black':
         s.layers.black = cmd.on ?? !s.layers.black;
+        return true;
+      case 'practice.set':
+        s.practice = cmd.on ?? !s.practice;
         return true;
       case 'output.logo':
         s.layers.logo = cmd.on ?? !s.layers.logo;
@@ -767,7 +770,7 @@ export class Engine {
   private pushHistory(state: LiveState): void {
     // Stream settings are set-up, not show content, and the stage timer and messages must never
     // be reset by undoing a slide: undo never changes them.
-    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, stream: _st, stage: _sg, ...rest } = state;
+    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, stream: _st, stage: _sg, practice: _pr, ...rest } = state;
     this.history.push(structuredClone(rest));
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }

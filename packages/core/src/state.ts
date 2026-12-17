@@ -387,6 +387,11 @@ export interface LiveState {
   stream: StreamLook;
   /** Stage screens: messages to the team, the shared timer, layout. */
   stage: StageState;
+  /**
+   * Practice mode: the band and operators run the service as usual, but the
+   * church screen and the livestream stay dark and silent.
+   */
+  practice: boolean;
   outputs: OutputInfo[];
   /** Phones, tablets and computers connected as controllers. */
   devices: number;
@@ -405,6 +410,7 @@ export function initialState(): LiveState {
     look: defaultLook(),
     stream: defaultStreamLook(),
     stage: initialStage(),
+    practice: false,
     outputs: [],
     devices: 0,
     hostTime: Date.now(),

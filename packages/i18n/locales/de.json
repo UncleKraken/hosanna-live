@@ -1183,5 +1183,10 @@
   "live.startService": "Gottesdienst starten",
   "mode.planCaption": "Schritt 1: Ablauf planen. Hier ändert sich nichts auf der Leinwand.",
   "mode.prepareCaption": "Schritt 2: Folien und Aussehen vorbereiten. Hier ändert sich nichts auf der Leinwand.",
-  "mode.liveCaption": "Schritt 3: Gottesdienst durchführen. Was du anklickst, erscheint auf der Leinwand."
+  "mode.liveCaption": "Schritt 3: Gottesdienst durchführen. Was du anklickst, erscheint auf der Leinwand.",
+  "practice.toggle": "Probe",
+  "practice.hint": "Probemodus: Gottesdienst mit Band und Handys durchspielen, während Leinwand und Livestream dunkel und stumm bleiben.",
+  "practice.banner": "Der Probemodus ist an. Leinwand und Livestream bleiben dunkel; Bühnenbildschirme und Handys funktionieren wie gewohnt.",
+  "practice.end": "Probe beenden",
+  "practice.flag": "Probe: Leinwand dunkel"
 }

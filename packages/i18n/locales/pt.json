@@ -1183,5 +1183,10 @@
   "live.startService": "Começar o culto",
   "mode.planCaption": "Passo 1: organize o culto. Nada aqui muda a tela.",
   "mode.prepareCaption": "Passo 2: prepare os slides e o visual. Nada aqui muda a tela.",
-  "mode.liveCaption": "Passo 3: conduza o culto. O que você clicar vai para a tela."
+  "mode.liveCaption": "Passo 3: conduza o culto. O que você clicar vai para a tela.",
+  "practice.toggle": "Ensaio",
+  "practice.hint": "Modo ensaio: conduza o culto com a banda e os celulares enquanto a tela da igreja e a transmissão ficam escuras e sem som.",
+  "practice.banner": "O modo ensaio está ligado. A tela da igreja e a transmissão ficam escuras; as telas da banda e os celulares funcionam normalmente.",
+  "practice.end": "Encerrar ensaio",
+  "practice.flag": "Ensaio: tela da igreja escura"
 }

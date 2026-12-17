@@ -192,6 +192,7 @@
       <span class="item">{live?.itemTitle || s?.plan?.name || t('stage.nothing')}</span>
     </div>
     <div class="flags">
+      {#if s?.practice}<span class="flag amber">{t('practice.flag')}</span>{/if}
       {#if layers?.black}<span class="flag red">{t('stage.black')}</span>{/if}
       {#if layers && !layers.contentVisible && !layers.black}<span class="flag">{t('stage.textHidden')}</span>{/if}
       {#if layers?.logo && !layers.black}<span class="flag">{t('stage.logo')}</span>{/if}
@@ -391,6 +392,7 @@
   .item { font-size: 3.2vmin; color: #c9ced6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .flags { display: flex; gap: 1vmin; }
   .flag { font-size: 2.3vmin; font-weight: 700; padding: 0.4vmin 1.2vmin; border-radius: 0.8vmin; border: 1px solid #3a414d; color: #dfe3ea; white-space: nowrap; }
+  .flag.amber { background: var(--chord); border-color: var(--chord); color: #1b1400; }
   .flag.red { background: var(--live); border-color: var(--live); color: #fff; }
   .clocks { display: flex; align-items: stretch; gap: 2.6vmin; }
   .clk { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }

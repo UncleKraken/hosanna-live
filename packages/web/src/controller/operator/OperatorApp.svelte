@@ -95,6 +95,9 @@
       {/if}
     </div>
     <div class="chips">
+      <button class="chip practice" class:on={app.live?.practice} aria-pressed={!!app.live?.practice} onclick={() => app.send({ type: 'practice.set' })} use:hint={{ title: app.t('practice.toggle'), text: app.t('practice.hint') }}>
+        <Icon name="music" size={15} />{app.t('practice.toggle')}
+      </button>
       <button class="chip" class:off={!audience} onclick={() => app.openSettings('screens')} use:hint={audience ? app.t('top.audienceOn', { w: audience.width, h: audience.height }) : app.t('top.audienceOff')}>
         <span class="led"></span>{app.t('top.audience')}
       </button>
@@ -112,6 +115,12 @@
     <button class="icon-btn" onclick={() => app.openSettings()} use:hint={app.t('top.settingsHint')}><Icon name="settings" /></button>
   </header>
 
+  {#if app.live?.practice}
+    <div class="banner practice-banner" role="status">
+      <span>{app.t('practice.banner')}</span>
+      <button onclick={() => app.send({ type: 'practice.set', on: false })}>{app.t('practice.end')}</button>
+    </div>
+  {/if}
   {#if app.status === 'offline'}
     <div class="banner">{app.t('conn.offline')}</div>
   {/if}
@@ -172,6 +181,10 @@
   .status.offline, .status.unauthorized { background: var(--live); }
   .icon-btn { min-height: 34px; width: 34px; padding: 0; background: transparent; border-color: transparent; color: var(--muted); }
   .icon-btn:hover { color: var(--text); background: var(--panel-2); }
+  .chip.practice.on { background: #f5b83d; border-color: #f5b83d; color: #1b1400; }
+  .chip.practice.on :global(.icon) { color: #1b1400; }
+  .practice-banner { background: #3a2a05 !important; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #f5b83d; }
+  .practice-banner button { min-height: 28px; padding: 0 12px; font-size: 12.5px; background: #f5b83d; color: #1b1400; border-color: #f5b83d; font-weight: 600; }
   .banner { background: #5a1d1d; color: #fff; padding: 8px 16px; font-size: 13px; }
   .body { flex: 1; min-height: 0; display: flex; }
   .mode { flex: 1; min-width: 0; min-height: 0; }

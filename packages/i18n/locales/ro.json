@@ -1183,5 +1183,10 @@
   "live.startService": "Începe serviciul",
   "mode.planCaption": "Pasul 1: pune serviciul în ordine. Nimic de aici nu schimbă ecranul.",
   "mode.prepareCaption": "Pasul 2: pregătește slide-urile și aspectul. Nimic de aici nu schimbă ecranul.",
-  "mode.liveCaption": "Pasul 3: condu serviciul. Ce apeși apare pe ecran."
+  "mode.liveCaption": "Pasul 3: condu serviciul. Ce apeși apare pe ecran.",
+  "practice.toggle": "Repetiție",
+  "practice.hint": "Mod repetiție: derulează serviciul cu trupa și telefoanele, iar ecranul bisericii și transmisiunea rămân întunecate și fără sunet.",
+  "practice.banner": "Modul repetiție este pornit. Ecranul bisericii și transmisiunea rămân întunecate; ecranele trupei și telefoanele merg ca de obicei.",
+  "practice.end": "Încheie repetiția",
+  "practice.flag": "Repetiție: ecranul bisericii întunecat"
 }

@@ -132,6 +132,7 @@
       <span class="live-badge">{app.t('live.liveBadge')}</span>
       <span class="eyebrow">{app.t('live.programTitle')}</span>
       <span class="grow"></span>
+      {#if app.live?.practice}<span class="flag practice" use:hint={app.t('practice.banner')}>{app.t('practice.toggle')}</span>{/if}
       {#if layers?.black}<span class="flag">{app.t('live.black')}</span>{/if}
       {#if layers?.logo}<span class="flag neutral">{app.t('live.logo')}</span>{/if}
       {#if layers && !layers.contentVisible}<span class="flag neutral">{app.t('live.textHidden')}</span>{/if}
@@ -208,6 +209,7 @@
   .pos { font-size: 12px; }
   .grow { flex: 1; min-width: 0; }
   .flag { background: var(--live); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 700; }
+  .flag.practice { background: #f5b83d; color: #1b1400; }
   .flag.neutral { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
   .flag.link { min-height: 0; height: auto; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; padding: 1px 6px; border-radius: 4px; }
   .side-col :global(.slide-view) { border-radius: 6px; border-width: 2px; }

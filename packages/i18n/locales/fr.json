@@ -1183,5 +1183,10 @@
   "live.startService": "Commencer le culte",
   "mode.planCaption": "Étape 1 : ordonnez le culte. Rien ici ne change l'écran.",
   "mode.prepareCaption": "Étape 2 : préparez les diapositives et l'apparence. Rien ici ne change l'écran.",
-  "mode.liveCaption": "Étape 3 : conduisez le culte. Ce que vous cliquez s'affiche à l'écran."
+  "mode.liveCaption": "Étape 3 : conduisez le culte. Ce que vous cliquez s'affiche à l'écran.",
+  "practice.toggle": "Répétition",
+  "practice.hint": "Mode répétition : déroulez le culte avec le groupe et les téléphones pendant que l'écran de l'église et le direct restent noirs et muets.",
+  "practice.banner": "Le mode répétition est activé. L'écran de l'église et le direct restent noirs ; les écrans du groupe et les téléphones fonctionnent normalement.",
+  "practice.end": "Terminer la répétition",
+  "practice.flag": "Répétition : écran de l'église noir"
 }

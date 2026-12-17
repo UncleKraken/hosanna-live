@@ -1183,5 +1183,10 @@
   "live.startService": "Start the service",
   "mode.planCaption": "Step 1: put the service in order. Nothing here changes the screen.",
   "mode.prepareCaption": "Step 2: get slides and the look ready. Nothing here changes the screen.",
-  "mode.liveCaption": "Step 3: run the service. What you click goes on the screen."
+  "mode.liveCaption": "Step 3: run the service. What you click goes on the screen.",
+  "practice.toggle": "Practice",
+  "practice.hint": "Practice mode: run the service with the band and phones while the church screen and livestream stay dark and silent.",
+  "practice.banner": "Practice mode is on. The church screen and livestream stay dark; band screens and phones work as usual.",
+  "practice.end": "End practice",
+  "practice.flag": "Practice: church screen dark"
 }

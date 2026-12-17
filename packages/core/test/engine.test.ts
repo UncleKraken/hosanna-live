@@ -237,3 +237,22 @@ describe('Starting a service', () => {
     expect(engine.state.preview.itemId).toBe('i2');
   });
 });
+
+describe('Practice mode', () => {
+  it('turns on and off, and undo never turns it off', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'plan.load', planId: 'plan1' });
+    engine.dispatch({ type: 'practice.set', on: true });
+    expect(engine.state.practice).toBe(true);
+    engine.dispatch({ type: 'item.go', itemId: 'i1' });
+    engine.dispatch({ type: 'history.undo' });
+    expect(engine.state.practice).toBe(true);
+    expect(engine.state.live.itemId).toBeNull();
+    engine.dispatch({ type: 'practice.set' });
+    expect(engine.state.practice).toBe(false);
+  });
+  it('only operators can switch it', () => {
+    const { engine } = setup();
+    expect(engine.dispatch({ type: 'practice.set', on: true }, 'viewer').ok).toBe(false);
+  });
+});
