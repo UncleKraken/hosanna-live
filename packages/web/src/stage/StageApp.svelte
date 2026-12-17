@@ -75,6 +75,9 @@
   });
 
   const primary = (c: SlideContent | null) => (c ? (c.lines[c.languages[0] ?? ''] ?? []) : []);
+  /** Screen-language lines under chords written over another language (or the second language when both show). */
+  const underLines = (c: SlideContent | null): string[] =>
+    !c?.chords ? [] : c.chordsLanguage ? primary(c) : c.languages[1] ? (c.lines[c.languages[1]] ?? []) : [];
   const chordLines = (c: SlideContent | null) => (c?.chords ? transposeLines(c.chords, prefs.transpose) : primary(c));
   const isCountdown = $derived(!!content?.countdown);
 
@@ -189,6 +192,7 @@
       <span class="item">{live?.itemTitle || s?.plan?.name || t('stage.nothing')}</span>
     </div>
     <div class="flags">
+      {#if s?.practice}<span class="flag amber">{t('practice.flag')}</span>{/if}
       {#if layers?.black}<span class="flag red">{t('stage.black')}</span>{/if}
       {#if layers && !layers.contentVisible && !layers.black}<span class="flag">{t('stage.textHidden')}</span>{/if}
       {#if layers?.logo && !layers.black}<span class="flag">{t('stage.logo')}</span>{/if}
@@ -267,6 +271,7 @@
                 <div class="ln cl">
                   {#each chordSegments(line) as seg, j (j)}<span class="seg"><span class="ch">{seg.chord || ' '}</span><span class="ly">{seg.text || ' '}</span></span>{/each}
                 </div>
+                {#if underLines(content)[i]}<div class="ln under">{underLines(content)[i]}</div>{/if}
               {/each}
             {:else}
               {#each primary(content) as line, i (i)}<span class="ln">{line}</span>{/each}
@@ -387,6 +392,7 @@
   .item { font-size: 3.2vmin; color: #c9ced6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .flags { display: flex; gap: 1vmin; }
   .flag { font-size: 2.3vmin; font-weight: 700; padding: 0.4vmin 1.2vmin; border-radius: 0.8vmin; border: 1px solid #3a414d; color: #dfe3ea; white-space: nowrap; }
+  .flag.amber { background: var(--chord); border-color: var(--chord); color: #1b1400; }
   .flag.red { background: var(--live); border-color: var(--live); color: #fff; }
   .clocks { display: flex; align-items: stretch; gap: 2.6vmin; }
   .clk { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
@@ -420,6 +426,7 @@
   .seg { display: inline-flex; flex-direction: column; white-space: pre; }
   .ch { color: var(--chord); font-weight: 750; font-size: 0.78em; padding-right: 0.3em; min-height: 1.05em; }
   .nextbox .ch { opacity: 0.8; }
+  .under { font-size: 0.62em; font-style: italic; color: var(--muted); margin-top: -0.15em; }
   .nochords { text-align: center; color: var(--muted); font-size: 2.2vmin; }
   .waiting { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); font-size: 5vmin; gap: 2vmin; }
   .waiting.cd span { font-size: 4.5vmin; color: #c9ced6; }

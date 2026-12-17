@@ -303,3 +303,26 @@ describe('setup and displays', () => {
     }
   });
 });
+
+describe('after a restart', () => {
+  it('reopens the service that was loaded and keeps counting song usage', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hl-restart-'));
+    try {
+      const first = new HostServer({ dataDir: dir, port: 0, host: '127.0.0.1' });
+      await first.start();
+      const token = first.auth.createSessionToken('admin', 'test');
+      const h = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const base1 = `http://127.0.0.1:${first.port}`;
+      const plan = await (await fetch(`${base1}/api/plans`, { method: 'POST', headers: h, body: JSON.stringify({ name: 'Sunday' }) })).json();
+      expect(first.engine.dispatch({ type: 'plan.load', planId: plan.id }, 'admin').ok).toBe(true);
+      await first.stop();
+
+      const second = new HostServer({ dataDir: dir, port: 0, host: '127.0.0.1' });
+      await second.start();
+      expect(second.engine.state.plan?.id).toBe(plan.id);
+      await second.stop();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

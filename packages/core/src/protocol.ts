@@ -33,6 +33,7 @@ export type Command =
   | { type: 'stream.set'; stream: Partial<StreamLook> }
   | { type: 'layer.clear'; layer: LayerName | 'all' }
   | { type: 'output.black'; on?: boolean }
+  | { type: 'practice.set'; on?: boolean }
   | { type: 'output.logo'; on?: boolean }
   | { type: 'message.show'; text: string }
   | { type: 'message.clear' }
@@ -92,6 +93,7 @@ export const COMMAND_ROLES: Record<CommandType, Role[]> = {
   'stream.set': OPERATE,
   'layer.clear': OPERATE,
   'output.black': OPERATE,
+  'practice.set': OPERATE,
   'output.logo': OPERATE,
   'message.show': OPERATE,
   'message.clear': OPERATE,

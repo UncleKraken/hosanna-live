@@ -4,6 +4,8 @@
   import { app, api, type View } from './store.svelte';
   import { hint } from './shared/hint';
   import Displays from './settings/Displays.svelte';
+  import ChurchLogo from './settings/ChurchLogo.svelte';
+  import SongUsage from './settings/SongUsage.svelte';
   import Stream from './settings/Stream.svelte';
   import { streamUrl } from './settings/stream';
   import StageSettings from './settings/StageSettings.svelte';
@@ -194,6 +196,7 @@
 
   {#if show('screens') && isAdmin}
     <Displays />
+    <ChurchLogo />
   {/if}
   {#if show('screens') && canOperate}
     <StageSettings {base} />
@@ -302,6 +305,8 @@
       </label>
     </section>
   {/if}
+
+  {#if canOperate && section === 'slides'}<SongUsage />{/if}
 
   {#if show('screens')}
   <section class="card">
