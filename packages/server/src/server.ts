@@ -434,7 +434,10 @@ export class HostServer {
     // ---- songs -----------------------------------------------------------
     app.get<{ Querystring: { q?: string; limit?: string } }>('/api/songs', async (req, reply) => {
       if (!this.require(req, reply, READ_ROLES)) return;
-      return this.library.searchSongs(req.query.q ?? '', Math.min(200, Number(req.query.limit) || 50));
+      // The whole library when browsing (no search words); the best 200 when searching.
+      const q = req.query.q ?? '';
+      const max = q.trim() ? 200 : 100_000;
+      return this.library.searchSongs(q, Math.min(max, Number(req.query.limit) || max));
     });
 
     app.get<{ Params: { id: string } }>('/api/songs/:id', async (req, reply) => {

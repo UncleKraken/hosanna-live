@@ -140,7 +140,8 @@ export function asbTextToSong(text: string, title: string): LyricsImportResult {
     }
     if (isChordLine(line)) {
       cur.chord = line;
-    } else if (/^\s*\(.*\)\s*$/.test(line) && cur.sq.length) {
+    } else if (/^\s*\(/.test(line) && cur.sq.length) {
+      // "(English line)"; the closing bracket is sometimes forgotten.
       cur.en[cur.sq.length - 1] = line.trim().replace(/^\(|\)$/g, '').trim();
     } else {
       cur.sq.push(cur.chord ? mergeChords(cur.chord, line.trim()) : line.trim());
@@ -148,6 +149,11 @@ export function asbTextToSong(text: string, title: string): LyricsImportResult {
       cur.chord = undefined;
     }
   }
+  // A repeated line often has its translation written only the first time.
+  const known = new Map<string, string>();
+  const plain = (l: string) => fold(stripChords(l));
+  for (const p of parts) p.sq.forEach((l, i) => p.en[i] && known.set(plain(l), p.en[i]!));
+  for (const p of parts) p.sq.forEach((l, i) => (p.en[i] ??= known.get(plain(l))));
   const input: PartInput[] = [];
   parts.forEach((p, i) => {
     if (!p.part || !p.sq.length) return;

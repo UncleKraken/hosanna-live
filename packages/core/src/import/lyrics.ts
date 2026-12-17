@@ -71,10 +71,15 @@ const LABEL_WORDS: Array<[SectionKind, string[]]> = [
   ['ending', ['ending', 'end', 'fund', 'fundi', 'mbyllja', 'perfundim']],
 ];
 
-export const CHORD_TOKEN = /^\(?[A-H](?:#|b)?(?:maj|min|m|sus|dim|aug|add|M)?\d{0,2}(?:sus\d|add\d|b\d|#\d)*(?:\/[A-H](?:#|b)?)?\)?$/;
+export const CHORD_TOKEN = /^\(?[A-H](?:#|b)?(?:maj|min|m|sus|dim|aug|add|M)?\d{0,2}(?:sus\d|add\d|b\d|#\d)*(?:\/[A-H](?:#|b)?(?:m|sus)?\d{0,2})?\)?$/;
 
 export function isChordLine(line: string): boolean {
-  const tokens = line.trim().split(/\s+/).filter((t) => t !== '|' && t !== '-');
+  const tokens = line
+    .trim()
+    // "D /F#" is one chord typed with a space; "( C D )" is a bracketed group.
+    .replace(/\s+\/(?=[A-H])/g, '/')
+    .split(/\s+/)
+    .filter((t) => t !== '|' && t !== '-' && t !== '(' && t !== ')');
   if (tokens.length === 0) return false;
   return tokens.every((t) => CHORD_TOKEN.test(t));
 }
@@ -138,7 +143,12 @@ export function mergeChords(chordLine: string, lyric: string): string {
   const chords: Array<{ pos: number; chord: string }> = [];
   const re = /\S+/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(chordLine))) chords.push({ pos: m.index, chord: m[0].replace(/[()]/g, '') });
+  // "D /F#" is one chord typed with a space.
+  const line = chordLine.replace(/(\S)(\s+)\/([A-H]\S*)/g, (_, c: string, sp: string, bass: string) => `${c}/${bass}${sp}`);
+  while ((m = re.exec(line))) {
+    const chord = m[0].replace(/[()]/g, '');
+    if (chord && chord !== '|' && chord !== '-') chords.push({ pos: m.index + (m[0].startsWith('(') ? 1 : 0), chord });
+  }
   let out = '';
   let cursor = 0;
   for (const { pos, chord } of chords) {

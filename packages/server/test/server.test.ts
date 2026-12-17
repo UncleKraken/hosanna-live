@@ -67,6 +67,22 @@ describe('HostServer', () => {
     expect(songs.map((s: any) => s.title)).toContain('Amazing Grace');
   });
 
+  it('lists the whole library when nothing is searched', async () => {
+    const list = await (await api('/api/songs', { token: admin })).json();
+    const before = list.length;
+    const model = await (await api(`/api/songs/${list[0].id}`, { token: admin })).json();
+    for (let i = 0; i < 60; i++) {
+      const { version: _v, ...song } = model;
+      const r = await api(`/api/songs/list-test-${i}`, {
+        method: 'PUT',
+        token: admin,
+        body: JSON.stringify({ ...song, id: `list-test-${i}`, title: `Lista ${i}`, songbooks: [] }),
+      });
+      expect(r.status).toBeLessThan(300);
+    }
+    expect((await (await api('/api/songs', { token: admin })).json()).length).toBe(before + 60);
+  });
+
   it('rejects requests without a token', async () => {
     expect((await api('/api/songs')).status).toBe(401);
   });
