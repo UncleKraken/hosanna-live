@@ -130,7 +130,7 @@
   "live.pickItem": "Touchez un élément du culte pour l’afficher à l’écran.",
   "live.service": "Culte",
   "live.textHidden": "Texte masqué",
-  "look.title": "Apparence",
+  "look.title": "Apparence de chaque chant et verset",
   "look.text": "Texte",
   "look.font.sans": "Épurée",
   "look.font.serif": "Classique",
@@ -1175,5 +1175,13 @@
   "settings.online.browse": "Worship Together",
   "settings.online.browseHelp": "Ouvre le site dans Hosanna Live (sur l’ordinateur de l’église). Les fichiers de chants que vous y téléchargez sont ajoutés à vos chants.",
   "settings.online.open": "Ouvrir",
-  "settings.online.licence": "Les paroles et accords de la plupart des chants de louange modernes sont protégés par le droit d’auteur. Votre église a besoin d’une licence CCLI (ou de l’autorisation de l’auteur) pour les afficher."
+  "settings.online.licence": "Les paroles et accords de la plupart des chants de louange modernes sont protégés par le droit d’auteur. Votre église a besoin d’une licence CCLI (ou de l’autorisation de l’auteur) pour les afficher.",
+  "live.startWith": "Commencer : {title}",
+  "live.readyTitle": "Prêt à commencer",
+  "live.startHint": "Ou cliquez sur un élément du culte à gauche. Ensuite, →, Espace ou la télécommande avancent.",
+  "live.startsWith": "Commence par",
+  "live.startService": "Commencer le culte",
+  "mode.planCaption": "Étape 1 : ordonnez le culte. Rien ici ne change l'écran.",
+  "mode.prepareCaption": "Étape 2 : préparez les diapositives et l'apparence. Rien ici ne change l'écran.",
+  "mode.liveCaption": "Étape 3 : conduisez le culte. Ce que vous cliquez s'affiche à l'écran."
 }

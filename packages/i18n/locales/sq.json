@@ -130,7 +130,7 @@
   "live.pickItem": "Prek diçka në shërbesë për ta shfaqur në ekran.",
   "live.service": "Shërbesa",
   "live.textHidden": "Teksti i fshehur",
-  "look.title": "Pamja",
+  "look.title": "Pamja e çdo kënge dhe vargu",
   "look.text": "Teksti",
   "look.font.sans": "E thjeshtë",
   "look.font.serif": "Klasike",
@@ -1175,5 +1175,13 @@
   "settings.online.browse": "Worship Together",
   "settings.online.browseHelp": "Hap faqen brenda Hosanna Live (në kompjuterin e kishës). Skedarët e këngëve që shkarkoni atje shtohen te këngët tuaja.",
   "settings.online.open": "Hap",
-  "settings.online.licence": "Tekstet dhe akordet e shumicës së këngëve moderne të adhurimit kanë të drejta autori. Kisha juaj ka nevojë për licencë CCLI (ose leje nga autori) për t'i shfaqur."
+  "settings.online.licence": "Tekstet dhe akordet e shumicës së këngëve moderne të adhurimit kanë të drejta autori. Kisha juaj ka nevojë për licencë CCLI (ose leje nga autori) për t'i shfaqur.",
+  "live.startWith": "Fillo: {title}",
+  "live.readyTitle": "Gati për të filluar",
+  "live.startHint": "Ose kliko çdo gjë te shërbesa majtas. Pastaj →, Space ose klikuesi të çojnë përpara.",
+  "live.startsWith": "Fillon me",
+  "live.startService": "Fillo shërbesën",
+  "mode.planCaption": "Hapi 1: rendit shërbesën. Asgjë këtu nuk ndryshon ekranin.",
+  "mode.prepareCaption": "Hapi 2: përgatit slajdet dhe pamjen. Asgjë këtu nuk ndryshon ekranin.",
+  "mode.liveCaption": "Hapi 3: drejto shërbesën. Ajo që klikon shfaqet në ekran."
 }

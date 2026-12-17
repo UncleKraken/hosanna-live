@@ -130,7 +130,7 @@
   "live.pickItem": "Atinge ceva din serviciu ca să-l pui pe ecran.",
   "live.service": "Serviciu",
   "live.textHidden": "Text ascuns",
-  "look.title": "Aspect",
+  "look.title": "Aspectul fiecărui cântec și verset",
   "look.text": "Text",
   "look.font.sans": "Simplu",
   "look.font.serif": "Clasic",
@@ -1175,5 +1175,13 @@
   "settings.online.browse": "Worship Together",
   "settings.online.browseHelp": "Deschide site-ul în Hosanna Live (pe computerul bisericii). Fișierele de cântări descărcate acolo se adaugă la cântările tale.",
   "settings.online.open": "Deschide",
-  "settings.online.licence": "Versurile și acordurile majorității cântărilor moderne de închinare au drepturi de autor. Biserica ta are nevoie de o licență CCLI (sau de permisiunea autorului) ca să le arate."
+  "settings.online.licence": "Versurile și acordurile majorității cântărilor moderne de închinare au drepturi de autor. Biserica ta are nevoie de o licență CCLI (sau de permisiunea autorului) ca să le arate.",
+  "live.startWith": "Începe: {title}",
+  "live.readyTitle": "Gata de început",
+  "live.startHint": "Sau dă clic pe orice parte a serviciului din stânga. Apoi →, Space sau telecomanda merg mai departe.",
+  "live.startsWith": "Începe cu",
+  "live.startService": "Începe serviciul",
+  "mode.planCaption": "Pasul 1: pune serviciul în ordine. Nimic de aici nu schimbă ecranul.",
+  "mode.prepareCaption": "Pasul 2: pregătește slide-urile și aspectul. Nimic de aici nu schimbă ecranul.",
+  "mode.liveCaption": "Pasul 3: condu serviciul. Ce apeși apare pe ecran."
 }

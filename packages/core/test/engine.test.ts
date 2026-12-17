@@ -225,3 +225,15 @@ describe('Engine', () => {
     expect(engine.state.stage.endsAt).toBeNull();
   });
 });
+
+describe('Starting a service', () => {
+  it('the first Next starts the first item, never a section heading', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'plan.load', planId: 'plan1' });
+    expect(engine.state.preview.itemId).toBe('i1');
+    engine.dispatch({ type: 'slide.next' });
+    expect(engine.state.live.itemId).toBe('i1');
+    expect(engine.state.live.slideIndex).toBe(0);
+    expect(engine.state.preview.itemId).toBe('i2');
+  });
+});

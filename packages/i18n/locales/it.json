@@ -130,7 +130,7 @@
   "live.pickItem": "Tocca un elemento del culto per mostrarlo sullo schermo.",
   "live.service": "Culto",
   "live.textHidden": "Testo nascosto",
-  "look.title": "Aspetto",
+  "look.title": "Aspetto di ogni canto e versetto",
   "look.text": "Testo",
   "look.font.sans": "Pulito",
   "look.font.serif": "Classico",
@@ -1175,5 +1175,13 @@
   "settings.online.browse": "Worship Together",
   "settings.online.browseHelp": "Apre il sito dentro Hosanna Live (sul computer della chiesa). I file dei canti scaricati lì vengono aggiunti ai tuoi canti.",
   "settings.online.open": "Apri",
-  "settings.online.licence": "Testi e accordi della maggior parte dei canti di lode moderni sono protetti da copyright. La tua chiesa ha bisogno di una licenza CCLI (o del permesso dell'autore) per mostrarli."
+  "settings.online.licence": "Testi e accordi della maggior parte dei canti di lode moderni sono protetti da copyright. La tua chiesa ha bisogno di una licenza CCLI (o del permesso dell'autore) per mostrarli.",
+  "live.startWith": "Inizia: {title}",
+  "live.readyTitle": "Pronto per iniziare",
+  "live.startHint": "Oppure clicca un elemento del culto a sinistra. Poi →, Spazio o il telecomando vanno avanti.",
+  "live.startsWith": "Inizia con",
+  "live.startService": "Inizia il culto",
+  "mode.planCaption": "Passo 1: metti in ordine il culto. Qui nulla cambia lo schermo.",
+  "mode.prepareCaption": "Passo 2: prepara le slide e l'aspetto. Qui nulla cambia lo schermo.",
+  "mode.liveCaption": "Passo 3: conduci il culto. Ciò che clicchi va sullo schermo."
 }

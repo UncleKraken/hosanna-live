@@ -130,7 +130,7 @@
   "live.pickItem": "Tap something in the service to put it on screen.",
   "live.service": "Service",
   "live.textHidden": "Text hidden",
-  "look.title": "Look",
+  "look.title": "Look of every song and verse",
   "look.text": "Text",
   "look.font.sans": "Clean",
   "look.font.serif": "Classic",
@@ -1175,5 +1175,13 @@
   "settings.online.browse": "Worship Together",
   "settings.online.browseHelp": "Opens the site inside Hosanna Live (on the church computer). Song files you download there are added to your songs.",
   "settings.online.open": "Open",
-  "settings.online.licence": "Lyrics and chords of most modern worship songs are copyrighted. Your church needs a CCLI licence (or the author's permission) to show them."
+  "settings.online.licence": "Lyrics and chords of most modern worship songs are copyrighted. Your church needs a CCLI licence (or the author's permission) to show them.",
+  "live.startWith": "Start: {title}",
+  "live.readyTitle": "Ready to start",
+  "live.startHint": "Or click anything in the service on the left. After that, →, Space or your clicker moves on.",
+  "live.startsWith": "Starts with",
+  "live.startService": "Start the service",
+  "mode.planCaption": "Step 1: put the service in order. Nothing here changes the screen.",
+  "mode.prepareCaption": "Step 2: get slides and the look ready. Nothing here changes the screen.",
+  "mode.liveCaption": "Step 3: run the service. What you click goes on the screen."
 }

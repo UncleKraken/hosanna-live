@@ -263,7 +263,8 @@ export class Engine {
         this.plan = plan;
         this.slideCache.clear();
         s.plan = summarizePlan(plan);
-        s.preview = { itemId: plan.items[0]?.id ?? null, slideIndex: 0 };
+        // Section headings are never shown, so the first press of Next starts the first real item.
+        s.preview = { itemId: plan.items.find((i) => i.type !== 'header')?.id ?? null, slideIndex: 0 };
         return true;
       }
       case 'plan.unload':
@@ -292,9 +293,12 @@ export class Engine {
       case 'slide.next':
       case 'slide.prev': {
         if (!s.live.itemId) {
-          if (cmd.type === 'slide.next' && s.preview.itemId) {
+          if (cmd.type === 'slide.next' && s.preview.itemId && this.findItem(s.preview.itemId)?.type !== 'header') {
             this.resolveLive(s, s.preview.itemId, s.preview.slideIndex);
             this.advancePreview(s);
+          } else if (cmd.type === 'slide.next' && this.plan) {
+            // Nothing on screen yet: Next (or a clicker) starts the service at its first item.
+            return this.apply(s, { type: 'item.next' });
           }
           return true;
         }

@@ -130,7 +130,7 @@
   "live.pickItem": "Toca algo del culto para ponerlo en pantalla.",
   "live.service": "Culto",
   "live.textHidden": "Texto oculto",
-  "look.title": "Estilo",
+  "look.title": "Estilo de cada canción y versículo",
   "look.text": "Texto",
   "look.font.sans": "Limpia",
   "look.font.serif": "Clásica",
@@ -1175,5 +1175,13 @@
   "settings.online.browse": "Worship Together",
   "settings.online.browseHelp": "Abre el sitio dentro de Hosanna Live (en el ordenador de la iglesia). Los archivos de canciones que descargues allí se añaden a tus canciones.",
   "settings.online.open": "Abrir",
-  "settings.online.licence": "La letra y los acordes de la mayoría de las canciones de alabanza modernas tienen copyright. Tu iglesia necesita una licencia CCLI (o el permiso del autor) para mostrarlas."
+  "settings.online.licence": "La letra y los acordes de la mayoría de las canciones de alabanza modernas tienen copyright. Tu iglesia necesita una licencia CCLI (o el permiso del autor) para mostrarlas.",
+  "live.startWith": "Empezar: {title}",
+  "live.readyTitle": "Listo para empezar",
+  "live.startHint": "O haz clic en cualquier parte del culto a la izquierda. Después, →, Espacio o tu control avanzan.",
+  "live.startsWith": "Empieza con",
+  "live.startService": "Empezar el culto",
+  "mode.planCaption": "Paso 1: ordena el culto. Nada aquí cambia la pantalla.",
+  "mode.prepareCaption": "Paso 2: prepara las diapositivas y el aspecto. Nada aquí cambia la pantalla.",
+  "mode.liveCaption": "Paso 3: dirige el culto. Lo que pulses sale en pantalla."
 }

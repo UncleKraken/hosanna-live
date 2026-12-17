@@ -130,7 +130,7 @@
   "live.pickItem": "Tippe auf etwas im Gottesdienst, um es auf den Bildschirm zu bringen.",
   "live.service": "Gottesdienst",
   "live.textHidden": "Text ausgeblendet",
-  "look.title": "Aussehen",
+  "look.title": "Aussehen aller Lieder und Verse",
   "look.text": "Text",
   "look.font.sans": "Schlicht",
   "look.font.serif": "Klassisch",
@@ -1175,5 +1175,13 @@
   "settings.online.browse": "Worship Together",
   "settings.online.browseHelp": "Öffnet die Seite in Hosanna Live (auf dem Gemeinde-Computer). Lieddateien, die du dort herunterlädst, landen in deinen Liedern.",
   "settings.online.open": "Öffnen",
-  "settings.online.licence": "Texte und Akkorde der meisten modernen Lobpreislieder sind urheberrechtlich geschützt. Deine Gemeinde braucht eine CCLI-Lizenz (oder die Erlaubnis des Autors), um sie zu zeigen."
+  "settings.online.licence": "Texte und Akkorde der meisten modernen Lobpreislieder sind urheberrechtlich geschützt. Deine Gemeinde braucht eine CCLI-Lizenz (oder die Erlaubnis des Autors), um sie zu zeigen.",
+  "live.startWith": "Start: {title}",
+  "live.readyTitle": "Bereit zum Start",
+  "live.startHint": "Oder klicke links auf einen Teil des Gottesdienstes. Danach geht es mit →, Leertaste oder Presenter weiter.",
+  "live.startsWith": "Beginnt mit",
+  "live.startService": "Gottesdienst starten",
+  "mode.planCaption": "Schritt 1: Ablauf planen. Hier ändert sich nichts auf der Leinwand.",
+  "mode.prepareCaption": "Schritt 2: Folien und Aussehen vorbereiten. Hier ändert sich nichts auf der Leinwand.",
+  "mode.liveCaption": "Schritt 3: Gottesdienst durchführen. Was du anklickst, erscheint auf der Leinwand."
 }

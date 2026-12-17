@@ -83,15 +83,15 @@
   <header class="top">
     <div class="brand"><span class="logo"><Icon name="logo" size={22} /></span><span class="name">Hosanna Live</span></div>
     <div class="seg-ctl" role="tablist" aria-label={app.t('mode.label')}>
-      <button role="tab" aria-selected={app.mode === 'plan'} onclick={() => (app.mode = 'plan')} use:hint={{ title: app.t('mode.plan'), text: app.t('mode.planTip') }}>{app.t('mode.plan')}</button>
-      <button role="tab" aria-selected={app.mode === 'prepare'} onclick={() => (app.mode = 'prepare')} use:hint={{ title: app.t('mode.prepare'), text: app.t('mode.prepareTip') }}>{app.t('mode.prepare')}</button>
-      <button role="tab" class="live" aria-selected={app.mode === 'live'} onclick={() => { app.mode = 'live'; app.panel = 'service'; }} use:hint={{ title: app.t('mode.live'), text: app.t('mode.liveTip') }}><span class="rec"></span>{app.t('mode.live')}</button>
+      <button role="tab" aria-selected={app.mode === 'plan'} onclick={() => (app.mode = 'plan')} use:hint={{ title: app.t('mode.plan'), text: app.t('mode.planTip') }}><span class="step">1</span>{app.t('mode.plan')}</button>
+      <button role="tab" aria-selected={app.mode === 'prepare'} onclick={() => (app.mode = 'prepare')} use:hint={{ title: app.t('mode.prepare'), text: app.t('mode.prepareTip') }}><span class="step">2</span>{app.t('mode.prepare')}</button>
+      <button role="tab" class="live" aria-selected={app.mode === 'live'} onclick={() => { app.mode = 'live'; app.panel = 'service'; }} use:hint={{ title: app.t('mode.live'), text: app.t('mode.liveTip') }}><span class="step">3</span><span class="rec"></span>{app.t('mode.live')}</button>
     </div>
     <div class="center">
       {#if app.mode !== 'live' && onAir}
         <span class="onair"><span class="dot"></span>{app.t('mode.onScreen', { title: onAir })} · <span class="muted">{app.t('mode.prepareHint')}</span></span>
       {:else}
-        <span class="plan muted">{app.live?.plan?.name ?? ''}</span>
+        <span class="plan muted">{#if app.live?.plan?.name}<strong>{app.live.plan.name}</strong>{" · "}{/if}{app.t(`mode.${app.mode}Caption`)}</span>
       {/if}
     </div>
     <div class="chips">
@@ -154,6 +154,9 @@
   }
   .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
   .logo { color: var(--accent); display: flex; }
+  .step { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font-size: 10.5px; font-weight: 700; background: var(--panel-2); color: var(--muted); margin-right: 2px; }
+  .seg-ctl button[aria-selected='true'] .step { background: rgba(255, 255, 255, 0.22); color: inherit; }
+  .plan strong { color: var(--text); font-weight: 600; }
   .rec { width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
   .seg-ctl button.live[aria-selected='true'] .rec { background: #fff; }
   .center { flex: 1; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
