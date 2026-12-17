@@ -50,6 +50,9 @@
 <div class="stack">
   <input type="search" bind:value={q} placeholder={app.t('songs.search')} aria-label={app.t('songs.search')} autocomplete="off" enterkeyhint="search" />
   <p class="muted count">{app.t('songs.count', { count: results.length })}</p>
+  {#if !q.trim() && results.length < 300 && (app.role === 'admin' || app.role === 'editor')}
+    <button class="more" onclick={() => app.openSettings('online')} use:hint={app.t('songs.moreSongsHint')}><Icon name="plus" size={16} />{app.t('songs.moreSongs')}</button>
+  {/if}
   {#if results.length === 0 && presentations.length === 0 && !(online && q.trim().length >= 2)}
     <p class="empty">{app.t('songs.empty')}</p>
   {/if}
@@ -96,6 +99,7 @@
 
 <style>
   .count { margin: 0; font-size: 13px; }
+  .more { min-height: 36px; font-size: 13.5px; gap: 6px; background: transparent; border-style: dashed; color: var(--muted); }
   .list { list-style: none; padding: 0; margin: 0; }
   .song { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; padding: 10px 12px; }
   .title { font-weight: 600; }
