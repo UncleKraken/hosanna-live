@@ -153,6 +153,7 @@ export class HostServer {
   readonly media: MediaStore;
   readonly artwork: ArtworkStore;
   private artworkTimer?: ReturnType<typeof setTimeout>;
+  private stopped = false;
   private ticker?: NodeJS.Timeout;
   /** Set by the desktop shell; null when headless. */
   displayHost: DisplayHost | null = null;
@@ -319,6 +320,8 @@ export class HostServer {
     clearInterval(this.heartbeat);
     clearInterval(this.ticker);
     clearInterval(this.songbookTimer);
+    clearTimeout(this.artworkTimer);
+    this.stopped = true;
     this.backups.stop();
     this.sync.stop();
     // Last sync on the way out, so home has today's changes (best effort).
@@ -383,10 +386,12 @@ export class HostServer {
   /** Keep a copy of song pictures that are not here yet; lists show them once they arrive. */
   private fetchArtworkSoon(): void {
     clearTimeout(this.artworkTimer);
+    if (this.stopped) return;
     this.artworkTimer = setTimeout(() => {
+      if (this.stopped) return;
       const urls = this.library.allSongs().map((s) => s.artwork);
       void this.artwork.fetchMissing(urls).then((n) => {
-        if (n) this.broadcast({ t: 'library', what: 'songs' });
+        if (n && !this.stopped) this.broadcast({ t: 'library', what: 'songs' });
       });
     }, 1000);
     this.artworkTimer.unref?.();
