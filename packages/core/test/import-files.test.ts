@@ -6,6 +6,8 @@ import { parseXml, textOf, child } from '../src/import/xml.js';
 import { readZip } from '../src/import/zip.js';
 import { generatePresentationSlides } from '../src/slides.js';
 import type { Song } from '../src/model.js';
+import { designText } from '../src/design.js';
+import { fontFor } from '../src/import/formats/pptxLayout.js';
 import { b64, makePptx, makeZip, pb, PNG_1PX, text } from './helpers/fixtures.js';
 
 function order(song: Song, arrangement = 0): string[] {
@@ -278,11 +280,45 @@ describe('PowerPoint', () => {
     expect(item.render).toBe('office');
     const p = item.presentation;
     expect(p.title).toBe('Grace that changes everything');
-    expect(p.slides.map((s) => s.lines)).toEqual([['Grace that changes everything', 'Pastor Ardit'], ['1. Grace finds us', 'Ephesians 2:8-9', 'Not by works'], []]);
+    // Editable: the words live in text parts, placed as in PowerPoint.
+    expect(p.slides.map((s) => designText(s.design))).toEqual([['Grace that changes everything', 'Pastor Ardit'], ['1. Grace finds us', 'Ephesians 2:8-9', 'Not by works'], []]);
     expect(p.slides[0]!.notes).toBe('Pray first');
-    expect(p.slides[2]!.image).toBe('import:ppt/media/image3.png');
-    expect(p.slides[2]!.textOnImage).toBe(false);
+    const pic = p.slides[2]!.design!.elements[0]!;
+    expect(pic).toMatchObject({ kind: 'image', url: 'import:ppt/media/image3.png', x: 0, y: 0, w: 1920, h: 1080 });
     expect(item.media.map((m) => m.ref)).toEqual(['import:ppt/media/image3.png']);
+  });
+
+  it('keeps a plain deck as slides without asking song or slides', async () => {
+    const deck = await makePptx([{ body: ['Welcome'] }, { body: ['Announcements'] }, { body: ['Offering'] }]);
+    const item = await one('Notices.pptx', deck);
+    expect(item.kind).toBe('presentation');
+    if (item.kind !== 'presentation') return;
+    expect(item.needsReview).toBeFalsy();
+    expect(item.alternative).toBeUndefined();
+  });
+
+  it('keeps PowerPoint layout: positions, colours, fonts, shapes, transitions and entrances', async () => {
+    const xml = `<p:sp><p:nvSpPr><p:cNvPr id="7" name="Box"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="1219200" y="685800"/><a:ext cx="6096000" cy="1371600"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="F2C14E"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr anchor="ctr"/><a:p><a:pPr algn="ctr"/><a:r><a:rPr sz="4000" b="1"><a:solidFill><a:srgbClr val="202020"/></a:solidFill><a:latin typeface="Georgia"/></a:rPr><a:t>He is risen</a:t></a:r></a:p></p:txBody></p:sp>`
+      + `<p:sp><p:nvSpPr><p:cNvPr id="8" name="Star"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="9144000" y="3429000"/><a:ext cx="1219200" cy="1219200"/></a:xfrm><a:prstGeom prst="star5"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="FFD700"/></a:solidFill></p:spPr></p:sp>`;
+    const timing = `<p:timing><p:tnLst><p:par><p:cTn id="1"><p:childTnLst><p:par><p:cTn id="5" presetID="2" presetClass="entr" presetSubtype="4"><p:childTnLst><p:set><p:cBhvr><p:cTn id="6" dur="700"/><p:tgtEl><p:spTgt spid="7"/></p:tgtEl></p:cBhvr></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+    const deck = await makePptx([{ raw: xml, background: '000000', transition: '<p:transition spd="fast"><p:push/></p:transition>', timing }]);
+    const item = await one('Easter.pptx', deck);
+    if (item.kind !== 'presentation') throw new Error('not slides');
+    const d = item.presentation.slides[0]!.design!;
+    expect(d.background).toEqual({ kind: 'color', color: '#000000' });
+    expect(d.transition).toEqual({ kind: 'push', ms: 500 });
+    const [box, star] = d.elements;
+    expect(box).toMatchObject({ kind: 'text', text: 'He is risen', x: 192, y: 108, w: 960, h: 216, font: 'serif', color: '#202020', fill: '#f2c14e', bold: true, align: 'center', valign: 'middle', size: 80 });
+    expect(box!.anim).toMatchObject({ in: 'rise', durationMs: 700 });
+    expect(star).toMatchObject({ kind: 'shape', shape: 'star', fill: '#ffd700' });
+    expect(star!.anim.in).toBe('none');
+  });
+
+  it('maps fonts to the bundled ones', () => {
+    expect(fontFor('Montserrat SemiBold')).toBe('montserrat');
+    expect(fontFor('Times New Roman')).toBe('serif');
+    expect(fontFor('Brush Script MT')).toBe('caveat');
+    expect(fontFor('Arial')).toBe('sans');
   });
 
   it('turns presentation slides into live slides with pictures and notes', () => {

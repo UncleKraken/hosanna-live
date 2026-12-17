@@ -9,16 +9,18 @@
     ANIM_LOOP,
     ANIM_OUT,
     FONT_KEYS,
-    MOTION_PRESETS,
     TEXT_ONLY_IN,
-    TRANSITIONS,
     type DesignBackground,
     type ElementAnimation,
     type SlideDesign,
     type SlideElement,
     type Transition,
+    SHAPES,
+    SHAPE_CLIP,
   } from '@hosanna/core';
-  import { FONT_STACKS, buildMotion } from '../../../lib/design-render';
+  import { FONT_STACKS } from '../../../lib/design-render';
+  import LoopLibrary from '../../shared/LoopLibrary.svelte';
+  import { ANIM_STYLE_IDS, TEXT_EFFECTS, TEXT_EFFECT_IDS, currentEffect, effectSample, type AnimStyleId } from '../../../lib/effects';
   import { app } from '../../store.svelte';
   import { hint } from '../../shared/hint';
 
@@ -40,6 +42,7 @@
     ontransition,
     onnotes,
     onpickbackground,
+    onanimstyle,
   }: {
     element: SlideElement | null;
     design: SlideDesign;
@@ -56,7 +59,15 @@
     ontransition: (t: Transition | undefined) => void;
     onnotes: (notes: string) => void;
     onpickbackground: () => void;
+    onanimstyle: (style: AnimStyleId, allSlides: boolean) => void;
   } = $props();
+
+  /** The style picked last, for "use on all slides". */
+  let lastStyle = $state<AnimStyleId | null>(null);
+  function chooseStyle(id: AnimStyleId, all: boolean) {
+    lastStyle = id;
+    onanimstyle(id, all);
+  }
 
   const textColors = ['#ffffff', '#fff4d6', '#f2c14e', '#bfe3ff', '#e5484d', '#3dd68c', '#111111'];
   const fills = ['#000000', '#ffffff', '#f2c14e', '#e5484d', '#1f6feb', '#3dd68c', '#7c3aed', '#0b1a2b'];
@@ -75,16 +86,6 @@
   const bgKey = (b: DesignBackground | undefined) => JSON.stringify(b ?? null);
   const curBg = $derived(bgKey(design.background));
 
-  function motionPreview(node: HTMLElement, preset: (typeof MOTION_PRESETS)[number]) {
-    const m = buildMotion(preset);
-    m.style.transform = 'scale(0.1)';
-    m.style.transformOrigin = '0 0';
-    m.style.width = '1920px';
-    m.style.height = '1080px';
-    m.style.inset = 'auto';
-    node.prepend(m);
-  }
-
   const num = (e: Event) => Number((e.target as HTMLInputElement).value);
 </script>
 
@@ -99,15 +100,7 @@
     {#if tab === 'bg' && mode === 'presentation'}
       <h3>{app.t('editor.slideBackground')}</h3>
       <button class="wide" aria-pressed={!design.background} onclick={() => onbackground(undefined)} use:hint={h('screenBg')}>{app.t('editor.useScreenBackground')}</button>
-      <div class="row-label">{app.t('editor.motion')}</div>
-      <div class="bgs">
-        {#each MOTION_PRESETS as p (p)}
-          <button class="bg" aria-pressed={curBg === bgKey({ kind: 'motion', preset: p })} onclick={() => onbackground({ kind: 'motion', preset: p })} use:hint={h('motion')}>
-            <div class="mp" use:motionPreview={p}></div>
-            <span>{app.t(`editor.motion.${p}`)}</span>
-          </button>
-        {/each}
-      </div>
+      <LoopLibrary value={design.background ?? null} columns={2} onpick={(b) => onbackground(b as DesignBackground)} />
       <div class="row-label">{app.t('editor.colors')}</div>
       <div class="bgs">
         {#each solids as c (c)}
@@ -117,21 +110,17 @@
           <button class="bg" style="background:linear-gradient(160deg,{from},{to})" aria-label="{from} {to}" aria-pressed={curBg === bgKey({ kind: 'gradient', from, to })} onclick={() => onbackground({ kind: 'gradient', from, to })}></button>
         {/each}
       </div>
-      <button class="wide dashed" onclick={onpickbackground} use:hint={h('mediaBg')}>＋ {app.t('editor.pictureOrVideoBackground')}</button>
       {#if design.background?.kind === 'media'}<p class="muted small">✓ {app.t(design.background.mediaType === 'video' ? 'editor.videoLoops' : 'editor.pictureChosen')}</p>{/if}
 
-      <h3>{app.t('editor.transition')}</h3>
+    {:else if !element && tab === 'anim'}
+      <h3>{app.t('editor.animStyles')}</h3>
       <div class="grid3">
-        <button class="card small-card" aria-pressed={!design.transition} onclick={() => ontransition(undefined)} use:hint={h('asLook')}>{app.t('editor.asLook')}</button>
-        {#each TRANSITIONS as t (t)}
-          <button class="card small-card" aria-pressed={design.transition?.kind === t} onclick={() => ontransition({ kind: t, ms: design.transition?.ms ?? 700 })} use:hint={app.t(`editor.tip.tr.${t}`)}>{app.t(`editor.tr.${t}`)}</button>
+        {#each ANIM_STYLE_IDS as a (a)}
+          <button class="card" onclick={() => chooseStyle(a, false)} use:hint={app.t(`editor.animStyle.${a}Tip`)}><span class="demo in-{a === 'cinematic' ? 'blur' : a === 'bold' ? 'pop' : a === 'gentle' ? 'fade' : a === 'none' ? 'none' : a}"></span>{app.t(`editor.animStyle.${a}`)}</button>
         {/each}
       </div>
-      {#if design.transition && design.transition.kind !== 'cut'}
-        <label class="slider">{app.t('look.speed')} <span>{(design.transition.ms / 1000).toFixed(1)} s</span>
-          <input type="range" min="200" max="3000" step="100" value={design.transition.ms} oninput={(e) => ontransition({ kind: design.transition!.kind, ms: num(e) })} />
-        </label>
-      {/if}
+      <button class="link-btn" onclick={() => lastStyle && chooseStyle(lastStyle, true)} disabled={!lastStyle} use:hint={app.t('editor.tip.animAll')}>{app.t('editor.animAll')}</button>
+      <p class="muted small">{app.t('editor.animStylesHelp')}</p>
     {:else if !element}
       <p class="what">{app.t('editor.nothingSelected')}</p>
       <p class="muted small">{app.t(mode === 'look' ? 'editor.lookHelp' : 'editor.nothingHelp')}</p>
@@ -141,6 +130,13 @@
         </label>
       {/if}
     {:else if tab === 'anim'}
+      <h3>{app.t('editor.animStyles')}</h3>
+      <div class="grid3">
+        {#each ANIM_STYLE_IDS as a (a)}
+          <button class="card" onclick={() => chooseStyle(a, false)} use:hint={app.t(`editor.animStyle.${a}Tip`)}><span class="demo in-{a === 'cinematic' ? 'blur' : a === 'bold' ? 'pop' : a === 'gentle' ? 'fade' : a === 'none' ? 'none' : a}"></span>{app.t(`editor.animStyle.${a}`)}</button>
+        {/each}
+      </div>
+      <button class="link-btn" onclick={() => lastStyle && chooseStyle(lastStyle, true)} disabled={!lastStyle} use:hint={app.t('editor.tip.animAll')}>{app.t('editor.animAll')}</button>
       <p class="what">{app.t(`editor.kind.${element.kind}`)}</p>
       <h3>{app.t('editor.comesIn')}</h3>
       <div class="grid3">
@@ -180,6 +176,25 @@
         <select aria-label={app.t('look.text')} value={element.font} onchange={(e) => onpatch({ font: (e.target as HTMLSelectElement).value as never })} style="font-family:{FONT_STACKS[element.font]}">
           {#each FONT_KEYS as f (f)}<option value={f} style="font-family:{FONT_STACKS[f]}">{app.t(`editor.font.${f}`)}</option>{/each}
         </select>
+        <div class="row-label">{app.t('editor.effect')}</div>
+        <div class="fx">
+          {#each TEXT_EFFECT_IDS as fx (fx)}
+            <button class="fx-btn" aria-pressed={currentEffect(element) === fx} onclick={() => onpatch({ ...TEXT_EFFECTS[fx], radius: TEXT_EFFECTS[fx].radius ?? element.radius })} use:hint={app.t(`editor.fx.${fx}Tip`)}>
+              <span class="fx-a" style={effectSample(fx)}>Aa</span><span class="fx-n">{app.t(`editor.fx.${fx}`)}</span>
+            </button>
+          {/each}
+        </div>
+        {#if element.glow}
+          <label class="inline">{app.t('editor.glowColor')} <input type="color" value={element.glow} oninput={(e) => onpatch({ glow: (e.target as HTMLInputElement).value })} /></label>
+        {/if}
+        {#if element.gradientTo}
+          <label class="inline">{app.t('editor.gradientTo')} <input type="color" value={element.gradientTo} oninput={(e) => onpatch({ gradientTo: (e.target as HTMLInputElement).value })} /></label>
+        {/if}
+        {#if element.fill}
+          <label class="slider">{app.t('editor.boxSolid')} <span>{Math.round((element.fillOpacity ?? 1) * 100)}%</span>
+            <input type="range" min="0.1" max="1" step="0.05" value={element.fillOpacity ?? 1} oninput={(e) => onpatch({ fillOpacity: num(e) })} />
+          </label>
+        {/if}
         <label class="slider">{app.t(element.autoFit || element.kind === 'content' ? 'editor.maxSize' : 'look.size')} <span>{element.size}</span>
           <input type="range" min="20" max="300" step="2" value={element.size} oninput={(e) => onpatch({ size: num(e) })} />
         </label>
@@ -241,10 +256,10 @@
         </div>
       {/if}
       {#if element.kind === 'shape'}
-        <div class="grid4">
-          {#each ['rect', 'ellipse', 'triangle', 'line'] as const as sh (sh)}
+        <div class="grid5">
+          {#each SHAPES as sh (sh)}
             <button aria-pressed={element.shape === sh} onclick={() => onpatch(sh === 'line' && element.shape !== 'line' ? { shape: sh, h: 14, y: Math.round(element.y + element.h / 2 - 7) } : element.shape === 'line' && sh !== 'line' ? { shape: sh, h: Math.max(element.h, element.w / 2), y: Math.round(element.y - element.w / 4) } : { shape: sh })} aria-label={app.t(`editor.shape.${sh}`)} use:hint={app.t(`editor.shape.${sh}`)}>
-              <span class="shp {sh}"></span>
+              <span class="shp {sh}" style:clip-path={SHAPE_CLIP[sh]}></span>
             </button>
           {/each}
         </div>
@@ -253,7 +268,7 @@
           {#each fills as c (c)}
             <button class="sw" style="background:{c}" aria-label={c} aria-pressed={element.fill === c} onclick={() => onpatch({ fill: c })}></button>
           {/each}
-          <input class="picker" type="color" value={element.fill} oninput={(e) => onpatch({ fill: (e.target as HTMLInputElement).value })} aria-label={app.t('look.color')} />
+          <input class="picker" type="color" value={element.fill === 'transparent' ? '#ffffff' : element.fill} oninput={(e) => onpatch({ fill: (e.target as HTMLInputElement).value })} aria-label={app.t('look.color')} />
         </div>
         <button class="chip" aria-pressed={!!element.fillTo} onclick={() => onpatch({ fillTo: element.fillTo ? null : '#e5484d' })} use:hint={h('gradient')}>{app.t('editor.gradient')}</button>
         {#if element.fillTo}
@@ -264,7 +279,7 @@
             <input type="range" min="0" max="300" step="2" value={element.radius} oninput={(e) => onpatch({ radius: num(e) })} />
           </label>
         {/if}
-        {#if element.shape !== 'triangle'}
+        {#if !SHAPE_CLIP[element.shape]}
           <label class="slider">{app.t('editor.border')} <span>{element.strokeWidth}</span>
             <input type="range" min="0" max="40" step="1" value={element.strokeWidth} oninput={(e) => onpatch({ strokeWidth: num(e) })} />
           </label>
@@ -303,9 +318,9 @@
   .small { font-size: 13px; margin: 0; }
   .row-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .callout { margin: 0; font-size: 13px; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 10px; padding: 8px 10px; }
-  .grid2, .grid3, .grid4 { display: grid; gap: 6px; }
-  .grid2 { grid-template-columns: 1fr 1fr; } .grid3 { grid-template-columns: repeat(3, 1fr); } .grid4 { grid-template-columns: repeat(4, 1fr); }
-  .grid2 button, .grid3 button, .grid4 button { padding: 0 6px; font-size: 14px; }
+  .grid2, .grid3, .grid4, .grid5 { display: grid; gap: 6px; }
+  .grid2 { grid-template-columns: 1fr 1fr; } .grid3 { grid-template-columns: repeat(3, 1fr); } .grid4 { grid-template-columns: repeat(4, 1fr); } .grid5 { grid-template-columns: repeat(5, 1fr); }
+  .grid2 button, .grid3 button, .grid4 button, .grid5 button { padding: 0 6px; font-size: 14px; }
   button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .wide { width: 100%; }
   .dashed { border-style: dashed; }
@@ -339,9 +354,15 @@
   @keyframes d-blur { from { opacity: 0; filter: blur(6px); } } @keyframes d-type { from { clip-path: inset(0 100% 0 0); } }
   .bgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .bg { aspect-ratio: 16 / 9; min-height: 0; padding: 0; position: relative; overflow: hidden; border-radius: 8px; }
-  .bg span { position: absolute; left: 5px; bottom: 3px; font-size: 11px; color: #fff; text-shadow: 0 1px 3px #000; }
   .mp { position: absolute; inset: 0; overflow: hidden; }
+  .fx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .fx-btn { min-height: 58px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #3a3f4a; }
+  .fx-a { font-weight: 800; font-size: 19px; line-height: 1.1; }
+  .fx-n { font-size: 11px; color: #d7dbe2; }
+  .inline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin: 0; }
+  .inline input { width: 48px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  .link-btn { width: 100%; min-height: 36px; font-size: 13px; margin-top: 6px; }
   .shadow-a { font-weight: 800; text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.9), 0 0 1px currentColor; }
   .shp { display: inline-block; width: 22px; height: 16px; background: currentColor; }
-  .shp.rect { border-radius: 3px; } .shp.ellipse { border-radius: 50%; } .shp.triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); } .shp.line { height: 4px; border-radius: 2px; }
+  .shp.rect { border-radius: 3px; } .shp.ellipse { border-radius: 50%; } .shp.line { height: 4px; border-radius: 2px; }
 </style>

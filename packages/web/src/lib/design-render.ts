@@ -19,6 +19,8 @@ import type {
   TextStyle,
   TransitionKind,
 } from '@hosanna/core';
+import { isLoop, SHAPE_CLIP } from '@hosanna/core';
+import { buildLoop } from './loops/player';
 
 /** System stacks for the classic names, then the open fonts bundled with the app. */
 export const FONT_STACKS: Record<FontKey, string> = {
@@ -163,7 +165,7 @@ export function buildBackground(b: Background | DesignBackground, opts: { play?:
       break;
     }
     case 'motion':
-      node.append(buildMotion(b.preset));
+      node.append(isLoop(b.preset) ? buildLoop(b.preset, { colors: b.colors, speed: b.speed, play: opts.play }) : buildMotion(b.preset));
       break;
     default:
       node.style.background = '#000';
@@ -182,8 +184,25 @@ export function applyTextStyle(node: HTMLElement, st: TextStyle) {
   s.textAlign = st.align;
   s.lineHeight = String(st.lineHeight);
   s.letterSpacing = st.letterSpacing ? `${st.letterSpacing}em` : 'normal';
-  s.background = st.fill ?? 'transparent';
+  s.background = st.fill ? withAlpha(st.fill, st.fillOpacity ?? 1) : 'transparent';
   s.borderRadius = `${st.radius}px`;
+  // Glow: soft light in the glow colour, under the usual dark shadow if that is on too.
+  const glow = st.glow ? `0 0 0.12em ${st.glow}, 0 0 0.35em ${st.glow}, 0 0 0.8em ${withAlpha(st.glow, 0.6)}` : '';
+  s.textShadow = glow ? (st.shadow ? `${glow}, 0 0.05em 0.12em rgba(0,0,0,.6)` : glow) : '';
+  // Gradient letters: painted with background-clip, so the box (if any) moves to a pseudo layer.
+  if (st.gradientTo) {
+    s.backgroundImage = `linear-gradient(180deg, ${st.color}, ${st.gradientTo})`;
+    s.setProperty('-webkit-background-clip', 'text');
+    s.backgroundClip = 'text';
+    s.color = 'transparent';
+    s.textShadow = 'none'; // a shadow would show through the see-through letters
+    s.filter = st.shadow ? 'drop-shadow(0 0.04em 0.06em rgba(0,0,0,.7))' : '';
+  } else {
+    s.backgroundImage = '';
+    s.removeProperty('-webkit-background-clip');
+    s.backgroundClip = '';
+    s.filter = '';
+  }
   if (st.outlineWidth > 0) {
     s.setProperty('-webkit-text-stroke', `${st.outlineWidth * 2}px ${st.outlineColor}`);
     s.setProperty('paint-order', 'stroke fill');
@@ -193,6 +212,13 @@ export function applyTextStyle(node: HTMLElement, st: TextStyle) {
   node.classList.toggle('sh', st.shadow);
   node.classList.remove('va-top', 'va-middle', 'va-bottom');
   node.classList.add(`va-${st.valign}`);
+}
+
+/** "#rrggbb" plus an opacity, as rgba(). */
+export function withAlpha(hex: string, a: number): string {
+  if (a >= 1) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
 /** Largest font size (≤ max) at which the text fits its box. */
@@ -271,10 +297,10 @@ export function buildElement(el: SlideElement, opts: BuildOptions = {}): HTMLDiv
       const st = sh.style;
       st.background = el.fillTo ? `linear-gradient(135deg, ${el.fill}, ${el.fillTo})` : el.fill;
       if (el.shape === 'ellipse') st.borderRadius = '50%';
-      else if (el.shape === 'triangle') st.clipPath = 'polygon(50% 0, 100% 100%, 0 100%)';
+      else if (SHAPE_CLIP[el.shape]) st.clipPath = SHAPE_CLIP[el.shape]!;
       else if (el.shape === 'rect') st.borderRadius = `${el.radius}px`;
       else if (el.shape === 'line') st.borderRadius = `${Math.min(el.h, el.w) / 2}px`;
-      if (el.strokeWidth > 0 && el.shape !== 'triangle') st.border = `${el.strokeWidth}px solid ${el.strokeColor}`;
+      if (el.strokeWidth > 0 && !SHAPE_CLIP[el.shape]) st.border = `${el.strokeWidth}px solid ${el.strokeColor}`;
       loop.append(sh);
       break;
     }
@@ -456,8 +482,80 @@ export function transitionFrames(kind: TransitionKind): { in: KF; out: KF; outFi
       return { in: [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], out: [{ opacity: 1 }, { opacity: 1 }] };
     case 'dip':
       return { in: [{ opacity: 0 }, { opacity: 1 }], out: [{ opacity: 1 }, { opacity: 0 }], outFirst: true };
+    case 'flash':
+      return {
+        in: [{ opacity: 0, filter: 'brightness(3)' }, { opacity: 1, filter: 'brightness(2)', offset: 0.35 }, { opacity: 1, filter: 'brightness(1)' }],
+        out: [{ opacity: 1, filter: 'brightness(1)' }, { opacity: 0, filter: 'brightness(3)' }],
+      };
+    case 'iris':
+      return { in: [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)' }], out: [{ opacity: 1 }, { opacity: 1 }] };
+    case 'cover':
+      return { in: [{ transform: 'translateY(100%)' }, { transform: 'none' }], out: [{ opacity: 1, transform: 'none' }, { opacity: 0.4, transform: 'scale(.94)' }] };
+    case 'spin':
+      return { in: [{ opacity: 0, transform: 'rotate(-8deg) scale(.7)' }, { opacity: 1, transform: 'none' }], out: [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'rotate(8deg) scale(1.3)' }] };
+    case 'smart':
     case 'fade':
     default:
       return { in: [{ opacity: 0 }, { opacity: 1 }], out: [{ opacity: 1 }, { opacity: 0 }] };
   }
+}
+
+/** Two elements are "the same" for Smart move when linked, or the same words or picture. */
+function sameElement(a: SlideElement, b: SlideElement): boolean {
+  if (a.id === b.id || (a.link && (a.link === b.link || a.link === b.id)) || (b.link && b.link === a.id)) return true;
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'text' && b.kind === 'text') return a.text.trim() !== '' && a.text.trim() === b.text.trim();
+  if ((a.kind === 'image' || a.kind === 'video') && (b.kind === 'image' || b.kind === 'video')) return a.url === b.url;
+  return false;
+}
+
+/**
+ * Smart move (like Keynote's Magic Move): parts that are on both slides glide
+ * from where they were to where they are now; the rest fades. `oldRoot` and
+ * `newRoot` are the two .hl-design nodes, both drawn and on top of each other.
+ * Returns false when the slides share nothing, so a plain fade is used instead.
+ */
+export function smartMove(oldRoot: HTMLElement, newRoot: HTMLElement, from: SlideDesign, to: SlideDesign, ms: number): boolean {
+  const pairs: Array<[SlideElement, SlideElement]> = [];
+  const used = new Set<string>();
+  for (const b of to.elements) {
+    if (b.kind === 'content') continue;
+    const a = from.elements.find((x) => x.kind !== 'content' && !used.has(x.id) && sameElement(x, b));
+    if (a) {
+      used.add(a.id);
+      pairs.push([a, b]);
+    }
+  }
+  if (!pairs.length) return false;
+  const q = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`:scope > .hl-el[data-id="${CSS.escape(id)}"]`);
+  const ease = 'cubic-bezier(.65,0,.35,1)';
+  const matchedNew = new Set(pairs.map(([, b]) => b.id));
+  for (const [a, b] of pairs) {
+    const oldNode = q(oldRoot, a.id);
+    const node = q(newRoot, b.id);
+    if (oldNode) oldNode.style.visibility = 'hidden';
+    if (!node) continue;
+    const dx = a.x + a.w / 2 - (b.x + b.w / 2);
+    const dy = a.y + a.h / 2 - (b.y + b.h / 2);
+    const sx = b.w ? a.w / b.w : 1;
+    const sy = b.h ? a.h / b.h : 1;
+    node.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) rotate(${a.rotation}deg) scale(${sx}, ${sy})`, opacity: a.opacity },
+        { transform: `rotate(${b.rotation}deg)`, opacity: b.opacity },
+      ],
+      { duration: Math.max(ms, 1), easing: ease },
+    );
+  }
+  // Everything else: old parts fade away, new ones fade in a little later.
+  for (const node of Array.from(oldRoot.querySelectorAll<HTMLElement>(':scope > .hl-el'))) {
+    if (node.style.visibility !== 'hidden') node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.max(ms * 0.5, 1), fill: 'forwards' });
+  }
+  for (const node of Array.from(newRoot.querySelectorAll<HTMLElement>(':scope > .hl-el'))) {
+    if (!matchedNew.has(node.dataset.id ?? '')) node.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: Math.max(ms, 1), fill: 'backwards' });
+  }
+  if (JSON.stringify(from.background ?? null) !== JSON.stringify(to.background ?? null)) {
+    newRoot.querySelector<HTMLElement>(':scope > .hl-dbg')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.max(ms, 1), fill: 'backwards' });
+  }
+  return true;
 }

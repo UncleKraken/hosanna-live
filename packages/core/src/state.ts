@@ -4,7 +4,8 @@
  */
 import type { PlanItemType } from './model.js';
 import type { SlideContent } from './slides.js';
-import { FONT_KEYS, MEDIA_URL_RE, MOTION_PRESETS, TRANSITIONS, sanitizeDesign, type FontKey, type MotionPreset, type SlideDesign, type TransitionKind } from './design.js';
+import { sanitizeMotion, type MotionBackground } from './loops.js';
+import { FONT_KEYS, MEDIA_URL_RE, TRANSITIONS, sanitizeDesign, type FontKey, type SlideDesign, type TransitionKind } from './design.js';
 
 export interface PlanItemSummary {
   id: string;
@@ -69,6 +70,8 @@ export interface Playback {
   volume: number;
   /** Music only: fading out, gone at this host time. */
   stopAt?: number;
+  /** Music started by a designed slide: when it stops by itself. */
+  scope?: { until: 'slide' | 'item'; itemId: string; slideIndex: number };
 }
 
 /** Where a playback is now, in seconds (host time `now`). */
@@ -87,7 +90,7 @@ export type Background =
   | { kind: 'gradient'; from: string; to: string }
   | { kind: 'media'; url: string; mediaType: 'image' | 'video' }
   /** Moving background drawn by the app itself (no file needed). */
-  | { kind: 'motion'; preset: MotionPreset };
+  | MotionBackground;
 
 export interface OutputInfo {
   id: string;
@@ -123,6 +126,17 @@ export interface Look {
   design?: SlideDesign;
   /** What the Logo button shows: the church's picture (from the media library) and/or name. */
   logo?: { url?: string; text?: string };
+  /** Shape of the church screen or projector; absent = 16:9. */
+  screen?: ScreenShape;
+}
+
+/** Screen shapes: wide TVs, 16:10 projectors and older 4:3 projectors. */
+export const SCREEN_SHAPES = ['16:9', '16:10', '4:3'] as const;
+export type ScreenShape = (typeof SCREEN_SHAPES)[number];
+
+/** Height of the drawing canvas (1920 wide) for a screen shape. Slide designs (1920×1080) sit in its middle. */
+export function screenHeight(shape: ScreenShape | undefined): number {
+  return shape === '4:3' ? 1440 : shape === '16:10' ? 1200 : 1080;
 }
 
 export const LOOK_FONTS = FONT_KEYS;
@@ -142,6 +156,8 @@ export function sanitizeLook(input: unknown, base: Look = defaultLook()): Look {
   if (typeof i.shadow === 'boolean') out.shadow = i.shadow;
   if (typeof i.uppercase === 'boolean') out.uppercase = i.uppercase;
   if (i.position === 'center' || i.position === 'bottom') out.position = i.position;
+  if (typeof i.screen === 'string' && (SCREEN_SHAPES as readonly string[]).includes(i.screen)) out.screen = i.screen as ScreenShape;
+  else if (i.screen === null || i.screen === '16:9') delete out.screen;
   if (typeof i.transition === 'string' && (TRANSITIONS as readonly string[]).includes(i.transition)) out.transition = i.transition as TransitionKind;
   if (typeof i.transitionMs === 'number' && Number.isFinite(i.transitionMs)) out.transitionMs = Math.round(Math.min(2000, Math.max(0, i.transitionMs)));
   if ('logo' in i) {
@@ -294,10 +310,7 @@ export function sanitizeBackground(input: unknown): Background | null {
   if (b.kind === 'media' && typeof b.url === 'string' && /^\/media\/[A-Za-z0-9._-]+$/.test(b.url) && (b.mediaType === 'image' || b.mediaType === 'video')) {
     return { kind: 'media', url: b.url, mediaType: b.mediaType };
   }
-  if (b.kind === 'motion' && typeof b.preset === 'string' && (MOTION_PRESETS as readonly string[]).includes(b.preset)) {
-    return { kind: 'motion', preset: b.preset as MotionPreset };
-  }
-  return null;
+  return sanitizeMotion(b);
 }
 
 /** What a stage screen shows. Each screen can override it on its own. */

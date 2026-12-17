@@ -5,7 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fold, newId, nowIso, type Presentation } from '@hosanna/core';
+import { fold, newId, nowIso, type Presentation, type PresentationSlide } from '@hosanna/core';
 import { ConflictError } from './db.js';
 
 export interface PresentationSummary {
@@ -17,6 +17,8 @@ export interface PresentationSummary {
   updatedAt: string;
   /** First slide picture, for the library list. */
   thumb?: string;
+  /** The first slide, so lists can draw designed slides too. */
+  first?: PresentationSlide;
 }
 
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
@@ -109,6 +111,7 @@ export class PresentationStore {
         source: p.source,
         updatedAt: p.updatedAt,
         thumb: p.slides.find((s) => s.image)?.image,
+        first: p.slides[0],
       });
     }
     out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

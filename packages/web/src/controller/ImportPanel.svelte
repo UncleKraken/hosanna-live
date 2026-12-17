@@ -4,7 +4,7 @@
    * them), or paste lyrics. Clear items are saved straight away; only unclear
    * ones ask for a look.
    */
-  import type { Presentation, Song } from '@hosanna/core';
+  import { newId, type Presentation, type Song } from '@hosanna/core';
   import { app, api } from './store.svelte';
   import SongReview from './SongReview.svelte';
   import { ACCEPT, filesFromDrop, finishPresentation, saveSong, uploadFiles, type ImportItem, type ImportResult, type ItemView } from './importFiles';
@@ -90,6 +90,34 @@
   const done = $derived(run?.items.filter((i) => i.saved) ?? []);
   const songsDone = $derived(done.filter((i) => i.kind === 'song').length);
   const presDone = $derived(done.filter((i) => i.kind === 'presentation').length);
+
+  /** "12 slides · 38 text boxes · 9 pictures · 1 video · 1 music track" for an editable deck. */
+  function contents(p: Presentation | undefined): string {
+    if (!p) return '';
+    const els = p.slides.flatMap((s) => s.design?.elements ?? []);
+    const count = (k: string) => els.filter((e) => e.kind === k).length;
+    const music = p.slides.filter((s) => s.design?.audio).length;
+    return app.t('importFiles.contents', { slides: p.slides.length, texts: count('text'), pictures: count('image'), videos: count('video'), music });
+  }
+
+  const editable = (i: ImportItem) => i.kind === 'presentation' && !!i.presentation?.slides.some((s) => s.design);
+
+  /** Draw each slide as a picture that looks exactly like the file, as a second copy. */
+  async function exactCopy(i: ImportItem) {
+    if (!i.render || !i.presentation) return;
+    const copy: ImportItem = {
+      ...i,
+      key: `${i.key}-exact`,
+      saved: false,
+      presentation: { ...i.presentation, id: newId(), title: app.t('importFiles.exactTitle', { title: i.presentation.title }) },
+    };
+    run!.items.push(copy);
+    // The list holds its own (reactive) copy of the item: update that one.
+    const item = run!.items[run!.items.length - 1]!;
+    refresh();
+    if (await finish(item, item)) app.notify(app.t('import.saved', { title: item.presentation!.title }));
+    else app.notify(app.t('importFiles.failed'));
+  }
 
   function titleOf(v: ItemView): string {
     return (v.kind === 'song' ? v.song?.title : v.presentation?.title) ?? '';
@@ -249,12 +277,13 @@
       <div class="muted small">{app.t('importFiles.from')}</div>
       <div class="apps">{APPS}</div>
       <span class="pick">{app.t('importFiles.choose')}</span>
+      <p class="muted small tip">{app.t('importFiles.otherApps')}</p>
       <input bind:this={picker} type="file" multiple accept={ACCEPT} hidden onchange={(e) => { const f = Array.from((e.currentTarget as HTMLInputElement).files ?? []); (e.currentTarget as HTMLInputElement).value = ''; void start(f); }} />
     </div>
 
     {#if run}
       <div class="card stack results">
-        <p class="sum">{app.t('importFiles.summary', { songs: songsDone, slides: presDone })}</p>
+        <p class="sum">{songsDone === 0 && presDone > 0 ? app.t('importFiles.summarySlides', { slides: presDone }) : app.t('importFiles.summary', { songs: songsDone, slides: presDone })}</p>
         {#each drawing as d (d.key)}
           <p class="muted small">◌ {app.t('importFiles.drawing', { title: titleOf(d) })} {d.progress ?? ''}</p>
         {/each}
@@ -284,15 +313,35 @@
           </ul>
         {/if}
         {#if done.length}
-          <details>
+          <details open={done.length <= 5}>
             <summary class="eyebrow">{app.t('importFiles.added', { count: done.length })}</summary>
             <ul class="list">
               {#each done.slice(0, 200) as i (i.key)}
-                <li class="row done">
-                  <span class="ic" aria-hidden="true">{i.kind === 'song' ? '♪' : '▤'}</span>
-                  <span class="grow t">{titleOf(i)}</span>
-                  <button class="small-btn" onclick={() => showItem(i)}>{app.t('songs.showNow')}</button>
-                </li>
+                {#if editable(i)}
+                  <li class="deck">
+                    <div class="row done">
+                      <span class="ic" aria-hidden="true">▤</span>
+                      <span class="grow t">{titleOf(i)}</span>
+                    </div>
+                    <span class="muted small">{contents(i.presentation)}</span>
+                    <div class="row acts">
+                      <button class="small-btn" onclick={() => app.openDesigner({ kind: 'edit', presentationId: i.presentation!.id })}>{app.t('slides.edit')}</button>
+                      <button class="small-btn" onclick={() => showItem(i)}>{app.t('songs.showNow')}</button>
+                    </div>
+                    {#if i.format === 'pptx'}
+                      <p class="muted small exact">
+                        {i.render ? app.t('importFiles.exactOffer') : app.t('importFiles.exactTip')}
+                      </p>
+                      {#if i.render}<button class="small-btn" onclick={() => exactCopy(i)}>{app.t('importFiles.exactMake')}</button>{/if}
+                    {/if}
+                  </li>
+                {:else}
+                  <li class="row done">
+                    <span class="ic" aria-hidden="true">{i.kind === 'song' ? '♪' : '▤'}</span>
+                    <span class="grow t">{titleOf(i)}</span>
+                    <button class="small-btn" onclick={() => showItem(i)}>{app.t('songs.showNow')}</button>
+                  </li>
+                {/if}
               {/each}
             </ul>
           </details>
@@ -359,6 +408,12 @@
   .ic { color: var(--muted); width: 16px; text-align: center; flex: none; }
   .problems li { display: flex; flex-direction: column; gap: 2px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
   .done { align-items: center; gap: 8px; }
+  .done .grow { min-width: 0; }
+  .deck { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .deck .done { width: 100%; }
+  .acts { gap: 6px; }
+  .exact { margin: 0; }
+  .tip { max-width: 420px; margin-top: 4px; }
   .small-btn { min-height: 34px; padding: 0 10px; font-size: 13px; }
   details summary { cursor: pointer; }
   .paste > summary { font-weight: 700; font-size: 15px; padding: 6px 2px; }

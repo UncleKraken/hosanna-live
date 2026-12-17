@@ -120,10 +120,9 @@ async function importOne(f: InputFile, opts: ImportFilesOptions, out: ImportOutc
         if (score < 0.75) song.needsReview = true;
         out.items.push({ ...song, file, format: 'pptx', alternative: pres });
       } else {
-        // Clearly slides: no song reading offered. In between: ask.
-        const song = score >= 0.35 ? asSong(deckToSong(deck, title)) : undefined;
-        if (song) pres.needsReview = true;
-        out.items.push({ ...pres, file, format: 'pptx', ...(song ? { alternative: song } : {}) });
+        // Slides: kept straight away as editable slides. A deck needs repeated
+        // or labelled parts (chorus, verse) before it is read as a song.
+        out.items.push({ ...pres, file, format: 'pptx' });
       }
       return;
     }

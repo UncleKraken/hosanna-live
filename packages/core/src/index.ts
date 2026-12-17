@@ -2,6 +2,7 @@ export * from './model.js';
 export * from './ids.js';
 export * from './slides.js';
 export * from './design.js';
+export { CLASSIC_MOTION, LOOPS, LOOP_IDS, isLoop, loopInfo, sanitizeMotion, type LoopGroup, type LoopInfo, type MotionBackground } from './loops.js';
 export * from './plan.js';
 export * from './state.js';
 export * from './protocol.js';
