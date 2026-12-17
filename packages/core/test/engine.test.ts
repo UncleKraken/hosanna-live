@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { timerValue } from '../src/state.js';
 import { Engine, type ContentSource, type PassageTranslation } from '../src/engine.js';
 import { importLyrics } from '../src/import/lyrics.js';
+import { asbTextToSong } from '../src/online/songs.js';
 import type { Plan, Song } from '../src/model.js';
 import type { ScriptureRef } from '../src/bible/reference.js';
 
@@ -61,6 +62,24 @@ describe('Engine', () => {
     engine.dispatch({ type: 'slide.next' });
     engine.dispatch({ type: 'slide.next' });
     expect(engine.state.live.slideIndex).toBe(2);
+  });
+
+  it('switches the live song between its languages, or shows both', () => {
+    const song = asbTextToSong('[V1]\nRresht një\n(Line one)\nRresht dy\n(Line two)', 'Kënga').song;
+    const plan: Plan = { id: 'p', version: 1, createdAt: '', updatedAt: '', name: 'S', items: [{ id: 'i', type: 'song', title: 'Kënga', refId: song.id }] };
+    const engine = new Engine(
+      { getPlan: () => plan, getSong: () => song, getPassage: () => [] },
+      { languages: [], translations: [] },
+    );
+    engine.dispatch({ type: 'plan.load', planId: 'p' });
+    engine.dispatch({ type: 'item.go', itemId: 'i' });
+    expect(engine.state.live.itemLanguages).toEqual(['sq', 'en']);
+    expect(engine.state.live.content!.languages).toEqual(['sq']);
+    engine.dispatch({ type: 'settings.languages', languages: ['en'] });
+    expect(engine.state.live.content!.languages).toEqual(['en']);
+    expect(engine.state.live.content!.lines.en).toEqual(['Line one', 'Line two']);
+    engine.dispatch({ type: 'settings.languages', languages: ['sq', 'en'] });
+    expect(engine.state.live.content!.languages).toEqual(['sq', 'en']);
   });
 
   it('enforces roles', () => {
