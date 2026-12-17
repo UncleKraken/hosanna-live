@@ -6,14 +6,8 @@
    */
   import type { Background, Look } from '@hosanna/core';
   import { FONT_STACKS } from '../../lib/renderer';
-  import { buildMotion } from '../../lib/design-render';
-  import { LOOK_FONTS, MOTION_PRESETS } from '@hosanna/core';
-
-  function motionPreview(node: HTMLElement, preset: (typeof MOTION_PRESETS)[number]) {
-    const m = buildMotion(preset);
-    Object.assign(m.style, { transform: 'scale(0.04)', transformOrigin: '0 0', width: '1920px', height: '1080px', inset: 'auto' });
-    node.prepend(m);
-  }
+  import { LOOK_FONTS } from '@hosanna/core';
+  import LoopLibrary from '../shared/LoopLibrary.svelte';
   import { app, api } from '../store.svelte';
   import { hint } from '../shared/hint';
 
@@ -23,11 +17,6 @@
     dirty,
     ondesign = undefined,
   }: { look: Look; background: Background; dirty: boolean; ondesign?: () => void } = $props();
-
-  type Media = { url: string; mediaType: 'image' | 'video' };
-  let media = $state<Media[]>([]);
-  let uploading = $state(false);
-  let fileInput: HTMLInputElement;
 
   const fonts: Look['font'][] = [...LOOK_FONTS];
   const colors = ['#ffffff', '#fff4d6', '#f2c14e', '#bfe3ff', '#111111'];
@@ -41,31 +30,8 @@
     ['#232526', '#414345'],
   ];
 
-  $effect(() => {
-    if (app.token) api<Media[]>('/api/media').then((m) => (media = m)).catch(() => {});
-  });
-
   const set = (patch: Partial<Look>) => (look = { ...look, ...patch });
   const isBg = (b: Background) => JSON.stringify(b) === JSON.stringify(background);
-
-  async function upload(file: File) {
-    uploading = true;
-    try {
-      const res = await fetch('/api/media', {
-        method: 'POST',
-        body: file,
-        headers: { 'content-type': file.type, authorization: `Bearer ${app.token}` },
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      const m = (await res.json()) as Media;
-      if (!media.some((x) => x.url === m.url)) media = [m, ...media];
-      background = { kind: 'media', url: m.url, mediaType: m.mediaType };
-    } catch {
-      app.notify(app.t('look.uploadFailed'));
-    } finally {
-      uploading = false;
-    }
-  }
 
   async function apply() {
     const a = await app.send({ type: 'look.set', look });
@@ -128,19 +94,8 @@
       {#each gradients as [from, to] (from + to)}
         <button class="bg" style="background: linear-gradient(160deg, {from}, {to})" aria-pressed={isBg({ kind: 'gradient', from, to })} aria-label="{from} → {to}" onclick={() => (background = { kind: 'gradient', from, to })}></button>
       {/each}
-      {#each MOTION_PRESETS as p (p)}
-        <button class="bg motion" aria-pressed={isBg({ kind: 'motion', preset: p })} onclick={() => (background = { kind: 'motion', preset: p })} aria-label={app.t(`editor.motion.${p}`)} use:hint={`${app.t(`editor.motion.${p}`)}: ${app.t('editor.tip.motion')}`}>
-          <div class="mp" use:motionPreview={p}></div>
-        </button>
-      {/each}
-      {#each media as m (m.url)}
-        <button class="bg media" aria-pressed={isBg({ kind: 'media', url: m.url, mediaType: m.mediaType })} onclick={() => (background = { kind: 'media', url: m.url, mediaType: m.mediaType })} aria-label={m.mediaType}>
-          {#if m.mediaType === 'image'}<img src={m.url} alt="" loading="lazy" />{:else}<video src={m.url} muted playsinline preload="metadata"></video><span class="vid"><Icon name="play" size={14} /></span>{/if}
-        </button>
-      {/each}
     </div>
-    <input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" hidden onchange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) upload(f); (e.target as HTMLInputElement).value = ''; }} />
-    <button class="add" onclick={() => fileInput.click()} disabled={uploading}>{#if !uploading}<Icon name="plus" size={16} />{/if}{uploading ? app.t('look.uploading') : app.t('look.addMedia')}</button>
+    <div class="loops"><LoopLibrary value={background} columns={2} onpick={(b) => (background = b as Background)} /></div>
   </section>
 
   <section>
@@ -151,7 +106,7 @@
       {/each}
     </div>
     <div class="more-tr">
-      {#each ['push', 'zoom', 'blur', 'wipe', 'dip'] as const as tr (tr)}
+      {#each ['push', 'cover', 'zoom', 'blur', 'flash', 'wipe', 'iris', 'spin', 'dip'] as const as tr (tr)}
         <button class="chip" aria-pressed={look.transition === tr} onclick={() => set({ transition: tr })} use:hint={app.t(`editor.tip.tr.${tr}`)}>{app.t(`editor.tr.${tr}`)}</button>
       {/each}
     </div>
@@ -193,9 +148,7 @@
   .bgs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
   .bg { aspect-ratio: 16 / 9; min-height: 0; padding: 0; border-radius: 8px; border: 2px solid var(--line); overflow: hidden; position: relative; }
   .bg[aria-pressed='true'] { outline: 3px solid var(--accent); outline-offset: 1px; }
-  .bg img, .bg video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .vid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; text-shadow: 0 1px 4px #000; }
-  .add { width: 100%; margin-top: 10px; min-height: 42px; font-size: 14px; border-style: dashed; }
+  .loops { margin-top: 10px; }
   .design { width: 100%; min-height: 64px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); margin-bottom: 4px; }
   .d-title { font-weight: 700; }
   .d-sub { font-size: 12px; color: var(--muted); }
@@ -203,7 +156,6 @@
   .more-tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
   .more-tr .chip { min-height: 38px; padding: 0 4px; font-size: 13px; }
   .more-tr .chip[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .mp { position: absolute; inset: 0; overflow: hidden; }
   .actions { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 0 2px; background: var(--bg-2); }
   .actions .primary { min-height: 50px; }
 </style>

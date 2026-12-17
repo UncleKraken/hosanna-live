@@ -4,7 +4,8 @@
  */
 import type { PlanItemType } from './model.js';
 import type { SlideContent } from './slides.js';
-import { FONT_KEYS, MOTION_PRESETS, TRANSITIONS, sanitizeDesign, type FontKey, type MotionPreset, type SlideDesign, type TransitionKind } from './design.js';
+import { sanitizeMotion, type MotionBackground } from './loops.js';
+import { FONT_KEYS, TRANSITIONS, sanitizeDesign, type FontKey, type SlideDesign, type TransitionKind } from './design.js';
 
 export interface PlanItemSummary {
   id: string;
@@ -87,7 +88,7 @@ export type Background =
   | { kind: 'gradient'; from: string; to: string }
   | { kind: 'media'; url: string; mediaType: 'image' | 'video' }
   /** Moving background drawn by the app itself (no file needed). */
-  | { kind: 'motion'; preset: MotionPreset };
+  | MotionBackground;
 
 export interface OutputInfo {
   id: string;
@@ -285,10 +286,7 @@ export function sanitizeBackground(input: unknown): Background | null {
   if (b.kind === 'media' && typeof b.url === 'string' && /^\/media\/[A-Za-z0-9._-]+$/.test(b.url) && (b.mediaType === 'image' || b.mediaType === 'video')) {
     return { kind: 'media', url: b.url, mediaType: b.mediaType };
   }
-  if (b.kind === 'motion' && typeof b.preset === 'string' && (MOTION_PRESETS as readonly string[]).includes(b.preset)) {
-    return { kind: 'motion', preset: b.preset as MotionPreset };
-  }
-  return null;
+  return sanitizeMotion(b);
 }
 
 /** What a stage screen shows. Each screen can override it on its own. */

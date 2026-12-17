@@ -9,16 +9,15 @@
     ANIM_LOOP,
     ANIM_OUT,
     FONT_KEYS,
-    MOTION_PRESETS,
     TEXT_ONLY_IN,
-    TRANSITIONS,
     type DesignBackground,
     type ElementAnimation,
     type SlideDesign,
     type SlideElement,
     type Transition,
   } from '@hosanna/core';
-  import { FONT_STACKS, buildMotion } from '../../../lib/design-render';
+  import { FONT_STACKS } from '../../../lib/design-render';
+  import LoopLibrary from '../../shared/LoopLibrary.svelte';
   import { app } from '../../store.svelte';
   import { hint } from '../../shared/hint';
 
@@ -75,16 +74,6 @@
   const bgKey = (b: DesignBackground | undefined) => JSON.stringify(b ?? null);
   const curBg = $derived(bgKey(design.background));
 
-  function motionPreview(node: HTMLElement, preset: (typeof MOTION_PRESETS)[number]) {
-    const m = buildMotion(preset);
-    m.style.transform = 'scale(0.1)';
-    m.style.transformOrigin = '0 0';
-    m.style.width = '1920px';
-    m.style.height = '1080px';
-    m.style.inset = 'auto';
-    node.prepend(m);
-  }
-
   const num = (e: Event) => Number((e.target as HTMLInputElement).value);
 </script>
 
@@ -99,15 +88,7 @@
     {#if tab === 'bg' && mode === 'presentation'}
       <h3>{app.t('editor.slideBackground')}</h3>
       <button class="wide" aria-pressed={!design.background} onclick={() => onbackground(undefined)} use:hint={h('screenBg')}>{app.t('editor.useScreenBackground')}</button>
-      <div class="row-label">{app.t('editor.motion')}</div>
-      <div class="bgs">
-        {#each MOTION_PRESETS as p (p)}
-          <button class="bg" aria-pressed={curBg === bgKey({ kind: 'motion', preset: p })} onclick={() => onbackground({ kind: 'motion', preset: p })} use:hint={h('motion')}>
-            <div class="mp" use:motionPreview={p}></div>
-            <span>{app.t(`editor.motion.${p}`)}</span>
-          </button>
-        {/each}
-      </div>
+      <LoopLibrary value={design.background ?? null} columns={2} onpick={(b) => onbackground(b as DesignBackground)} />
       <div class="row-label">{app.t('editor.colors')}</div>
       <div class="bgs">
         {#each solids as c (c)}
@@ -117,21 +98,8 @@
           <button class="bg" style="background:linear-gradient(160deg,{from},{to})" aria-label="{from} {to}" aria-pressed={curBg === bgKey({ kind: 'gradient', from, to })} onclick={() => onbackground({ kind: 'gradient', from, to })}></button>
         {/each}
       </div>
-      <button class="wide dashed" onclick={onpickbackground} use:hint={h('mediaBg')}>＋ {app.t('editor.pictureOrVideoBackground')}</button>
       {#if design.background?.kind === 'media'}<p class="muted small">✓ {app.t(design.background.mediaType === 'video' ? 'editor.videoLoops' : 'editor.pictureChosen')}</p>{/if}
 
-      <h3>{app.t('editor.transition')}</h3>
-      <div class="grid3">
-        <button class="card small-card" aria-pressed={!design.transition} onclick={() => ontransition(undefined)} use:hint={h('asLook')}>{app.t('editor.asLook')}</button>
-        {#each TRANSITIONS as t (t)}
-          <button class="card small-card" aria-pressed={design.transition?.kind === t} onclick={() => ontransition({ kind: t, ms: design.transition?.ms ?? 700 })} use:hint={app.t(`editor.tip.tr.${t}`)}>{app.t(`editor.tr.${t}`)}</button>
-        {/each}
-      </div>
-      {#if design.transition && design.transition.kind !== 'cut'}
-        <label class="slider">{app.t('look.speed')} <span>{(design.transition.ms / 1000).toFixed(1)} s</span>
-          <input type="range" min="200" max="3000" step="100" value={design.transition.ms} oninput={(e) => ontransition({ kind: design.transition!.kind, ms: num(e) })} />
-        </label>
-      {/if}
     {:else if !element}
       <p class="what">{app.t('editor.nothingSelected')}</p>
       <p class="muted small">{app.t(mode === 'look' ? 'editor.lookHelp' : 'editor.nothingHelp')}</p>
@@ -339,7 +307,6 @@
   @keyframes d-blur { from { opacity: 0; filter: blur(6px); } } @keyframes d-type { from { clip-path: inset(0 100% 0 0); } }
   .bgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .bg { aspect-ratio: 16 / 9; min-height: 0; padding: 0; position: relative; overflow: hidden; border-radius: 8px; }
-  .bg span { position: absolute; left: 5px; bottom: 3px; font-size: 11px; color: #fff; text-shadow: 0 1px 3px #000; }
   .mp { position: absolute; inset: 0; overflow: hidden; }
   .shadow-a { font-weight: 800; text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.9), 0 0 1px currentColor; }
   .shp { display: inline-block; width: 22px; height: 16px; background: currentColor; }

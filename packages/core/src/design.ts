@@ -37,11 +37,11 @@ export type AnimLoop = (typeof ANIM_LOOP)[number];
 /** Text-only entrances: they split the text into letters, words or lines. */
 export const TEXT_ONLY_IN: readonly AnimIn[] = ['typewriter', 'words', 'lines'];
 
-export const TRANSITIONS = ['cut', 'fade', 'rise', 'push', 'zoom', 'blur', 'wipe', 'dip'] as const;
+export const TRANSITIONS = ['cut', 'fade', 'smart', 'rise', 'push', 'cover', 'zoom', 'blur', 'flash', 'wipe', 'iris', 'spin', 'dip'] as const;
 export type TransitionKind = (typeof TRANSITIONS)[number];
 
-export const MOTION_PRESETS = ['aurora', 'bokeh', 'rays', 'waves', 'stars', 'glow'] as const;
-export type MotionPreset = (typeof MOTION_PRESETS)[number];
+import { MOTION_PRESETS, sanitizeMotion, type MotionBackground, type MotionPreset } from './loops.js';
+export { MOTION_PRESETS, type MotionPreset };
 
 export interface ElementAnimation {
   in: AnimIn;
@@ -70,6 +70,8 @@ interface ElementBase {
   /** 0 (invisible) to 1. */
   opacity: number;
   anim: ElementAnimation;
+  /** Same part on another slide (set when a slide is duplicated), for Smart move. */
+  link?: string;
 }
 
 export interface TextStyle {
@@ -146,7 +148,7 @@ export type DesignBackground =
   | { kind: 'color'; color: string }
   | { kind: 'gradient'; from: string; to: string }
   | { kind: 'media'; url: string; mediaType: 'image' | 'video' }
-  | { kind: 'motion'; preset: MotionPreset };
+  | MotionBackground;
 
 export interface SlideDesign {
   /** Back to front: later elements are drawn on top. */
@@ -261,10 +263,7 @@ export function sanitizeDesignBackground(input: unknown): DesignBackground | und
   }
   const url = media(b.url);
   if (b.kind === 'media' && url && (b.mediaType === 'image' || b.mediaType === 'video')) return { kind: 'media', url, mediaType: b.mediaType };
-  if (b.kind === 'motion' && typeof b.preset === 'string' && (MOTION_PRESETS as readonly string[]).includes(b.preset)) {
-    return { kind: 'motion', preset: b.preset as MotionPreset };
-  }
-  return undefined;
+  return sanitizeMotion(b) ?? undefined;
 }
 
 function sanitizeTextStyle(e: Record<string, unknown>): TextStyle {
@@ -304,6 +303,7 @@ export function sanitizeElement(input: unknown, opts: { allowContent?: boolean }
     rotation: num(e.rotation, -360, 360, 0),
     opacity: num(e.opacity, 0, 1, 1),
     anim: sanitizeAnimation(e.anim),
+    ...(typeof e.link === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(e.link) ? { link: e.link } : {}),
   };
   switch (kind) {
     case 'text':

@@ -20,6 +20,7 @@ import {
   fitElements,
   injectDesignCss,
   transitionFrames,
+  smartMove,
 } from './design-render';
 
 export { FONT_STACKS };
@@ -376,13 +377,20 @@ export class Renderer {
 
     // Exits: elements that have their own exit animate out; the slide waits for them.
     let elementsOut = 0;
-    if (previous && this.animations && this.designs) {
+    if (previous && this.animations && this.designs && tr.kind !== 'smart') {
       if (previous.design) elementsOut = animateDesignOut(old.querySelector<HTMLElement>('.hl-design')!, previous.design);
       const box = this.contentBox;
       if (box && !previous.design && previous.lines) elementsOut = Math.max(elementsOut, animateOut(old.querySelector<HTMLElement>('.hl-box')!, box.anim));
     }
     let outMs = 0;
-    if (ms > 0 && previous) {
+    // Smart move: shared parts glide between two designed slides.
+    const smart =
+      tr.kind === 'smart' && ms > 0 && !!previous?.design && !!content?.design && this.designs &&
+      smartMove(old.querySelector<HTMLElement>('.hl-design')!, neu.querySelector<HTMLElement>('.hl-design')!, previous.design, content.design, ms);
+    if (smart) {
+      outMs = ms;
+      old.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms });
+    } else if (ms > 0 && previous) {
       const holds = elementsOut > 0 && (tr.kind === 'fade' || tr.kind === 'dip' || tr.kind === 'rise');
       outMs = holds ? elementsOut : legMs;
       old.animate(holds ? [{ opacity: 1 }, { opacity: 1 }] : frames.out, { duration: Math.max(outMs, 1), easing: 'ease-in-out' });
@@ -390,11 +398,11 @@ export class Renderer {
       outMs = elementsOut;
       old.animate([{ opacity: 1 }, { opacity: 1 }], { duration: elementsOut });
     }
-    if (ms > 0 && content) neu.animate(frames.in, { duration: Math.max(legMs, 1), delay: inDelay, fill: 'backwards', easing: 'ease-in-out' });
+    if (ms > 0 && content && !smart) neu.animate(frames.in, { duration: Math.max(legMs, 1), delay: inDelay, fill: 'backwards', easing: 'ease-in-out' });
 
     // Entrances of the new slide's elements, after the slide itself arrives.
     if (content && this.animations && this.designs) {
-      if (content.design) animateDesignIn(neu.querySelector<HTMLElement>('.hl-design')!, content.design, inDelay);
+      if (content.design && !smart) animateDesignIn(neu.querySelector<HTMLElement>('.hl-design')!, content.design, inDelay);
       const box = this.contentBox;
       if (box && !content.design && !content.countdown) animateIn(neu.querySelector<HTMLElement>('.hl-box')!, box.anim, inDelay);
     }

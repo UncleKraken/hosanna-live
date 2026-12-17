@@ -25,6 +25,8 @@
     type SlideDesign,
     type SlideElement,
     type Transition,
+    type TransitionKind,
+    TRANSITIONS,
   } from '@hosanna/core';
   import { app, api } from '../../store.svelte';
   import DesignThumb from '../../shared/DesignThumb.svelte';
@@ -66,6 +68,9 @@
   let canvasRef = $state<ReturnType<typeof EditorCanvas> | null>(null);
   let title = $state('');
   let dropping = $state(false);
+  /** The transition bar shows the favourites; "More" opens the rest. */
+  const MAIN_TR: readonly string[] = ['cut', 'fade', 'smart', 'push', 'zoom', 'flash'];
+  let moreTr = $state(false);
   // A one-time welcome for people who have never used the editor.
   let welcome = $state(false);
   try {
@@ -164,6 +169,21 @@
     if (s) slides[index] = { ...s, design: d };
   }
 
+  /** How this slide comes in; a new choice plays at once so it can be judged. */
+  function setTransition(kind: TransitionKind, ms?: number) {
+    edit(() => setDesign({ ...curDesign, transition: { kind, ms: ms ?? curDesign.transition?.ms ?? 700 } }));
+    canvasRef?.play();
+  }
+
+  /** Give every slide this slide's way of coming in. */
+  function transitionToAll() {
+    const t = curDesign.transition;
+    edit(() => {
+      slides = slides.map((s) => ({ ...s, design: { ...(s.design ?? { elements: [] }), transition: t ? { ...t } : undefined } }));
+    });
+    app.notify(app.t('editor.trAllDone', { count: slides.length }));
+  }
+
   function patchElement(id: string, patch: Partial<SlideElement>) {
     setDesign({ ...curDesign, elements: curDesign.elements.map((e) => (e.id === id ? ({ ...e, ...patch } as SlideElement) : e)) });
   }
@@ -247,7 +267,8 @@
     edit(() => {
       const copy = structuredClone($state.snapshot(cur)) as PresentationSlide;
       copy.id = newId();
-      if (copy.design) copy.design.elements = copy.design.elements.map((e) => ({ ...e, id: newId() }));
+      // Each copied part remembers its original, so Smart move can glide it between the two slides.
+      if (copy.design) copy.design.elements = copy.design.elements.map((e) => ({ ...e, id: newId(), link: e.link ?? e.id }));
       slides.splice(index + 1, 0, copy);
       index += 1;
     });
@@ -597,6 +618,23 @@
           <button onclick={() => { selectedId = null; tab = 'bg'; }} use:hint={h('background')}><span class="ic">▤</span>{app.t('editor.background')}</button>
         {/if}
       </div>
+      {#if mode === 'presentation'}
+        <div class="trbar" role="group" aria-label={app.t('editor.transition')}>
+          <span class="trlabel">{app.t('editor.transition')}</span>
+          <button class="tr" aria-pressed={!curDesign.transition} onclick={() => edit(() => setDesign({ ...curDesign, transition: undefined }))} use:hint={h('asLook')}>{app.t('editor.asLook')}</button>
+          {#each TRANSITIONS.filter((t) => moreTr || MAIN_TR.includes(t) || curDesign.transition?.kind === t) as t (t)}
+            <button class="tr" aria-pressed={curDesign.transition?.kind === t} onclick={() => setTransition(t)} use:hint={app.t(`editor.tip.tr.${t}`)}>{app.t(`editor.tr.${t}`)}</button>
+          {/each}
+          <button class="tr more" onclick={() => (moreTr = !moreTr)} aria-expanded={moreTr}>{moreTr ? app.t('editor.trFewer') : app.t('editor.trMore')}</button>
+          {#if curDesign.transition && curDesign.transition.kind !== 'cut'}
+            <label class="trspeed" use:hint={app.t('look.speed')}>
+              <input type="range" min="200" max="3000" step="100" value={curDesign.transition.ms} onchange={(e) => setTransition(curDesign.transition!.kind, Number((e.target as HTMLInputElement).value))} />
+              <span>{(curDesign.transition.ms / 1000).toFixed(1)} s</span>
+            </label>
+          {/if}
+          <button class="tr all" onclick={transitionToAll} use:hint={h('trAll')}>{app.t('editor.trAll')}</button>
+        </div>
+      {/if}
       {#if welcome}
         <div class="welcome" role="note">
           <ol>
@@ -686,6 +724,14 @@
   .insert { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .insert button { min-width: 92px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; padding: 4px 10px; }
   .ic { font-size: 20px; line-height: 1; font-weight: 700; }
+  .trbar { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .trlabel { font-size: 12.5px; color: var(--muted); margin-right: 4px; }
+  .tr { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  .tr[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  .tr.all { margin-left: auto; }
+  .tr.more { border-style: dashed; color: var(--muted); }
+  .trspeed { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: 0 0 0 6px; }
+  .trspeed input { width: 110px; min-height: 28px; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .stage { width: 100%; max-width: 1180px; margin: 0 auto; border-radius: 12px; }
   .stage.dropping { outline: 3px dashed var(--accent); outline-offset: 4px; }
   .welcome { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; gap: 16px; align-items: center; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 12px; padding: 10px 14px; }
