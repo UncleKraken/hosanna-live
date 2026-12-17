@@ -81,6 +81,20 @@ describe('Adhurojmë së Bashku', () => {
     // Chord-only parts are not projected; the chorus comes back after each verse.
     expect(order(song)).toEqual(['verse1', 'chorus', 'verse2', 'chorus']);
   });
+
+  it('reads hand-typed tags: a space before the number, a bare [V]', () => {
+    const text = ['[V]', 'Rreshti i parë', '[CH]', 'Refreni ynë', '[V]', 'Rreshti i dytë', '[BR 1]', 'Ura e parë', '[BR2]', 'Ura e dytë'].join('\n');
+    const [e] = asbEntries([{ id: 1, title: 'Kënga', lyrics_piano: text }]);
+    const { song } = entryToSong(e!);
+    const parts = song.sections.map((s) => `${s.kind}${s.number ?? ''}:${s.lines.sq![0]}`);
+    expect(parts).toEqual(['verse1:Rreshti i parë', 'chorus:Refreni ynë', 'verse2:Rreshti i dytë', 'bridge:Ura e parë', 'bridge2:Ura e dytë']);
+  });
+
+  it('drops the brackets the site puts around English titles', () => {
+    const [e] = asbEntries([{ ...ASB_ROW, original: '( He is Jehovah )' }]);
+    expect(entryToSong(e!).song.alternateTitles).toContain('He is Jehovah');
+    expect(searchCatalog([e!], 'he is jehovah')[0]?.id).toBe('42');
+  });
 });
 
 describe('Open Worship Songs', () => {

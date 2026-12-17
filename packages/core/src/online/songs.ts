@@ -72,7 +72,7 @@ export function asbEntries(rows: AsbRow[]): CatalogEntry[] {
       id: String(r.id),
       title,
       artist: r.artist?.trim() || undefined,
-      alt: r.original?.trim() ? [r.original.trim()] : undefined,
+      alt: unwrap(r.original) ? [unwrap(r.original)!] : undefined,
       key: r.key?.trim() || undefined,
       language: 'sq',
       hasChords: hasChordLines(text),
@@ -87,15 +87,22 @@ export function asbEntries(rows: AsbRow[]): CatalogEntry[] {
   return out;
 }
 
+/** The site writes English titles in brackets: "( He is Jehovah )" -> "He is Jehovah". */
+function unwrap(s: string | null | undefined): string | undefined {
+  const t = (s ?? '').trim().replace(/^\((.*)\)$/s, '$1').trim();
+  return t || undefined;
+}
+
 // The site's own section tags: [V1] [CH] [BR] [PR] [INTRO] [OUTRO] [TAG],
 // chord-only [INST] [IL] [SOLO], and Albanian words (Strofa 2, Refreni, Ura).
-const ASB_TAG = /^\[?(V\d+|CH\d*|BR\d*|PR\d*|INST\d*|INTRO\d*|OUTRO\d*|IL\d*|TAG\d*|SOLO\d*|Strofa\s*\d*|Refreni\s*(?:Fund)?\s*\d*|Ura\s*\d*|ParaRefreni\s*\d*|Hyrja|Fundi)\]?\s*:?\s*$/i;
+// Typed by hand, so a space before the number ([BR 1]) and a bare [V] occur.
+const ASB_TAG = /^\[?(V\s*\d*|CH\s*\d*|BR\s*\d*|PR\s*\d*|INST\s*\d*|INTRO\s*\d*|OUTRO\s*\d*|IL\s*\d*|TAG\s*\d*|SOLO\s*\d*|Strofa\s*\d*|Refreni\s*(?:Fund)?\s*\d*|Ura\s*\d*|ParaRefreni\s*\d*|Hyrja|Fundi)\]?\s*:?\s*$/i;
 
 function asbPart(tag: string): Pick<PartInput, 'kind' | 'number' | 'label'> | null {
   const t = tag.replace(/\s+/g, '').toUpperCase();
   const n = Number(t.match(/(\d+)$/)?.[1]) || undefined;
   if (/^(?:INST|IL|SOLO)/.test(t)) return null; // chord-only, nothing to project
-  if (/^(?:V|STROFA)/.test(t)) return { kind: 'verse', number: n ?? 1 };
+  if (/^(?:V|STROFA)/.test(t)) return { kind: 'verse', number: n }; // unnumbered: counted by the caller
   if (/^PARAREFRENI|^PR/.test(t)) return { kind: 'prechorus', number: n };
   if (/^(?:CH|REFRENI)/.test(t)) return { kind: 'chorus', number: n && n > 1 ? n : undefined };
   if (/^(?:BR|URA)/.test(t)) return { kind: 'bridge', number: n && n > 1 ? n : undefined };
@@ -114,17 +121,21 @@ export function asbTextToSong(text: string, title: string): LyricsImportResult {
   type Cur = { part: Pick<PartInput, 'kind' | 'number' | 'label'> | null; sq: string[]; en: Array<string | undefined>; chord?: string };
   const parts: Cur[] = [];
   let cur: Cur | null = null;
+  let lastVerse = 0;
   for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trimEnd();
     const tag = line.trim().match(ASB_TAG);
     if (tag) {
-      cur = { part: asbPart(tag[1]!), sq: [], en: [] };
+      const part = asbPart(tag[1]!);
+      // A bare [V] is the next verse.
+      if (part?.kind === 'verse') lastVerse = part.number ??= lastVerse + 1;
+      cur = { part, sq: [], en: [] };
       parts.push(cur);
       continue;
     }
     if (!line.trim()) continue;
     if (!cur) {
-      cur = { part: { kind: 'verse', number: 1 }, sq: [], en: [] };
+      cur = { part: { kind: 'verse', number: (lastVerse = 1) }, sq: [], en: [] };
       parts.push(cur);
     }
     if (isChordLine(line)) {
