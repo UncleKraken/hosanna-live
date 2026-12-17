@@ -120,6 +120,8 @@
   .content :global(textarea) { min-height: 160px; font-size: 16px; }
   .content :global(.song) { padding: 10px 12px; flex-wrap: wrap; }
   .content :global(.song > .grow) { flex-basis: 100%; }
+  /* A song picture stays beside the title, the buttons go below. */
+  .content :global(.song > img + .grow) { flex-basis: calc(100% - 82px); }
   .content :global(.song .actions) { width: 100%; justify-content: flex-end; }
   .content :global(.song .primary) { padding: 0 10px; font-size: 14px; }
   .content :global(h2) { font-size: 16px; }

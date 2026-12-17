@@ -88,6 +88,10 @@ export interface Song extends Record_, LicenseInfo {
   tags: string[];
   notes?: string;
   themeId?: UUID;
+  /** Picture to recognise the song by in lists (an https address; the host keeps a copy). */
+  artwork?: string;
+  /** A recording of the song, for the team to listen to. */
+  youtube?: string;
 }
 
 /**

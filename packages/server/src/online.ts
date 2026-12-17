@@ -244,6 +244,8 @@ export interface OnlineContext {
   /** Opens a song site in the desktop app's browser; absent when headless. */
   openBrowser?: () => ((url: string) => void) | null;
   fetchFn?: Fetch;
+  /** The host's copy of a picture, as a path the clients can load. */
+  artworkPath?: (url: string | undefined) => string | undefined;
 }
 
 const READ: Role[] = ['admin', 'operator', 'editor'];
@@ -284,7 +286,7 @@ export function registerOnlineRoutes(ctx: OnlineContext): OnlineSongs {
     const sources = req.query.sources ? req.query.sources.split(',').filter(isSource) : ONLINE_SOURCES;
     const { hits, status } = await online.search(q, sources);
     return {
-      hits: hits.map((h) => ({ ...h, inLibrary: findInLibrary(library, h) })),
+      hits: hits.map(({ image, ...h }) => ({ ...h, artwork: ctx.artworkPath?.(image), inLibrary: findInLibrary(library, h) })),
       status,
       canBrowse: !!ctx.openBrowser?.(),
     };

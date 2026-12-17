@@ -64,6 +64,7 @@ import { BibleImportError, readBibleUpload } from './bibleImport.js';
 import { importDownloadedSong, registerOnlineRoutes, type OnlineSongs } from './online.js';
 import { installBundledSongbooks } from './songbooks.js';
 import { syncSiteSongbook } from './siteSongbook.js';
+import { ArtworkStore, ARTWORK_FILE_RE, ARTWORK_TYPES } from './artwork.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -150,6 +151,8 @@ export class HostServer {
   private _port = 0;
   readonly mediaDir: string;
   readonly media: MediaStore;
+  readonly artwork: ArtworkStore;
+  private artworkTimer?: ReturnType<typeof setTimeout>;
   private ticker?: NodeJS.Timeout;
   /** Set by the desktop shell; null when headless. */
   displayHost: DisplayHost | null = null;
@@ -182,6 +185,7 @@ export class HostServer {
     this.mediaDir = join(opts.dataDir, 'media');
     mkdirSync(this.mediaDir, { recursive: true });
     this.media = new MediaStore(this.mediaDir);
+    this.artwork = new ArtworkStore(join(opts.dataDir, 'artwork'), opts.fetch ?? fetch);
     this.engine = new Engine(
       {
         getPlan: (id) => this.library.getPlan(id),
@@ -230,6 +234,7 @@ export class HostServer {
    */
   private libraryArrived(kinds: RecordKind[], settings: string[]): void {
     this.engine.refresh();
+    if (kinds.includes('songs')) this.fetchArtworkSoon();
     for (const k of kinds) {
       if (k === 'settings') this.broadcast({ t: 'library', what: 'bibles' });
       else this.broadcast({ t: 'library', what: k });
@@ -372,6 +377,28 @@ export class HostServer {
     this.engine.refresh(ids);
     this.broadcast({ t: 'library', what });
     this.sync.nudge();
+    if (what === 'songs') this.fetchArtworkSoon();
+  }
+
+  /** Keep a copy of song pictures that are not here yet; lists show them once they arrive. */
+  private fetchArtworkSoon(): void {
+    clearTimeout(this.artworkTimer);
+    this.artworkTimer = setTimeout(() => {
+      const urls = this.library.allSongs().map((s) => s.artwork);
+      void this.artwork.fetchMissing(urls).then((n) => {
+        if (n) this.broadcast({ t: 'library', what: 'songs' });
+      });
+    }, 1000);
+    this.artworkTimer.unref?.();
+  }
+
+  /** Song list rows with the host's copy of each picture, if it has one. */
+  private withArtwork<T extends { artwork?: string }>(rows: T[]): T[] {
+    return rows.map((r) => {
+      const file = this.artwork.file(r.artwork);
+      const { artwork: _a, ...rest } = r;
+      return (file ? { ...rest, artwork: `/artwork/${file}` } : rest) as T;
+    });
   }
 
   private routes(): void {
@@ -437,7 +464,7 @@ export class HostServer {
       // The whole library when browsing (no search words); the best 200 when searching.
       const q = req.query.q ?? '';
       const max = q.trim() ? 200 : 100_000;
-      return this.library.searchSongs(q, Math.min(max, Number(req.query.limit) || max));
+      return this.withArtwork(this.library.searchSongs(q, Math.min(max, Number(req.query.limit) || max)));
     });
 
     app.get<{ Params: { id: string } }>('/api/songs/:id', async (req, reply) => {
@@ -571,6 +598,10 @@ export class HostServer {
       changed: (what, ids) => this.libraryChanged(what, ids),
       openBrowser: () => this.songBrowser,
       fetchFn: this.opts.fetch,
+      artworkPath: (url) => {
+        const f = this.artwork.file(url);
+        return f ? `/artwork/${f}` : undefined;
+      },
     });
 
     // ---- plans -----------------------------------------------------------
@@ -676,6 +707,15 @@ export class HostServer {
       if (!this.media.remove(req.params.file)) return reply.code(404).send({ error: 'not-found' });
       this.broadcast({ t: 'library', what: 'media' });
       return { ok: true };
+    });
+
+    // Song pictures: public like /media, so <img> tags need no token.
+    app.get<{ Params: { file: string } }>('/artwork/:file', async (req, reply) => {
+      const f = req.params.file;
+      const path = join(this.artwork.dir, f);
+      if (!ARTWORK_FILE_RE.test(f) || !existsSync(path)) return reply.code(404).send({ error: 'not-found' });
+      reply.header('content-type', ARTWORK_TYPES[f.split('.').pop()!]!).header('cache-control', 'public, max-age=31536000, immutable');
+      return reply.send(createReadStream(path));
     });
 
     // Byte ranges let videos seek and let Safari play them at all.

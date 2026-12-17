@@ -11,7 +11,7 @@
     ondesign = undefined,
   }: { onShown?: () => void; onedit?: (id: string) => void; ondesign?: (presentationId: string) => void } = $props();
 
-  type SongSummary = { id: string; title: string; firstLine?: string; songbooks: Array<{ book: string; number: string }> };
+  type SongSummary = { id: string; title: string; firstLine?: string; artwork?: string; songbooks: Array<{ book: string; number: string }> };
   let q = $state('');
   let results = $state<SongSummary[]>([]);
   type PresSummary = { id: string; title: string; slideCount: number; thumb?: string };
@@ -56,6 +56,7 @@
   <ul class="list">
     {#each results as s (s.id)}
       <li class="card song">
+        {#if s.artwork}<img class="pthumb" src={s.artwork} alt="" loading="lazy" />{/if}
         <div class="grow">
           <div class="title">
             {#if s.songbooks[0]}<span class="num">#{s.songbooks[0].number}</span>{/if}
@@ -102,6 +103,7 @@
   .actions button { padding: 0 12px; }
   .first { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions { display: flex; gap: 6px; flex: none; }
-  .pthumb { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
+  .grow { min-width: 0; }
+  .pthumb { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
   .pthumb.icon { display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--bg); }
 </style>
