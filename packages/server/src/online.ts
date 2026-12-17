@@ -36,6 +36,7 @@ import {
   type Song,
 } from '@hosanna/core';
 import type { Library } from './db.js';
+import { addStarterSongs, starterLanguages } from './starterLibrary.js';
 
 export interface OnlineSettings {
   asb: { enabled: boolean; url: string; key: string };
@@ -315,6 +316,27 @@ export function registerOnlineRoutes(ctx: OnlineContext): OnlineSongs {
     const saved = library.saveSong(song);
     ctx.changed('songs', { songId: saved.id });
     return { song: saved, existing: false };
+  });
+
+  // A ready library: whole languages of the Open Worship Songs collection.
+  app.get('/api/online/starter', async (req, reply) => {
+    if (!ctx.require(req, reply, READ)) return;
+    try {
+      return { languages: starterLanguages(library, await online.catalog('ows')) };
+    } catch {
+      return { languages: [], offline: true };
+    }
+  });
+
+  app.post<{ Body: { languages?: unknown } }>('/api/online/starter', async (req, reply) => {
+    if (!ctx.require(req, reply, ['admin', 'editor'])) return;
+    const langs = Array.isArray(req.body?.languages) ? req.body.languages.filter((l): l is string => typeof l === 'string').slice(0, 10) : [];
+    if (!langs.length) return reply.code(400).send({ error: 'bad-request' });
+    const entries = await online.catalog('ows').catch(() => null);
+    if (!entries) return reply.code(503).send({ error: 'offline' });
+    const r = addStarterSongs(library, entries, langs);
+    if (r.added) ctx.changed('songs');
+    return { ...r, languages: starterLanguages(library, entries) };
   });
 
   app.get('/api/online/settings', async (req, reply) => {
