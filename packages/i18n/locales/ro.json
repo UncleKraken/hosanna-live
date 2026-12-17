@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "Cât de tare se aude muzica în sală.",
   "editor.tip.musicLoop": "Reia piesa când se termină.",
   "editor.tip.musicChange": "Alege altă piesă.",
-  "editor.tip.musicRemove": "Scoate muzica de pe acest slide."
+  "editor.tip.musicRemove": "Scoate muzica de pe acest slide.",
+  "editor.shape.diamond": "Romb",
+  "editor.shape.hexagon": "Hexagon",
+  "editor.shape.star": "Stea",
+  "editor.shape.arrow": "Săgeată",
+  "editor.shape.chevron": "Chevron",
+  "editor.shape.parallelogram": "Casetă înclinată"
 }

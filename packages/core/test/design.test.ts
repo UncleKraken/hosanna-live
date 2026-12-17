@@ -12,7 +12,7 @@ describe('designed slides', () => {
         { kind: 'text', id: 't1', x: 10, y: 20, w: 500, h: 100, text: 'Hello', size: 9999, color: 'red', font: 'comic', anim: { in: 'words', durationMs: -5 } },
         { kind: 'image', id: 'i1', url: 'https://evil.example/x.png', x: 0, y: 0, w: 10, h: 10 },
         { kind: 'image', id: 'i2', url: '/media/abc.png', x: 0, y: 0, w: 10, h: 10, anim: { in: 'typewriter' } },
-        { kind: 'shape', id: 's1', shape: 'star', fill: '#FF0000', x: 0, y: 0, w: 10, h: 10 },
+        { kind: 'shape', id: 's1', shape: 'blob', fill: '#FF0000', x: 0, y: 0, w: 10, h: 10 },
         { kind: 'content', id: 'c1' },
         { kind: 'script', id: 'x' },
       ],

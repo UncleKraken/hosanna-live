@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "How loud the music plays in the room.",
   "editor.tip.musicLoop": "Start the track again when it ends.",
   "editor.tip.musicChange": "Pick a different track.",
-  "editor.tip.musicRemove": "Take the music off this slide."
+  "editor.tip.musicRemove": "Take the music off this slide.",
+  "editor.shape.diamond": "Diamond",
+  "editor.shape.hexagon": "Hexagon",
+  "editor.shape.star": "Star",
+  "editor.shape.arrow": "Arrow",
+  "editor.shape.chevron": "Chevron",
+  "editor.shape.parallelogram": "Slanted box"
 }

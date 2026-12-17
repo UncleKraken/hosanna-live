@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "Qué tan fuerte suena la música en la sala.",
   "editor.tip.musicLoop": "Vuelve a empezar la pista cuando termina.",
   "editor.tip.musicChange": "Elige otra pista.",
-  "editor.tip.musicRemove": "Quita la música de esta diapositiva."
+  "editor.tip.musicRemove": "Quita la música de esta diapositiva.",
+  "editor.shape.diamond": "Rombo",
+  "editor.shape.hexagon": "Hexágono",
+  "editor.shape.star": "Estrella",
+  "editor.shape.arrow": "Flecha",
+  "editor.shape.chevron": "Cheurón",
+  "editor.shape.parallelogram": "Caja inclinada"
 }

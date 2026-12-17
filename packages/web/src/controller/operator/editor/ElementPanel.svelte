@@ -15,6 +15,8 @@
     type SlideDesign,
     type SlideElement,
     type Transition,
+    SHAPES,
+    SHAPE_CLIP,
   } from '@hosanna/core';
   import { FONT_STACKS } from '../../../lib/design-render';
   import LoopLibrary from '../../shared/LoopLibrary.svelte';
@@ -254,10 +256,10 @@
         </div>
       {/if}
       {#if element.kind === 'shape'}
-        <div class="grid4">
-          {#each ['rect', 'ellipse', 'triangle', 'line'] as const as sh (sh)}
+        <div class="grid5">
+          {#each SHAPES as sh (sh)}
             <button aria-pressed={element.shape === sh} onclick={() => onpatch(sh === 'line' && element.shape !== 'line' ? { shape: sh, h: 14, y: Math.round(element.y + element.h / 2 - 7) } : element.shape === 'line' && sh !== 'line' ? { shape: sh, h: Math.max(element.h, element.w / 2), y: Math.round(element.y - element.w / 4) } : { shape: sh })} aria-label={app.t(`editor.shape.${sh}`)} use:hint={app.t(`editor.shape.${sh}`)}>
-              <span class="shp {sh}"></span>
+              <span class="shp {sh}" style:clip-path={SHAPE_CLIP[sh]}></span>
             </button>
           {/each}
         </div>
@@ -266,7 +268,7 @@
           {#each fills as c (c)}
             <button class="sw" style="background:{c}" aria-label={c} aria-pressed={element.fill === c} onclick={() => onpatch({ fill: c })}></button>
           {/each}
-          <input class="picker" type="color" value={element.fill} oninput={(e) => onpatch({ fill: (e.target as HTMLInputElement).value })} aria-label={app.t('look.color')} />
+          <input class="picker" type="color" value={element.fill === 'transparent' ? '#ffffff' : element.fill} oninput={(e) => onpatch({ fill: (e.target as HTMLInputElement).value })} aria-label={app.t('look.color')} />
         </div>
         <button class="chip" aria-pressed={!!element.fillTo} onclick={() => onpatch({ fillTo: element.fillTo ? null : '#e5484d' })} use:hint={h('gradient')}>{app.t('editor.gradient')}</button>
         {#if element.fillTo}
@@ -277,7 +279,7 @@
             <input type="range" min="0" max="300" step="2" value={element.radius} oninput={(e) => onpatch({ radius: num(e) })} />
           </label>
         {/if}
-        {#if element.shape !== 'triangle'}
+        {#if !SHAPE_CLIP[element.shape]}
           <label class="slider">{app.t('editor.border')} <span>{element.strokeWidth}</span>
             <input type="range" min="0" max="40" step="1" value={element.strokeWidth} oninput={(e) => onpatch({ strokeWidth: num(e) })} />
           </label>
@@ -316,9 +318,9 @@
   .small { font-size: 13px; margin: 0; }
   .row-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .callout { margin: 0; font-size: 13px; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 10px; padding: 8px 10px; }
-  .grid2, .grid3, .grid4 { display: grid; gap: 6px; }
-  .grid2 { grid-template-columns: 1fr 1fr; } .grid3 { grid-template-columns: repeat(3, 1fr); } .grid4 { grid-template-columns: repeat(4, 1fr); }
-  .grid2 button, .grid3 button, .grid4 button { padding: 0 6px; font-size: 14px; }
+  .grid2, .grid3, .grid4, .grid5 { display: grid; gap: 6px; }
+  .grid2 { grid-template-columns: 1fr 1fr; } .grid3 { grid-template-columns: repeat(3, 1fr); } .grid4 { grid-template-columns: repeat(4, 1fr); } .grid5 { grid-template-columns: repeat(5, 1fr); }
+  .grid2 button, .grid3 button, .grid4 button, .grid5 button { padding: 0 6px; font-size: 14px; }
   button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .wide { width: 100%; }
   .dashed { border-style: dashed; }
@@ -362,5 +364,5 @@
   .link-btn { width: 100%; min-height: 36px; font-size: 13px; margin-top: 6px; }
   .shadow-a { font-weight: 800; text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.9), 0 0 1px currentColor; }
   .shp { display: inline-block; width: 22px; height: 16px; background: currentColor; }
-  .shp.rect { border-radius: 3px; } .shp.ellipse { border-radius: 50%; } .shp.triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); } .shp.line { height: 4px; border-radius: 2px; }
+  .shp.rect { border-radius: 3px; } .shp.ellipse { border-radius: 50%; } .shp.line { height: 4px; border-radius: 2px; }
 </style>

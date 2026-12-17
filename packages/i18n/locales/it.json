@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "Quanto forte suona la musica in sala.",
   "editor.tip.musicLoop": "Riparti dall'inizio quando finisce.",
   "editor.tip.musicChange": "Scegli un'altra traccia.",
-  "editor.tip.musicRemove": "Togli la musica da questa slide."
+  "editor.tip.musicRemove": "Togli la musica da questa slide.",
+  "editor.shape.diamond": "Rombo",
+  "editor.shape.hexagon": "Esagono",
+  "editor.shape.star": "Stella",
+  "editor.shape.arrow": "Freccia",
+  "editor.shape.chevron": "Gallone",
+  "editor.shape.parallelogram": "Riquadro inclinato"
 }

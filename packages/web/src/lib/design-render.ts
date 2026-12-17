@@ -19,7 +19,7 @@ import type {
   TextStyle,
   TransitionKind,
 } from '@hosanna/core';
-import { isLoop } from '@hosanna/core';
+import { isLoop, SHAPE_CLIP } from '@hosanna/core';
 import { buildLoop } from './loops/player';
 
 /** System stacks for the classic names, then the open fonts bundled with the app. */
@@ -297,10 +297,10 @@ export function buildElement(el: SlideElement, opts: BuildOptions = {}): HTMLDiv
       const st = sh.style;
       st.background = el.fillTo ? `linear-gradient(135deg, ${el.fill}, ${el.fillTo})` : el.fill;
       if (el.shape === 'ellipse') st.borderRadius = '50%';
-      else if (el.shape === 'triangle') st.clipPath = 'polygon(50% 0, 100% 100%, 0 100%)';
+      else if (SHAPE_CLIP[el.shape]) st.clipPath = SHAPE_CLIP[el.shape]!;
       else if (el.shape === 'rect') st.borderRadius = `${el.radius}px`;
       else if (el.shape === 'line') st.borderRadius = `${Math.min(el.h, el.w) / 2}px`;
-      if (el.strokeWidth > 0 && el.shape !== 'triangle') st.border = `${el.strokeWidth}px solid ${el.strokeColor}`;
+      if (el.strokeWidth > 0 && !SHAPE_CLIP[el.shape]) st.border = `${el.strokeWidth}px solid ${el.strokeColor}`;
       loop.append(sh);
       break;
     }

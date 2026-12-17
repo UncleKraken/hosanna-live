@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "Πόσο δυνατά παίζει η μουσική στην αίθουσα.",
   "editor.tip.musicLoop": "Ξεκινά ξανά το κομμάτι όταν τελειώσει.",
   "editor.tip.musicChange": "Επιλέξτε άλλο κομμάτι.",
-  "editor.tip.musicRemove": "Αφαιρέστε τη μουσική από τη διαφάνεια."
+  "editor.tip.musicRemove": "Αφαιρέστε τη μουσική από τη διαφάνεια.",
+  "editor.shape.diamond": "Ρόμβος",
+  "editor.shape.hexagon": "Εξάγωνο",
+  "editor.shape.star": "Αστέρι",
+  "editor.shape.arrow": "Βέλος",
+  "editor.shape.chevron": "Σιρίτι",
+  "editor.shape.parallelogram": "Πλάγιο πλαίσιο"
 }

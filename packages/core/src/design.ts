@@ -136,9 +136,24 @@ export interface VideoElement extends ElementBase {
   sound: boolean;
 }
 
+export const SHAPES = ['rect', 'ellipse', 'triangle', 'line', 'diamond', 'hexagon', 'star', 'arrow', 'chevron', 'parallelogram'] as const;
+export type ShapeKind = (typeof SHAPES)[number];
+
+/** Outline of the shapes drawn with a CSS clip path (the rest use borders and rounding). */
+export const SHAPE_CLIP: Partial<Record<ShapeKind, string>> = {
+  triangle: 'polygon(50% 0, 100% 100%, 0 100%)',
+  diamond: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
+  hexagon: 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)',
+  star: 'polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+  arrow: 'polygon(0 25%, 62% 25%, 62% 0, 100% 50%, 62% 100%, 62% 75%, 0 75%)',
+  chevron: 'polygon(0 0, 75% 0, 100% 50%, 75% 100%, 0 100%, 25% 50%)',
+  parallelogram: 'polygon(25% 0, 100% 0, 75% 100%, 0 100%)',
+};
+
 export interface ShapeElement extends ElementBase {
   kind: 'shape';
-  shape: 'rect' | 'ellipse' | 'triangle' | 'line';
+  shape: ShapeKind;
+  /** Hex colour, or "transparent" for an outline only. */
   fill: string;
   /** Second colour for a gradient fill; null = solid. */
   fillTo: string | null;
@@ -379,8 +394,9 @@ export function sanitizeElement(input: unknown, opts: { allowContent?: boolean }
       return {
         ...base,
         kind: 'shape',
-        shape: pick(e.shape, ['rect', 'ellipse', 'triangle', 'line'] as const, 'rect'),
-        fill: hex(e.fill, '#f2c14e'),
+        shape: pick(e.shape, SHAPES, 'rect'),
+        // "transparent": an outline only (PowerPoint shapes with no fill).
+        fill: e.fill === 'transparent' ? 'transparent' : hex(e.fill, '#f2c14e'),
         fillTo: typeof e.fillTo === 'string' && HEX_RE.test(e.fillTo) ? e.fillTo.toLowerCase() : null,
         strokeColor: hex(e.strokeColor, '#ffffff'),
         strokeWidth: num(e.strokeWidth, 0, 60, 0),

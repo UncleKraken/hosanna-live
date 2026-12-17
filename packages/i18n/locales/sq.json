@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "Sa fort luhet muzika në sallë.",
   "editor.tip.musicLoop": "Rinis këngën kur mbaron.",
   "editor.tip.musicChange": "Zgjidh një këngë tjetër.",
-  "editor.tip.musicRemove": "Hiq muzikën nga kjo faqe."
+  "editor.tip.musicRemove": "Hiq muzikën nga kjo faqe.",
+  "editor.shape.diamond": "Romb",
+  "editor.shape.hexagon": "Gjashtëkëndësh",
+  "editor.shape.star": "Yll",
+  "editor.shape.arrow": "Shigjetë",
+  "editor.shape.chevron": "Shevron",
+  "editor.shape.parallelogram": "Kuti e pjerrët"
 }

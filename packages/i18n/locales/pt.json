@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "O volume da música na sala.",
   "editor.tip.musicLoop": "Recomeça a faixa quando termina.",
   "editor.tip.musicChange": "Escolha outra faixa.",
-  "editor.tip.musicRemove": "Retire a música deste slide."
+  "editor.tip.musicRemove": "Retire a música deste slide.",
+  "editor.shape.diamond": "Losango",
+  "editor.shape.hexagon": "Hexágono",
+  "editor.shape.star": "Estrela",
+  "editor.shape.arrow": "Seta",
+  "editor.shape.chevron": "Divisa",
+  "editor.shape.parallelogram": "Caixa inclinada"
 }

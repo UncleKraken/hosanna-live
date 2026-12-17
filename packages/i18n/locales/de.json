@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "Wie laut die Musik im Raum spielt.",
   "editor.tip.musicLoop": "Den Titel am Ende neu starten.",
   "editor.tip.musicChange": "Einen anderen Titel wählen.",
-  "editor.tip.musicRemove": "Musik von dieser Folie entfernen."
+  "editor.tip.musicRemove": "Musik von dieser Folie entfernen.",
+  "editor.shape.diamond": "Raute",
+  "editor.shape.hexagon": "Sechseck",
+  "editor.shape.star": "Stern",
+  "editor.shape.arrow": "Pfeil",
+  "editor.shape.chevron": "Chevron",
+  "editor.shape.parallelogram": "Schräges Feld"
 }

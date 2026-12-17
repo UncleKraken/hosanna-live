@@ -1304,5 +1304,11 @@
   "editor.tip.musicVolume": "Le volume de la musique dans la salle.",
   "editor.tip.musicLoop": "Relancer le morceau à la fin.",
   "editor.tip.musicChange": "Choisir un autre morceau.",
-  "editor.tip.musicRemove": "Retirer la musique de cette diapo."
+  "editor.tip.musicRemove": "Retirer la musique de cette diapo.",
+  "editor.shape.diamond": "Losange",
+  "editor.shape.hexagon": "Hexagone",
+  "editor.shape.star": "Étoile",
+  "editor.shape.arrow": "Flèche",
+  "editor.shape.chevron": "Chevron",
+  "editor.shape.parallelogram": "Boîte inclinée"
 }
