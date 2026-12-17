@@ -11,6 +11,7 @@
   import StageSettings from './settings/StageSettings.svelte';
   import BackupSync from './settings/BackupSync.svelte';
   import OnlineSongs from './settings/OnlineSongs.svelte';
+  import StarterLibrary from './settings/StarterLibrary.svelte';
 
   /** One section of the settings page, or everything (phone drawer). */
   let { section = undefined }: { section?: string } = $props();
@@ -321,6 +322,7 @@
   {/if}
 
   {#if show('online') && canOperate}<OnlineSongs admin={isAdmin} />{/if}
+  {#if show('online') && canOperate}<StarterLibrary canAdd={isAdmin || app.role === 'editor'} />{/if}
 
   {#if show('keyboard')}
   <section class="card">
