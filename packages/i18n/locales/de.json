@@ -1196,5 +1196,17 @@
   "logo.name": "Name der Gemeinde (optional)",
   "logo.uploading": "Wird hochgeladen…",
   "logo.failed": "Das Bild konnte nicht hinzugefügt werden. Versuche eine PNG- oder JPG-Datei.",
-  "logo.preview": "Jetzt zeigen"
+  "logo.preview": "Jetzt zeigen",
+  "usage.title": "Liednutzung",
+  "usage.help": "Lieder, die auf der Leinwand waren – für den CCLI-Bericht und mehr Abwechslung. Der Probemodus zählt nicht.",
+  "usage.period": "Zeitraum",
+  "usage.weeks4": "Letzte 4 Wochen",
+  "usage.months3": "Letzte 3 Monate",
+  "usage.months6": "Letzte 6 Monate",
+  "usage.year": "Letzte 12 Monate",
+  "usage.song": "Lied",
+  "usage.times": "Mal",
+  "usage.last": "Zuletzt",
+  "usage.none": "In diesem Zeitraum wurde noch kein Lied gezeigt.",
+  "usage.download": "Als Tabelle herunterladen (CSV)"
 }

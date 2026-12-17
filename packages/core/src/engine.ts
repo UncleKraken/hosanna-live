@@ -125,6 +125,12 @@ export class Engine {
     if (typeof st?.timerLabel === 'string') this.s.stage.timer.label = st.timerLabel.slice(0, 40);
   }
 
+  /** The library item (song, presentation) behind a plan or ad-hoc item, if any. */
+  itemRef(itemId: string | null): { type: PlanItem['type']; refId?: string } | undefined {
+    const item = itemId ? this.findItem(itemId) : undefined;
+    return item ? { type: item.type, ...(item.refId ? { refId: item.refId } : {}) } : undefined;
+  }
+
   get state(): LiveState {
     return this.s;
   }

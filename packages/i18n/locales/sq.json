@@ -1196,5 +1196,17 @@
   "logo.name": "Emri i kishës (opsional)",
   "logo.uploading": "Po ngarkohet…",
   "logo.failed": "Kjo foto nuk u shtua dot. Provo një skedar PNG ose JPG.",
-  "logo.preview": "Shfaqe tani"
+  "logo.preview": "Shfaqe tani",
+  "usage.title": "Përdorimi i këngëve",
+  "usage.help": "Këngët që u shfaqën në ekranin e kishës, për raportin CCLI dhe për të planifikuar larmi. Provat nuk llogariten.",
+  "usage.period": "Periudha",
+  "usage.weeks4": "4 javët e fundit",
+  "usage.months3": "3 muajt e fundit",
+  "usage.months6": "6 muajt e fundit",
+  "usage.year": "12 muajt e fundit",
+  "usage.song": "Kënga",
+  "usage.times": "Herë",
+  "usage.last": "Hera e fundit",
+  "usage.none": "Ende asnjë këngë e shfaqur në këtë periudhë.",
+  "usage.download": "Shkarko si tabelë (CSV)"
 }

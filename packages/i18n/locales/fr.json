@@ -1196,5 +1196,17 @@
   "logo.name": "Nom de l'église (facultatif)",
   "logo.uploading": "Envoi…",
   "logo.failed": "Impossible d'ajouter l'image. Essayez un fichier PNG ou JPG.",
-  "logo.preview": "Afficher maintenant"
+  "logo.preview": "Afficher maintenant",
+  "usage.title": "Utilisation des chants",
+  "usage.help": "Chants affichés sur l'écran de l'église, pour votre rapport CCLI et pour varier. Le mode répétition n'est pas compté.",
+  "usage.period": "Période",
+  "usage.weeks4": "4 dernières semaines",
+  "usage.months3": "3 derniers mois",
+  "usage.months6": "6 derniers mois",
+  "usage.year": "12 derniers mois",
+  "usage.song": "Chant",
+  "usage.times": "Fois",
+  "usage.last": "Dernière fois",
+  "usage.none": "Aucun chant affiché sur cette période.",
+  "usage.download": "Télécharger en tableur (CSV)"
 }

@@ -1196,5 +1196,17 @@
   "logo.name": "Nome della chiesa (facoltativo)",
   "logo.uploading": "Caricamento…",
   "logo.failed": "Impossibile aggiungere l'immagine. Prova un file PNG o JPG.",
-  "logo.preview": "Mostra ora"
+  "logo.preview": "Mostra ora",
+  "usage.title": "Uso dei canti",
+  "usage.help": "Canti mostrati sullo schermo della chiesa, per il rapporto CCLI e per variare. La modalità prova non conta.",
+  "usage.period": "Periodo",
+  "usage.weeks4": "Ultime 4 settimane",
+  "usage.months3": "Ultimi 3 mesi",
+  "usage.months6": "Ultimi 6 mesi",
+  "usage.year": "Ultimi 12 mesi",
+  "usage.song": "Canto",
+  "usage.times": "Volte",
+  "usage.last": "Ultimo uso",
+  "usage.none": "Nessun canto mostrato in questo periodo.",
+  "usage.download": "Scarica come foglio (CSV)"
 }

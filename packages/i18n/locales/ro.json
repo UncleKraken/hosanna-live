@@ -1196,5 +1196,17 @@
   "logo.name": "Numele bisericii (opțional)",
   "logo.uploading": "Se încarcă…",
   "logo.failed": "Imaginea nu a putut fi adăugată. Încearcă un fișier PNG sau JPG.",
-  "logo.preview": "Arată acum"
+  "logo.preview": "Arată acum",
+  "usage.title": "Folosirea cântecelor",
+  "usage.help": "Cântecele afișate pe ecranul bisericii, pentru raportul CCLI și pentru varietate. Modul repetiție nu se numără.",
+  "usage.period": "Perioada",
+  "usage.weeks4": "Ultimele 4 săptămâni",
+  "usage.months3": "Ultimele 3 luni",
+  "usage.months6": "Ultimele 6 luni",
+  "usage.year": "Ultimele 12 luni",
+  "usage.song": "Cântec",
+  "usage.times": "Ori",
+  "usage.last": "Ultima dată",
+  "usage.none": "Niciun cântec afișat în această perioadă.",
+  "usage.download": "Descarcă ca tabel (CSV)"
 }

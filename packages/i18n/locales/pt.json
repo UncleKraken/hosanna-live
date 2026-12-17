@@ -1196,5 +1196,17 @@
   "logo.name": "Nome da igreja (opcional)",
   "logo.uploading": "Enviando…",
   "logo.failed": "Não foi possível adicionar a imagem. Tente um arquivo PNG ou JPG.",
-  "logo.preview": "Mostrar agora"
+  "logo.preview": "Mostrar agora",
+  "usage.title": "Uso de músicas",
+  "usage.help": "Músicas que foram para a tela da igreja, para o relatório CCLI e para variar o repertório. O modo ensaio não conta.",
+  "usage.period": "Período",
+  "usage.weeks4": "Últimas 4 semanas",
+  "usage.months3": "Últimos 3 meses",
+  "usage.months6": "Últimos 6 meses",
+  "usage.year": "Últimos 12 meses",
+  "usage.song": "Música",
+  "usage.times": "Vezes",
+  "usage.last": "Último uso",
+  "usage.none": "Nenhuma música foi mostrada neste período.",
+  "usage.download": "Baixar como planilha (CSV)"
 }

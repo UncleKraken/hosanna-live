@@ -1196,5 +1196,17 @@
   "logo.name": "Church name (optional)",
   "logo.uploading": "Uploading…",
   "logo.failed": "That picture could not be added. Try a PNG or JPG file.",
-  "logo.preview": "Show it now"
+  "logo.preview": "Show it now",
+  "usage.title": "Song usage",
+  "usage.help": "Songs that went on the church screen, for your CCLI report and to plan variety. Practice mode is not counted.",
+  "usage.period": "Period",
+  "usage.weeks4": "Last 4 weeks",
+  "usage.months3": "Last 3 months",
+  "usage.months6": "Last 6 months",
+  "usage.year": "Last 12 months",
+  "usage.song": "Song",
+  "usage.times": "Times",
+  "usage.last": "Last used",
+  "usage.none": "No songs were shown in this period yet.",
+  "usage.download": "Download as spreadsheet (CSV)"
 }
