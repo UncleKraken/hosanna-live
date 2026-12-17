@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (cópia exata)",
   "importFiles.exactTip": "Mantido editável. Para uma cópia exata, guarde como PDF no PowerPoint (Ficheiro › Guardar como › PDF) e largue o PDF aqui.",
   "importFiles.otherApps": "Keynote, Canva ou Google Slides: transfira como PowerPoint (.pptx) para editar, ou como PDF para uma cópia exata.",
-  "importFiles.summarySlides": "Adicionadas {slides, plural, one {# apresentação} other {# apresentações}}."
+  "importFiles.summarySlides": "Adicionadas {slides, plural, one {# apresentação} other {# apresentações}}.",
+  "look.screen": "Formato do ecrã",
+  "look.screenHelp": "Escolha o formato do projetor ou TV. A letra preenche todo o ecrã; os slides desenhados ficam inteiros ao centro, com o fundo até às bordas.",
+  "look.screenTip.16x9": "Panorâmico: a maioria das TVs e projetores novos.",
+  "look.screenTip.16x10": "Um pouco mais alto: muitos projetores de escritório (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Quase quadrado: projetores mais antigos (1024×768, 800×600)."
 }

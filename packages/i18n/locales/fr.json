@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (copie exacte)",
   "importFiles.exactTip": "Gardé modifiable. Pour une copie exacte, enregistrez-le en PDF dans PowerPoint (Fichier › Enregistrer sous › PDF) et déposez le PDF ici.",
   "importFiles.otherApps": "Keynote, Canva ou Google Slides : téléchargez en PowerPoint (.pptx) pour le modifier, ou en PDF pour une copie exacte.",
-  "importFiles.summarySlides": "{slides, plural, one {# présentation ajoutée} other {# présentations ajoutées}}."
+  "importFiles.summarySlides": "{slides, plural, one {# présentation ajoutée} other {# présentations ajoutées}}.",
+  "look.screen": "Format de l'écran",
+  "look.screenHelp": "Choisissez le format de votre projecteur ou télé. Les paroles remplissent tout l'écran ; les diapos conçues restent entières au centre, avec leur fond jusqu'aux bords.",
+  "look.screenTip.16x9": "Large : la plupart des télés et projecteurs récents.",
+  "look.screenTip.16x10": "Un peu plus haut : beaucoup de projecteurs de bureau (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Presque carré : anciens projecteurs (1024×768, 800×600)."
 }

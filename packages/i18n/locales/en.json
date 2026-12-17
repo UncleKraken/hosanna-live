@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (exact copy)",
   "importFiles.exactTip": "Kept editable. For an exact copy, save it as PDF in PowerPoint (File › Save As › PDF) and drop the PDF here.",
   "importFiles.otherApps": "Keynote, Canva or Google Slides: download as PowerPoint (.pptx) to keep it editable, or as PDF for an exact copy.",
-  "importFiles.summarySlides": "Added {slides, plural, one {# presentation} other {# presentations}}."
+  "importFiles.summarySlides": "Added {slides, plural, one {# presentation} other {# presentations}}.",
+  "look.screen": "Screen shape",
+  "look.screenHelp": "Pick the shape of your projector or TV. Words fill the whole screen; designed slides stay whole in the middle, with their background to the edges.",
+  "look.screenTip.16x9": "Wide: most TVs and new projectors.",
+  "look.screenTip.16x10": "Slightly taller: many business projectors (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Square-ish: older projectors (1024×768, 800×600)."
 }

@@ -124,6 +124,17 @@ export interface Look {
    * Bible and text slide. Absent = the classic centred layout above.
    */
   design?: SlideDesign;
+  /** Shape of the church screen or projector; absent = 16:9. */
+  screen?: ScreenShape;
+}
+
+/** Screen shapes: wide TVs, 16:10 projectors and older 4:3 projectors. */
+export const SCREEN_SHAPES = ['16:9', '16:10', '4:3'] as const;
+export type ScreenShape = (typeof SCREEN_SHAPES)[number];
+
+/** Height of the drawing canvas (1920 wide) for a screen shape. Slide designs (1920×1080) sit in its middle. */
+export function screenHeight(shape: ScreenShape | undefined): number {
+  return shape === '4:3' ? 1440 : shape === '16:10' ? 1200 : 1080;
 }
 
 export const LOOK_FONTS = FONT_KEYS;
@@ -143,6 +154,8 @@ export function sanitizeLook(input: unknown, base: Look = defaultLook()): Look {
   if (typeof i.shadow === 'boolean') out.shadow = i.shadow;
   if (typeof i.uppercase === 'boolean') out.uppercase = i.uppercase;
   if (i.position === 'center' || i.position === 'bottom') out.position = i.position;
+  if (typeof i.screen === 'string' && (SCREEN_SHAPES as readonly string[]).includes(i.screen)) out.screen = i.screen as ScreenShape;
+  else if (i.screen === null || i.screen === '16:9') delete out.screen;
   if (typeof i.transition === 'string' && (TRANSITIONS as readonly string[]).includes(i.transition)) out.transition = i.transition as TransitionKind;
   if (typeof i.transitionMs === 'number' && Number.isFinite(i.transitionMs)) out.transitionMs = Math.round(Math.min(2000, Math.max(0, i.transitionMs)));
   if ('design' in i) {

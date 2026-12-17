@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (kopje e saktë)",
   "importFiles.exactTip": "U ruajt e ndryshueshme. Për kopje të saktë, ruaje si PDF në PowerPoint (File › Save As › PDF) dhe hidhe PDF-në këtu.",
   "importFiles.otherApps": "Keynote, Canva ose Google Slides: shkarkoje si PowerPoint (.pptx) që të mbetet e ndryshueshme, ose si PDF për kopje të saktë.",
-  "importFiles.summarySlides": "U shtua {slides, plural, one {# prezantim} other {# prezantime}}."
+  "importFiles.summarySlides": "U shtua {slides, plural, one {# prezantim} other {# prezantime}}.",
+  "look.screen": "Forma e ekranit",
+  "look.screenHelp": "Zgjidh formën e projektorit ose televizorit. Fjalët mbushin gjithë ekranin; faqet e dizajnuara qëndrojnë të plota në mes, me sfondin deri në skaje.",
+  "look.screenTip.16x9": "I gjerë: shumica e televizorëve dhe projektorëve të rinj.",
+  "look.screenTip.16x10": "Pak më i lartë: shumë projektorë zyre (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Gati katror: projektorë më të vjetër (1024×768, 800×600)."
 }

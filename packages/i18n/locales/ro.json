@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (copie exactă)",
   "importFiles.exactTip": "Păstrat editabil. Pentru o copie exactă, salvează-l ca PDF în PowerPoint (Fișier › Salvare ca › PDF) și trage PDF-ul aici.",
   "importFiles.otherApps": "Keynote, Canva sau Google Slides: descarcă-l ca PowerPoint (.pptx) ca să-l poți edita, sau ca PDF pentru o copie exactă.",
-  "importFiles.summarySlides": "Adăugate {slides, plural, one {# prezentare} other {# prezentări}}."
+  "importFiles.summarySlides": "Adăugate {slides, plural, one {# prezentare} other {# prezentări}}.",
+  "look.screen": "Forma ecranului",
+  "look.screenHelp": "Alege forma proiectorului sau televizorului. Versurile umplu tot ecranul; slide-urile desenate rămân întregi la mijloc, cu fundalul până la margini.",
+  "look.screenTip.16x9": "Lat: majoritatea televizoarelor și proiectoarelor noi.",
+  "look.screenTip.16x10": "Puțin mai înalt: multe proiectoare de birou (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Aproape pătrat: proiectoare mai vechi (1024×768, 800×600)."
 }

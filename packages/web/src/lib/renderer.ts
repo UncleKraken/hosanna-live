@@ -7,7 +7,7 @@
  * change independently: moving to the next verse cross-fades only the text,
  * the background keeps playing.
  */
-import { defaultLook, playbackPosition, sanitizeStreamLook, streamFrame, type StreamLook, type Background, type ContentElement, type LiveState, type Look, type Playback, type SlideContent, type SlideDesign, type Transition } from '@hosanna/core';
+import { defaultLook, playbackPosition, screenHeight, sanitizeStreamLook, streamFrame, type StreamLook, type Background, type ContentElement, type LiveState, type Look, type Playback, type SlideContent, type SlideDesign, type Transition } from '@hosanna/core';
 import {
   FONT_STACKS,
   animateDesignIn,
@@ -72,6 +72,7 @@ const STYLE = `
 .hl-content{opacity:0;transition:none}
 .hl-content.on{opacity:1}
 .hl-design{position:absolute;inset:0}
+.hl-design>:not(.hl-dbg),.hl-deco>:not(.hl-dbg),.hl-box.designed{translate:0 var(--hl-oy,0px)}
 .hl-deco{opacity:0}
 .hl-deco.on{opacity:1}
 .hl-box.designed{right:auto;bottom:auto;box-sizing:border-box;padding:24px 36px}
@@ -155,6 +156,8 @@ export class Renderer {
   private lastBg = '';
   private lastLook = '';
   private look: Look = defaultLook();
+  /** Canvas height: 1080, or taller for 16:10 and 4:3 screens. */
+  private height = H;
   private stream: StreamLook = sanitizeStreamLook(undefined);
   private lastStream = '';
   private countdownTimer?: ReturnType<typeof setInterval>;
@@ -224,7 +227,7 @@ export class Renderer {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (!w || !h) return;
-    const scale = Math.min(w / W, h / H);
+    const scale = Math.min(w / W, h / this.height);
     this.canvas.style.transform = `scale(${scale}) translate(-50%, -50%)`;
   }
 
@@ -269,6 +272,14 @@ export class Renderer {
       c.classList.toggle('no-shadow', st ? false : !look.shadow);
       c.classList.toggle('upper', st?.uppercase ?? look.uppercase);
       c.classList.toggle('pos-bottom', look.position === 'bottom' && this.opts.profile !== 'stage' && !st);
+      // Screen shape: a taller canvas for 16:10 and 4:3 projectors; designs stay centred in it.
+      const height = this.designs ? screenHeight(look.screen) : H;
+      if (height !== this.height) {
+        this.height = height;
+        c.style.height = `${height}px`;
+        c.style.setProperty('--hl-oy', `${(height - H) / 2}px`);
+        this.layout();
+      }
       this.drawDecorations();
       this.lastKey = '';
     }

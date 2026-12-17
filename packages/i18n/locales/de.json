@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (genaue Kopie)",
   "importFiles.exactTip": "Bearbeitbar übernommen. Für eine genaue Kopie in PowerPoint als PDF speichern (Datei › Speichern unter › PDF) und das PDF hier ablegen.",
   "importFiles.otherApps": "Keynote, Canva oder Google Präsentationen: als PowerPoint (.pptx) herunterladen, um es zu bearbeiten, oder als PDF für eine genaue Kopie.",
-  "importFiles.summarySlides": "{slides, plural, one {# Präsentation} other {# Präsentationen}} hinzugefügt."
+  "importFiles.summarySlides": "{slides, plural, one {# Präsentation} other {# Präsentationen}} hinzugefügt.",
+  "look.screen": "Bildschirmformat",
+  "look.screenHelp": "Wählen Sie das Format Ihres Beamers oder Fernsehers. Liedtexte füllen den ganzen Bildschirm; gestaltete Folien bleiben ganz in der Mitte, ihr Hintergrund reicht bis zum Rand.",
+  "look.screenTip.16x9": "Breit: die meisten Fernseher und neuen Beamer.",
+  "look.screenTip.16x10": "Etwas höher: viele Büro-Beamer (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Fast quadratisch: ältere Beamer (1024×768, 800×600)."
 }

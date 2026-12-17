@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (copia exacta)",
   "importFiles.exactTip": "Se guardó editable. Para una copia exacta, guárdalo como PDF en PowerPoint (Archivo › Guardar como › PDF) y suelta el PDF aquí.",
   "importFiles.otherApps": "Keynote, Canva o Google Slides: descárgalo como PowerPoint (.pptx) para editarlo, o como PDF para una copia exacta.",
-  "importFiles.summarySlides": "Se añadieron {slides, plural, one {# presentación} other {# presentaciones}}."
+  "importFiles.summarySlides": "Se añadieron {slides, plural, one {# presentación} other {# presentaciones}}.",
+  "look.screen": "Forma de la pantalla",
+  "look.screenHelp": "Elige la forma de tu proyector o televisor. La letra llena toda la pantalla; las diapositivas diseñadas quedan enteras en el centro, con el fondo hasta los bordes.",
+  "look.screenTip.16x9": "Panorámica: la mayoría de televisores y proyectores nuevos.",
+  "look.screenTip.16x10": "Algo más alta: muchos proyectores de oficina (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Casi cuadrada: proyectores antiguos (1024×768, 800×600)."
 }

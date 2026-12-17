@@ -6,7 +6,7 @@
    */
   import type { Background, Look } from '@hosanna/core';
   import { FONT_STACKS } from '../../lib/renderer';
-  import { LOOK_FONTS } from '@hosanna/core';
+  import { LOOK_FONTS, SCREEN_SHAPES } from '@hosanna/core';
   import LoopLibrary from '../shared/LoopLibrary.svelte';
   import { app, api } from '../store.svelte';
   import { hint } from '../shared/hint';
@@ -116,6 +116,20 @@
     {/if}
   </section>
 
+  <section>
+    <h3>{app.t('look.screen')}</h3>
+    <div class="shapes" role="group" aria-label={app.t('look.screen')}>
+      {#each SCREEN_SHAPES as sh (sh)}
+        {@const [w, h] = sh.split(':').map(Number)}
+        <button class="shape" aria-pressed={(look.screen ?? '16:9') === sh} onclick={() => set({ screen: sh })} use:hint={app.t(`look.screenTip.${sh.replace(':', 'x')}`)}>
+          <span class="frame" style:aspect-ratio="{w} / {h}"></span>
+          <span>{sh}</span>
+        </button>
+      {/each}
+    </div>
+    <p class="muted note">{app.t('look.screenHelp')}</p>
+  </section>
+
   <div class="actions">
     <button class="primary" onclick={apply} disabled={!dirty}>{app.t('look.apply')}</button>
     {#if dirty}<button class="ghost" onclick={reset}>{app.t('look.reset')}</button>{/if}
@@ -124,6 +138,11 @@
 
 <style>
   .look { display: flex; flex-direction: column; gap: 6px; }
+  .shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .shape { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; font-size: 13px; padding: 6px; }
+  .shape[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .frame { display: block; height: 24px; border: 2px solid currentColor; border-radius: 3px; }
+  .note { font-size: 12px; margin: 8px 0 0; }
   h2 { margin: 0 0 4px; }
   section { border-top: 1px solid var(--line); padding: 12px 0 6px; }
   section:first-of-type { border-top: 0; padding-top: 4px; }

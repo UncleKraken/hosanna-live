@@ -1317,5 +1317,10 @@
   "importFiles.exactTitle": "{title} (copia identica)",
   "importFiles.exactTip": "Mantenuto modificabile. Per una copia identica, salvalo come PDF in PowerPoint (File › Salva con nome › PDF) e trascina qui il PDF.",
   "importFiles.otherApps": "Keynote, Canva o Presentazioni Google: scarica come PowerPoint (.pptx) per modificarlo, o come PDF per una copia identica.",
-  "importFiles.summarySlides": "Aggiunte {slides, plural, one {# presentazione} other {# presentazioni}}."
+  "importFiles.summarySlides": "Aggiunte {slides, plural, one {# presentazione} other {# presentazioni}}.",
+  "look.screen": "Formato dello schermo",
+  "look.screenHelp": "Scegli il formato del proiettore o della TV. Le parole riempiono tutto lo schermo; le slide progettate restano intere al centro, con lo sfondo fino ai bordi.",
+  "look.screenTip.16x9": "Largo: la maggior parte di TV e proiettori nuovi.",
+  "look.screenTip.16x10": "Un po' più alto: molti proiettori da ufficio (1280×800, 1920×1200).",
+  "look.screenTip.4x3": "Quasi quadrato: proiettori più vecchi (1024×768, 800×600)."
 }
