@@ -34,6 +34,7 @@
   import ElementPanel, { type PanelTab } from './ElementPanel.svelte';
   import MediaPicker from './MediaPicker.svelte';
   import { hint } from '../../shared/hint';
+  import { applyAnimStyle, applyAnimStyleToAll } from '../../../lib/effects';
 
   const h = (key: string, keys?: string) => ({ text: app.t(`editor.tip.${key}`), keys });
 
@@ -686,7 +687,15 @@
         onbackground={(bg: DesignBackground | undefined) => edit(() => setDesign({ ...curDesign, background: bg }))}
         ontransition={(t: Transition | undefined) => edit(() => setDesign({ ...curDesign, transition: t }))}
         onnotes={(n) => { const s = slides[index]; if (s) { slides[index] = { ...s, notes: n || undefined }; changed(); } }}
-        onpickbackground={() => (picker = { kind: 'any', purpose: 'background' })} />
+        onpickbackground={() => (picker = { kind: 'any', purpose: 'background' })}
+        onanimstyle={(id, all) => {
+          edit(() => {
+            if (all) slides = applyAnimStyleToAll(slides, id);
+            else setDesign(applyAnimStyle(curDesign, id));
+          });
+          if (all) app.notify(app.t('editor.animAllDone', { count: slides.length }));
+          setTimeout(() => canvasRef?.play(), 30);
+        }} />
       </div>
       <div class="foot">
         <button class="play" onclick={() => canvasRef?.play()} use:hint={h('play')}>▶ {app.t('editor.play')}</button>

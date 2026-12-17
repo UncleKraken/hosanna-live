@@ -184,8 +184,25 @@ export function applyTextStyle(node: HTMLElement, st: TextStyle) {
   s.textAlign = st.align;
   s.lineHeight = String(st.lineHeight);
   s.letterSpacing = st.letterSpacing ? `${st.letterSpacing}em` : 'normal';
-  s.background = st.fill ?? 'transparent';
+  s.background = st.fill ? withAlpha(st.fill, st.fillOpacity ?? 1) : 'transparent';
   s.borderRadius = `${st.radius}px`;
+  // Glow: soft light in the glow colour, under the usual dark shadow if that is on too.
+  const glow = st.glow ? `0 0 0.12em ${st.glow}, 0 0 0.35em ${st.glow}, 0 0 0.8em ${withAlpha(st.glow, 0.6)}` : '';
+  s.textShadow = glow ? (st.shadow ? `${glow}, 0 0.05em 0.12em rgba(0,0,0,.6)` : glow) : '';
+  // Gradient letters: painted with background-clip, so the box (if any) moves to a pseudo layer.
+  if (st.gradientTo) {
+    s.backgroundImage = `linear-gradient(180deg, ${st.color}, ${st.gradientTo})`;
+    s.setProperty('-webkit-background-clip', 'text');
+    s.backgroundClip = 'text';
+    s.color = 'transparent';
+    s.textShadow = 'none'; // a shadow would show through the see-through letters
+    s.filter = st.shadow ? 'drop-shadow(0 0.04em 0.06em rgba(0,0,0,.7))' : '';
+  } else {
+    s.backgroundImage = '';
+    s.removeProperty('-webkit-background-clip');
+    s.backgroundClip = '';
+    s.filter = '';
+  }
   if (st.outlineWidth > 0) {
     s.setProperty('-webkit-text-stroke', `${st.outlineWidth * 2}px ${st.outlineColor}`);
     s.setProperty('paint-order', 'stroke fill');
@@ -195,6 +212,13 @@ export function applyTextStyle(node: HTMLElement, st: TextStyle) {
   node.classList.toggle('sh', st.shadow);
   node.classList.remove('va-top', 'va-middle', 'va-bottom');
   node.classList.add(`va-${st.valign}`);
+}
+
+/** "#rrggbb" plus an opacity, as rgba(). */
+export function withAlpha(hex: string, a: number): string {
+  if (a >= 1) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
 /** Largest font size (≤ max) at which the text fits its box. */

@@ -98,6 +98,12 @@ export interface TextStyle {
   radius: number;
   /** Shrink the text until it fits the box. */
   autoFit: boolean;
+  /** Soft light around the letters; null/absent = none. */
+  glow?: string | null;
+  /** Letters fade from `color` (top) to this colour (bottom); null/absent = plain. */
+  gradientTo?: string | null;
+  /** How solid the box behind the text is, 0.1 to 1; absent = 1. */
+  fillOpacity?: number;
 }
 
 export interface TextElement extends ElementBase, TextStyle {
@@ -285,6 +291,9 @@ function sanitizeTextStyle(e: Record<string, unknown>): TextStyle {
     fill: e.fill === null || e.fill === undefined ? null : typeof e.fill === 'string' && HEX_RE.test(e.fill) ? e.fill.toLowerCase() : null,
     radius: num(e.radius, 0, 540, d.radius),
     autoFit: bool(e.autoFit, d.autoFit),
+    ...(typeof e.glow === 'string' && HEX_RE.test(e.glow) ? { glow: e.glow.toLowerCase() } : {}),
+    ...(typeof e.gradientTo === 'string' && HEX_RE.test(e.gradientTo) ? { gradientTo: e.gradientTo.toLowerCase() } : {}),
+    ...(typeof e.fillOpacity === 'number' && Number.isFinite(e.fillOpacity) && e.fillOpacity < 1 ? { fillOpacity: Math.max(0.1, e.fillOpacity) } : {}),
   };
 }
 

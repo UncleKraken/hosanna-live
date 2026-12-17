@@ -18,6 +18,7 @@
   } from '@hosanna/core';
   import { FONT_STACKS } from '../../../lib/design-render';
   import LoopLibrary from '../../shared/LoopLibrary.svelte';
+  import { ANIM_STYLE_IDS, TEXT_EFFECTS, TEXT_EFFECT_IDS, currentEffect, effectSample, type AnimStyleId } from '../../../lib/effects';
   import { app } from '../../store.svelte';
   import { hint } from '../../shared/hint';
 
@@ -39,6 +40,7 @@
     ontransition,
     onnotes,
     onpickbackground,
+    onanimstyle,
   }: {
     element: SlideElement | null;
     design: SlideDesign;
@@ -55,7 +57,15 @@
     ontransition: (t: Transition | undefined) => void;
     onnotes: (notes: string) => void;
     onpickbackground: () => void;
+    onanimstyle: (style: AnimStyleId, allSlides: boolean) => void;
   } = $props();
+
+  /** The style picked last, for "use on all slides". */
+  let lastStyle = $state<AnimStyleId | null>(null);
+  function chooseStyle(id: AnimStyleId, all: boolean) {
+    lastStyle = id;
+    onanimstyle(id, all);
+  }
 
   const textColors = ['#ffffff', '#fff4d6', '#f2c14e', '#bfe3ff', '#e5484d', '#3dd68c', '#111111'];
   const fills = ['#000000', '#ffffff', '#f2c14e', '#e5484d', '#1f6feb', '#3dd68c', '#7c3aed', '#0b1a2b'];
@@ -100,6 +110,15 @@
       </div>
       {#if design.background?.kind === 'media'}<p class="muted small">✓ {app.t(design.background.mediaType === 'video' ? 'editor.videoLoops' : 'editor.pictureChosen')}</p>{/if}
 
+    {:else if !element && tab === 'anim'}
+      <h3>{app.t('editor.animStyles')}</h3>
+      <div class="grid3">
+        {#each ANIM_STYLE_IDS as a (a)}
+          <button class="card" onclick={() => chooseStyle(a, false)} use:hint={app.t(`editor.animStyle.${a}Tip`)}><span class="demo in-{a === 'cinematic' ? 'blur' : a === 'bold' ? 'pop' : a === 'gentle' ? 'fade' : a === 'none' ? 'none' : a}"></span>{app.t(`editor.animStyle.${a}`)}</button>
+        {/each}
+      </div>
+      <button class="link-btn" onclick={() => lastStyle && chooseStyle(lastStyle, true)} disabled={!lastStyle} use:hint={app.t('editor.tip.animAll')}>{app.t('editor.animAll')}</button>
+      <p class="muted small">{app.t('editor.animStylesHelp')}</p>
     {:else if !element}
       <p class="what">{app.t('editor.nothingSelected')}</p>
       <p class="muted small">{app.t(mode === 'look' ? 'editor.lookHelp' : 'editor.nothingHelp')}</p>
@@ -109,6 +128,13 @@
         </label>
       {/if}
     {:else if tab === 'anim'}
+      <h3>{app.t('editor.animStyles')}</h3>
+      <div class="grid3">
+        {#each ANIM_STYLE_IDS as a (a)}
+          <button class="card" onclick={() => chooseStyle(a, false)} use:hint={app.t(`editor.animStyle.${a}Tip`)}><span class="demo in-{a === 'cinematic' ? 'blur' : a === 'bold' ? 'pop' : a === 'gentle' ? 'fade' : a === 'none' ? 'none' : a}"></span>{app.t(`editor.animStyle.${a}`)}</button>
+        {/each}
+      </div>
+      <button class="link-btn" onclick={() => lastStyle && chooseStyle(lastStyle, true)} disabled={!lastStyle} use:hint={app.t('editor.tip.animAll')}>{app.t('editor.animAll')}</button>
       <p class="what">{app.t(`editor.kind.${element.kind}`)}</p>
       <h3>{app.t('editor.comesIn')}</h3>
       <div class="grid3">
@@ -148,6 +174,25 @@
         <select aria-label={app.t('look.text')} value={element.font} onchange={(e) => onpatch({ font: (e.target as HTMLSelectElement).value as never })} style="font-family:{FONT_STACKS[element.font]}">
           {#each FONT_KEYS as f (f)}<option value={f} style="font-family:{FONT_STACKS[f]}">{app.t(`editor.font.${f}`)}</option>{/each}
         </select>
+        <div class="row-label">{app.t('editor.effect')}</div>
+        <div class="fx">
+          {#each TEXT_EFFECT_IDS as fx (fx)}
+            <button class="fx-btn" aria-pressed={currentEffect(element) === fx} onclick={() => onpatch({ ...TEXT_EFFECTS[fx], radius: TEXT_EFFECTS[fx].radius ?? element.radius })} use:hint={app.t(`editor.fx.${fx}Tip`)}>
+              <span class="fx-a" style={effectSample(fx)}>Aa</span><span class="fx-n">{app.t(`editor.fx.${fx}`)}</span>
+            </button>
+          {/each}
+        </div>
+        {#if element.glow}
+          <label class="inline">{app.t('editor.glowColor')} <input type="color" value={element.glow} oninput={(e) => onpatch({ glow: (e.target as HTMLInputElement).value })} /></label>
+        {/if}
+        {#if element.gradientTo}
+          <label class="inline">{app.t('editor.gradientTo')} <input type="color" value={element.gradientTo} oninput={(e) => onpatch({ gradientTo: (e.target as HTMLInputElement).value })} /></label>
+        {/if}
+        {#if element.fill}
+          <label class="slider">{app.t('editor.boxSolid')} <span>{Math.round((element.fillOpacity ?? 1) * 100)}%</span>
+            <input type="range" min="0.1" max="1" step="0.05" value={element.fillOpacity ?? 1} oninput={(e) => onpatch({ fillOpacity: num(e) })} />
+          </label>
+        {/if}
         <label class="slider">{app.t(element.autoFit || element.kind === 'content' ? 'editor.maxSize' : 'look.size')} <span>{element.size}</span>
           <input type="range" min="20" max="300" step="2" value={element.size} oninput={(e) => onpatch({ size: num(e) })} />
         </label>
@@ -308,6 +353,13 @@
   .bgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .bg { aspect-ratio: 16 / 9; min-height: 0; padding: 0; position: relative; overflow: hidden; border-radius: 8px; }
   .mp { position: absolute; inset: 0; overflow: hidden; }
+  .fx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .fx-btn { min-height: 58px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #3a3f4a; }
+  .fx-a { font-weight: 800; font-size: 19px; line-height: 1.1; }
+  .fx-n { font-size: 11px; color: #d7dbe2; }
+  .inline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin: 0; }
+  .inline input { width: 48px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  .link-btn { width: 100%; min-height: 36px; font-size: 13px; margin-top: 6px; }
   .shadow-a { font-weight: 800; text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.9), 0 0 1px currentColor; }
   .shp { display: inline-block; width: 22px; height: 16px; background: currentColor; }
   .shp.rect { border-radius: 3px; } .shp.ellipse { border-radius: 50%; } .shp.triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); } .shp.line { height: 4px; border-radius: 2px; }
