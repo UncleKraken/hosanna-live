@@ -843,7 +843,7 @@ function newPlayback(media: MediaRef, now: number, loop: boolean, volume: number
 }
 
 function toContent(slide: Slide): SlideContent {
-  const { lines, languages, labelKey, labelNumber, footer, chords, countdown, image, notes, design, video, audio } = slide;
+  const { lines, languages, labelKey, labelNumber, footer, chords, chordsLanguage, countdown, image, notes, design, video, audio } = slide;
   return {
     lines,
     languages,
@@ -851,6 +851,7 @@ function toContent(slide: Slide): SlideContent {
     labelNumber,
     footer,
     ...(chords ? { chords } : {}),
+    ...(chordsLanguage ? { chordsLanguage } : {}),
     ...(countdown ? { countdown: { ...countdown } } : {}),
     ...(image ? { image: { ...image } } : {}),
     ...(notes ? { notes } : {}),

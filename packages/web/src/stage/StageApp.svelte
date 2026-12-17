@@ -75,6 +75,9 @@
   });
 
   const primary = (c: SlideContent | null) => (c ? (c.lines[c.languages[0] ?? ''] ?? []) : []);
+  /** Screen-language lines under chords written over another language (or the second language when both show). */
+  const underLines = (c: SlideContent | null): string[] =>
+    !c?.chords ? [] : c.chordsLanguage ? primary(c) : c.languages[1] ? (c.lines[c.languages[1]] ?? []) : [];
   const chordLines = (c: SlideContent | null) => (c?.chords ? transposeLines(c.chords, prefs.transpose) : primary(c));
   const isCountdown = $derived(!!content?.countdown);
 
@@ -267,6 +270,7 @@
                 <div class="ln cl">
                   {#each chordSegments(line) as seg, j (j)}<span class="seg"><span class="ch">{seg.chord || ' '}</span><span class="ly">{seg.text || ' '}</span></span>{/each}
                 </div>
+                {#if underLines(content)[i]}<div class="ln under">{underLines(content)[i]}</div>{/if}
               {/each}
             {:else}
               {#each primary(content) as line, i (i)}<span class="ln">{line}</span>{/each}
@@ -420,6 +424,7 @@
   .seg { display: inline-flex; flex-direction: column; white-space: pre; }
   .ch { color: var(--chord); font-weight: 750; font-size: 0.78em; padding-right: 0.3em; min-height: 1.05em; }
   .nextbox .ch { opacity: 0.8; }
+  .under { font-size: 0.62em; font-style: italic; color: var(--muted); margin-top: -0.15em; }
   .nochords { text-align: center; color: var(--muted); font-size: 2.2vmin; }
   .waiting { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); font-size: 5vmin; gap: 2vmin; }
   .waiting.cd span { font-size: 4.5vmin; color: #c9ced6; }

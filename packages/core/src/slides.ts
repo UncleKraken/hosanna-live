@@ -21,6 +21,12 @@ export interface SlideContent {
    * present only when the song has chords. Musicians' view shows these.
    */
   chords?: string[];
+  /**
+   * Set when the chords are written over another language than the one on screen
+   * (an Albanian song shown in English only): `chords` are that language's lines,
+   * matched line by line, so musicians keep their chords.
+   */
+  chordsLanguage?: LangCode;
   /** Countdown slide: counts down to this host time (ms since epoch). */
   countdown?: { to: number; seconds: number };
   /**
@@ -93,6 +99,10 @@ export function generateSongSlides(song: Song, opts: SlideOptions = {}): Slide[]
   );
   if (languages.length === 0 && song.languages[0]) languages.push(song.languages[0]);
   const primary = languages[0]!;
+  const hasChordsIn = (lang: LangCode) =>
+    song.sections.some((sec) => (sec.lines[lang] ?? []).some((l) => /\[[^\]]+\]/.test(l)));
+  // Chords stay with the language they were written over, whatever is on screen.
+  const chordLang = hasChordsIn(primary) ? primary : (song.languages.find(hasChordsIn) ?? primary);
 
   const arrangement =
     song.arrangements.find((a) => a.id === (opts.arrangementId ?? song.defaultArrangementId)) ??
@@ -110,7 +120,9 @@ export function generateSongSlides(song: Song, opts: SlideOptions = {}): Slide[]
 
     const rawPrimary = (section.lines[primary] ?? []).filter((l) => stripChords(l) !== '');
     const primaryLines = rawPrimary.map(stripChords);
-    const hasChords = rawPrimary.some((l) => /\[[^\]]+\]/.test(l));
+    const rawChord =
+      chordLang === primary ? rawPrimary : (section.lines[chordLang] ?? []).filter((l) => stripChords(l) !== '');
+    const hasChords = rawChord.some((l) => /\[[^\]]+\]/.test(l));
     const sizes = splitSizes(primaryLines.length, maxLines);
     let offset = 0;
     sizes.forEach((size, part) => {
@@ -132,7 +144,11 @@ export function generateSongSlides(song: Song, opts: SlideOptions = {}): Slide[]
         languages,
         labelKey: section.label ? undefined : `section.${section.kind}`,
         labelNumber: section.number,
-        ...(hasChords ? { chords: rawPrimary.slice(offset, offset + size) } : {}),
+        ...(hasChords
+          ? chordLang === primary
+            ? { chords: rawPrimary.slice(offset, offset + size) }
+            : { chords: proportionalSlice(rawChord, primaryLines.length, offset, size), chordsLanguage: chordLang }
+          : {}),
       });
       offset += size;
     });

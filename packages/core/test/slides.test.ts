@@ -83,3 +83,28 @@ describe('generateTextSlides', () => {
     expect(slides).toHaveLength(2);
   });
 });
+
+describe('chords and the language on screen', () => {
+  const song = {
+    id: 's', version: 1, createdAt: '', updatedAt: '', title: 'Mirësia', languages: ['sq', 'en'],
+    sections: [{ id: 'v', kind: 'verse', number: 1, lines: {
+      sq: ['[G]Gjithë jetën [C]time', '[D]Ti ke qenë i [G]mirë'],
+      en: ['All my life', 'You have been so good'],
+    } }],
+    arrangements: [{ id: 'a', name: 'Default', order: ['v'] }],
+    defaultArrangementId: 'a',
+  } as unknown as Parameters<typeof generateSongSlides>[0];
+
+  it('keeps the chords on Albanian when Albanian is on screen', () => {
+    const [s] = generateSongSlides(song, { languages: ['sq'] });
+    expect(s!.chords).toEqual(['[G]Gjithë jetën [C]time', '[D]Ti ke qenë i [G]mirë']);
+    expect(s!.chordsLanguage).toBeUndefined();
+  });
+
+  it('keeps the Albanian chords for musicians when only English is on screen', () => {
+    const [s] = generateSongSlides(song, { languages: ['en'] });
+    expect(s!.lines.en).toEqual(['All my life', 'You have been so good']);
+    expect(s!.chords).toEqual(['[G]Gjithë jetën [C]time', '[D]Ti ke qenë i [G]mirë']);
+    expect(s!.chordsLanguage).toBe('sq');
+  });
+});
