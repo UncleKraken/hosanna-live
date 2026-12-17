@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Estrela",
   "editor.shape.arrow": "Seta",
   "editor.shape.chevron": "Divisa",
-  "editor.shape.parallelogram": "Caixa inclinada"
+  "editor.shape.parallelogram": "Caixa inclinada",
+  "importFiles.contents": "{slides, plural, one {# slide} other {# slides}} · {texts, plural, one {# caixa de texto} other {# caixas de texto}} · {pictures, plural, one {# imagem} other {# imagens}}{videos, plural, =0 {} one { · # vídeo} other { · # vídeos}}{music, plural, =0 {} one { · música} other { · música em # slides}}",
+  "importFiles.exactOffer": "Mantido editável. Quer exatamente como no PowerPoint?",
+  "importFiles.exactMake": "Fazer cópia exata",
+  "importFiles.exactTitle": "{title} (cópia exata)",
+  "importFiles.exactTip": "Mantido editável. Para uma cópia exata, guarde como PDF no PowerPoint (Ficheiro › Guardar como › PDF) e largue o PDF aqui.",
+  "importFiles.otherApps": "Keynote, Canva ou Google Slides: transfira como PowerPoint (.pptx) para editar, ou como PDF para uma cópia exata.",
+  "importFiles.summarySlides": "Adicionadas {slides, plural, one {# apresentação} other {# apresentações}}."
 }

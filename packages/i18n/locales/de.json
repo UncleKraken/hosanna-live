@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Stern",
   "editor.shape.arrow": "Pfeil",
   "editor.shape.chevron": "Chevron",
-  "editor.shape.parallelogram": "Schräges Feld"
+  "editor.shape.parallelogram": "Schräges Feld",
+  "importFiles.contents": "{slides, plural, one {# Folie} other {# Folien}} · {texts, plural, one {# Textfeld} other {# Textfelder}} · {pictures, plural, one {# Bild} other {# Bilder}}{videos, plural, =0 {} one { · # Video} other { · # Videos}}{music, plural, =0 {} one { · Musik} other { · Musik auf # Folien}}",
+  "importFiles.exactOffer": "Bearbeitbar übernommen. Lieber genau wie in PowerPoint?",
+  "importFiles.exactMake": "Genaue Kopie erstellen",
+  "importFiles.exactTitle": "{title} (genaue Kopie)",
+  "importFiles.exactTip": "Bearbeitbar übernommen. Für eine genaue Kopie in PowerPoint als PDF speichern (Datei › Speichern unter › PDF) und das PDF hier ablegen.",
+  "importFiles.otherApps": "Keynote, Canva oder Google Präsentationen: als PowerPoint (.pptx) herunterladen, um es zu bearbeiten, oder als PDF für eine genaue Kopie.",
+  "importFiles.summarySlides": "{slides, plural, one {# Präsentation} other {# Präsentationen}} hinzugefügt."
 }

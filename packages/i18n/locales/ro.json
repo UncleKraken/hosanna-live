@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Stea",
   "editor.shape.arrow": "Săgeată",
   "editor.shape.chevron": "Chevron",
-  "editor.shape.parallelogram": "Casetă înclinată"
+  "editor.shape.parallelogram": "Casetă înclinată",
+  "importFiles.contents": "{slides, plural, one {# slide} other {# slide-uri}} · {texts, plural, one {# casetă de text} other {# casete de text}} · {pictures, plural, one {# imagine} other {# imagini}}{videos, plural, =0 {} one { · # video} other { · # videoclipuri}}{music, plural, =0 {} one { · muzică} other { · muzică pe # slide-uri}}",
+  "importFiles.exactOffer": "Păstrat editabil. Îl vrei exact ca în PowerPoint?",
+  "importFiles.exactMake": "Fă o copie exactă",
+  "importFiles.exactTitle": "{title} (copie exactă)",
+  "importFiles.exactTip": "Păstrat editabil. Pentru o copie exactă, salvează-l ca PDF în PowerPoint (Fișier › Salvare ca › PDF) și trage PDF-ul aici.",
+  "importFiles.otherApps": "Keynote, Canva sau Google Slides: descarcă-l ca PowerPoint (.pptx) ca să-l poți edita, sau ca PDF pentru o copie exactă.",
+  "importFiles.summarySlides": "Adăugate {slides, plural, one {# prezentare} other {# prezentări}}."
 }

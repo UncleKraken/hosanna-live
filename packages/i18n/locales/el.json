@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Αστέρι",
   "editor.shape.arrow": "Βέλος",
   "editor.shape.chevron": "Σιρίτι",
-  "editor.shape.parallelogram": "Πλάγιο πλαίσιο"
+  "editor.shape.parallelogram": "Πλάγιο πλαίσιο",
+  "importFiles.contents": "{slides, plural, one {# διαφάνεια} other {# διαφάνειες}} · {texts, plural, one {# πλαίσιο κειμένου} other {# πλαίσια κειμένου}} · {pictures, plural, one {# εικόνα} other {# εικόνες}}{videos, plural, =0 {} one { · # βίντεο} other { · # βίντεο}}{music, plural, =0 {} one { · μουσική} other { · μουσική σε # διαφάνειες}}",
+  "importFiles.exactOffer": "Κρατήθηκε επεξεργάσιμο. Το θέλετε ακριβώς όπως στο PowerPoint;",
+  "importFiles.exactMake": "Ακριβές αντίγραφο",
+  "importFiles.exactTitle": "{title} (ακριβές αντίγραφο)",
+  "importFiles.exactTip": "Κρατήθηκε επεξεργάσιμο. Για ακριβές αντίγραφο, αποθηκεύστε ως PDF στο PowerPoint (Αρχείο › Αποθήκευση ως › PDF) και αφήστε το PDF εδώ.",
+  "importFiles.otherApps": "Keynote, Canva ή Google Slides: κατεβάστε ως PowerPoint (.pptx) για επεξεργασία ή ως PDF για ακριβές αντίγραφο.",
+  "importFiles.summarySlides": "Προστέθηκαν {slides, plural, one {# παρουσίαση} other {# παρουσιάσεις}}."
 }

@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Yll",
   "editor.shape.arrow": "Shigjetë",
   "editor.shape.chevron": "Shevron",
-  "editor.shape.parallelogram": "Kuti e pjerrët"
+  "editor.shape.parallelogram": "Kuti e pjerrët",
+  "importFiles.contents": "{slides, plural, one {# faqe} other {# faqe}} · {texts, plural, one {# kuti teksti} other {# kuti teksti}} · {pictures, plural, one {# foto} other {# foto}}{videos, plural, =0 {} one { · # video} other { · # video}}{music, plural, =0 {} one { · muzikë} other { · muzikë në # faqe}}",
+  "importFiles.exactOffer": "U ruajt e ndryshueshme. E do saktësisht si në PowerPoint?",
+  "importFiles.exactMake": "Bëj një kopje të saktë",
+  "importFiles.exactTitle": "{title} (kopje e saktë)",
+  "importFiles.exactTip": "U ruajt e ndryshueshme. Për kopje të saktë, ruaje si PDF në PowerPoint (File › Save As › PDF) dhe hidhe PDF-në këtu.",
+  "importFiles.otherApps": "Keynote, Canva ose Google Slides: shkarkoje si PowerPoint (.pptx) që të mbetet e ndryshueshme, ose si PDF për kopje të saktë.",
+  "importFiles.summarySlides": "U shtua {slides, plural, one {# prezantim} other {# prezantime}}."
 }

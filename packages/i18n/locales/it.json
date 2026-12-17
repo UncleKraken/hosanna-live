@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Stella",
   "editor.shape.arrow": "Freccia",
   "editor.shape.chevron": "Gallone",
-  "editor.shape.parallelogram": "Riquadro inclinato"
+  "editor.shape.parallelogram": "Riquadro inclinato",
+  "importFiles.contents": "{slides, plural, one {# slide} other {# slide}} · {texts, plural, one {# casella di testo} other {# caselle di testo}} · {pictures, plural, one {# immagine} other {# immagini}}{videos, plural, =0 {} one { · # video} other { · # video}}{music, plural, =0 {} one { · musica} other { · musica su # slide}}",
+  "importFiles.exactOffer": "Mantenuto modificabile. Lo vuoi identico a PowerPoint?",
+  "importFiles.exactMake": "Crea copia identica",
+  "importFiles.exactTitle": "{title} (copia identica)",
+  "importFiles.exactTip": "Mantenuto modificabile. Per una copia identica, salvalo come PDF in PowerPoint (File › Salva con nome › PDF) e trascina qui il PDF.",
+  "importFiles.otherApps": "Keynote, Canva o Presentazioni Google: scarica come PowerPoint (.pptx) per modificarlo, o come PDF per una copia identica.",
+  "importFiles.summarySlides": "Aggiunte {slides, plural, one {# presentazione} other {# presentazioni}}."
 }

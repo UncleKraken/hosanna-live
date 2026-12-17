@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Estrella",
   "editor.shape.arrow": "Flecha",
   "editor.shape.chevron": "Cheurón",
-  "editor.shape.parallelogram": "Caja inclinada"
+  "editor.shape.parallelogram": "Caja inclinada",
+  "importFiles.contents": "{slides, plural, one {# diapositiva} other {# diapositivas}} · {texts, plural, one {# cuadro de texto} other {# cuadros de texto}} · {pictures, plural, one {# imagen} other {# imágenes}}{videos, plural, =0 {} one { · # vídeo} other { · # vídeos}}{music, plural, =0 {} one { · música} other { · música en # diapositivas}}",
+  "importFiles.exactOffer": "Se guardó editable. ¿Lo quieres exactamente como en PowerPoint?",
+  "importFiles.exactMake": "Hacer copia exacta",
+  "importFiles.exactTitle": "{title} (copia exacta)",
+  "importFiles.exactTip": "Se guardó editable. Para una copia exacta, guárdalo como PDF en PowerPoint (Archivo › Guardar como › PDF) y suelta el PDF aquí.",
+  "importFiles.otherApps": "Keynote, Canva o Google Slides: descárgalo como PowerPoint (.pptx) para editarlo, o como PDF para una copia exacta.",
+  "importFiles.summarySlides": "Se añadieron {slides, plural, one {# presentación} other {# presentaciones}}."
 }

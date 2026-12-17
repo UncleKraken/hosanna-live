@@ -1310,5 +1310,12 @@
   "editor.shape.star": "Star",
   "editor.shape.arrow": "Arrow",
   "editor.shape.chevron": "Chevron",
-  "editor.shape.parallelogram": "Slanted box"
+  "editor.shape.parallelogram": "Slanted box",
+  "importFiles.contents": "{slides, plural, one {# slide} other {# slides}} · {texts, plural, one {# text box} other {# text boxes}} · {pictures, plural, one {# picture} other {# pictures}}{videos, plural, =0 {} one { · # video} other { · # videos}}{music, plural, =0 {} one { · music} other { · music on # slides}}",
+  "importFiles.exactOffer": "Kept editable. Want it to look exactly like PowerPoint instead?",
+  "importFiles.exactMake": "Make an exact copy",
+  "importFiles.exactTitle": "{title} (exact copy)",
+  "importFiles.exactTip": "Kept editable. For an exact copy, save it as PDF in PowerPoint (File › Save As › PDF) and drop the PDF here.",
+  "importFiles.otherApps": "Keynote, Canva or Google Slides: download as PowerPoint (.pptx) to keep it editable, or as PDF for an exact copy.",
+  "importFiles.summarySlides": "Added {slides, plural, one {# presentation} other {# presentations}}."
 }
