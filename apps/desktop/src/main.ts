@@ -61,7 +61,7 @@ async function start() {
   let lastErr: unknown;
   for (let port = 7070; port < 7080; port++) {
     try {
-      server = new HostServer({ dataDir, webRoot, resourcesDir, port, appVersion: app.getVersion() });
+      server = new HostServer({ dataDir, webRoot, resourcesDir, port, appVersion: app.getVersion(), siteSongbook: true });
       await server.start();
       lastErr = undefined;
       break;

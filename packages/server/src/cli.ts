@@ -20,6 +20,7 @@ const server = new HostServer({
   dataDir: resolve(arg('data', './data')),
   webRoot: resolve(here, '../../web/dist'),
   resourcesDir: resolve(here, '../../../resources'),
+  siteSongbook: true,
   port: Number(arg('port', '7070')),
 });
 await server.start();
