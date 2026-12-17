@@ -16,3 +16,4 @@ export * from './import/files.js';
 export * from './import/rtf.js';
 export * from './import/zip.js';
 export { parseXml, type XmlElement } from './import/xml.js';
+export * from './online/songs.js';
