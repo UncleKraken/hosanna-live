@@ -31,9 +31,22 @@ describe('designed slides', () => {
   });
 
   it('drops unknown backgrounds and empty designs', () => {
-    expect(sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'fire' } })).toBeUndefined();
+    expect(sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'volcano' } })).toBeUndefined();
     expect(sanitizeDesign(null)).toBeUndefined();
     expect(sanitizeElement({ kind: 'video', url: '/media/../../etc/passwd' })).toBeNull();
+  });
+
+  it('keeps the app\'s own loops with their colours and speed, within limits', () => {
+    const d = sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'light-rays', colors: ['#000000', '#123456', '#ffffff'], speed: 9 } })!;
+    expect(d.background).toEqual({ kind: 'motion', preset: 'light-rays', colors: ['#000000', '#123456', '#ffffff'], speed: 3 });
+    const bad = sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'fire', colors: ['red', '#000000', '#000000'] } })!;
+    expect(bad.background).toEqual({ kind: 'motion', preset: 'fire' });
+  });
+
+  it('keeps the link between copied parts for Smart move', () => {
+    const el = sanitizeElement({ ...newElement('text', { text: 'Hi' }), link: 'abc-123' })!;
+    expect(el.link).toBe('abc-123');
+    expect(sanitizeElement({ ...newElement('text', { text: 'Hi' }), link: '<script>' })!.link).toBeUndefined();
   });
 
   it('gives a look design exactly one content box', () => {
