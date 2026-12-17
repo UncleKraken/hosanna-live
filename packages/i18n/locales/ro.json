@@ -1287,5 +1287,22 @@
   "editor.animStyle.boldTip": "Rapid și energic, pentru tineri și anunțuri",
   "editor.animStyle.cinematicTip": "Focalizare lentă și imagini în mișcare, ca în film",
   "editor.animStyle.wordsTip": "Cuvintele apar unul câte unul, ca un videoclip cu versuri",
-  "editor.animStyle.noneTip": "Totul apare deodată"
+  "editor.animStyle.noneTip": "Totul apare deodată",
+  "editor.music": "Muzică",
+  "editor.pickAudio": "Alege muzică sau un sunet",
+  "editor.audioHint": "MP3, M4A, WAV, OGG sau FLAC. Se aude pe ecranul principal când slide-ul intră live.",
+  "editor.musicPlays": "Se aude",
+  "editor.musicUntil.slide": "doar pe acest slide",
+  "editor.musicUntil.item": "pe parcursul acestor slide-uri",
+  "editor.musicUntil.service": "până la oprire",
+  "editor.musicVolume": "Volum",
+  "editor.musicLoop": "Repetă",
+  "editor.musicChange": "Schimbă",
+  "editor.musicRemove": "Elimină muzica",
+  "editor.tip.music": "Adaugă muzică sau un sunet care pornește când slide-ul intră live.",
+  "editor.tip.musicUntil": "Cât timp continuă muzica după acest slide.",
+  "editor.tip.musicVolume": "Cât de tare se aude muzica în sală.",
+  "editor.tip.musicLoop": "Reia piesa când se termină.",
+  "editor.tip.musicChange": "Alege altă piesă.",
+  "editor.tip.musicRemove": "Scoate muzica de pe acest slide."
 }

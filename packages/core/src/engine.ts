@@ -735,6 +735,23 @@ export class Engine {
     if (audio && !(same && s.layers.audio?.url === audio.url && !s.layers.audio.stopAt)) {
       s.layers.audio = newPlayback({ url: audio.url, mediaType: 'audio', name: audio.name, duration: item.media?.duration }, now, item.videoEnd === 'loop', s.layers.audio?.volume ?? 1);
     }
+    // Sound on a designed slide: starts with the slide; stops on its own when its time is over.
+    const sound = current?.design?.audio;
+    const playingNow = s.layers.audio;
+    if (sound) {
+      if (!(playingNow?.url === sound.url && !playingNow.stopAt)) {
+        s.layers.audio = {
+          ...newPlayback({ url: sound.url, mediaType: 'audio', name: sound.name, duration: sound.duration }, now, sound.loop, sound.volume),
+          ...(sound.until !== 'service' ? { scope: { until: sound.until, itemId, slideIndex: index } } : {}),
+        };
+      } else if (sound.until !== 'service') {
+        s.layers.audio = { ...playingNow, scope: { until: sound.until, itemId, slideIndex: index } };
+      }
+    } else if (playingNow?.scope && !playingNow.stopAt && !audio) {
+      const sc = playingNow.scope;
+      const over = sc.itemId !== itemId || (sc.until === 'slide' && sc.slideIndex !== index);
+      if (over) s.layers.audio = { ...playingNow, stopAt: now + AUDIO_FADE_MS };
+    }
     const cd = s.live.content?.countdown;
     if (cd) {
       // A countdown starts when it goes live and keeps running across refreshes.

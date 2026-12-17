@@ -1287,5 +1287,22 @@
   "editor.animStyle.boldTip": "Rapide et percutant, pour les jeunes et les annonces",
   "editor.animStyle.cinematicTip": "Mise au point lente et images qui bougent, comme au cinéma",
   "editor.animStyle.wordsTip": "Les mots apparaissent un à un, comme un clip de paroles",
-  "editor.animStyle.noneTip": "Tout est là d'un coup"
+  "editor.animStyle.noneTip": "Tout est là d'un coup",
+  "editor.music": "Musique",
+  "editor.pickAudio": "Choisir une musique ou un son",
+  "editor.audioHint": "MP3, M4A, WAV, OGG ou FLAC. Joué sur l'écran principal quand cette diapo passe en direct.",
+  "editor.musicPlays": "Joue",
+  "editor.musicUntil.slide": "sur cette diapo seulement",
+  "editor.musicUntil.item": "pendant ces diapos",
+  "editor.musicUntil.service": "jusqu'à l'arrêt",
+  "editor.musicVolume": "Volume",
+  "editor.musicLoop": "Répéter",
+  "editor.musicChange": "Changer",
+  "editor.musicRemove": "Retirer la musique",
+  "editor.tip.music": "Ajouter une musique ou un son qui démarre quand cette diapo passe en direct.",
+  "editor.tip.musicUntil": "Combien de temps la musique continue après cette diapo.",
+  "editor.tip.musicVolume": "Le volume de la musique dans la salle.",
+  "editor.tip.musicLoop": "Relancer le morceau à la fin.",
+  "editor.tip.musicChange": "Choisir un autre morceau.",
+  "editor.tip.musicRemove": "Retirer la musique de cette diapo."
 }

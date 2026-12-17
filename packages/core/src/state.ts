@@ -70,6 +70,8 @@ export interface Playback {
   volume: number;
   /** Music only: fading out, gone at this host time. */
   stopAt?: number;
+  /** Music started by a designed slide: when it stops by itself. */
+  scope?: { until: 'slide' | 'item'; itemId: string; slideIndex: number };
 }
 
 /** Where a playback is now, in seconds (host time `now`). */

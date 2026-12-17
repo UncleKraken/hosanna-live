@@ -163,6 +163,40 @@ export interface SlideDesign {
   background?: DesignBackground;
   /** How this slide comes in; absent = the look's transition. */
   transition?: Transition;
+  /** Music or a sound that starts with this slide. */
+  audio?: SlideAudio;
+}
+
+/** How long a slide's sound plays. */
+export const AUDIO_UNTIL = ['slide', 'item', 'service'] as const;
+export type AudioUntil = (typeof AUDIO_UNTIL)[number];
+
+export interface SlideAudio {
+  url: string;
+  name?: string;
+  /** Seconds, when known. */
+  duration?: number;
+  /** 0.05 to 1. */
+  volume: number;
+  /** Start again at the end. */
+  loop: boolean;
+  /** "slide": stops when the slide changes; "item": plays to the end of these slides; "service": until stopped. */
+  until: AudioUntil;
+}
+
+export function sanitizeSlideAudio(input: unknown): SlideAudio | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const a = input as Record<string, unknown>;
+  const url = typeof a.url === 'string' && MEDIA_URL_RE.test(a.url) ? a.url : null;
+  if (!url) return undefined;
+  return {
+    url,
+    ...(typeof a.name === 'string' && a.name ? { name: a.name.slice(0, 200) } : {}),
+    ...(typeof a.duration === 'number' && Number.isFinite(a.duration) && a.duration > 0 ? { duration: a.duration } : {}),
+    volume: typeof a.volume === 'number' && Number.isFinite(a.volume) ? Math.min(1, Math.max(0.05, a.volume)) : 1,
+    loop: a.loop === true,
+    until: (AUDIO_UNTIL as readonly string[]).includes(a.until as string) ? (a.until as AudioUntil) : 'item',
+  };
 }
 
 export const MEDIA_URL_RE = /^\/media\/[A-Za-z0-9._-]+$/;
@@ -378,8 +412,9 @@ export function sanitizeDesign(input: unknown, opts: { allowContent?: boolean } 
   }
   const background = sanitizeDesignBackground(d.background);
   const transition = sanitizeTransition(d.transition);
-  if (elements.length === 0 && !background && !transition) return undefined;
-  return { elements, ...(background ? { background } : {}), ...(transition ? { transition } : {}) };
+  const audio = sanitizeSlideAudio(d.audio);
+  if (elements.length === 0 && !background && !transition && !audio) return undefined;
+  return { elements, ...(background ? { background } : {}), ...(transition ? { transition } : {}), ...(audio ? { audio } : {}) };
 }
 
 /** Plain text of a design, top to bottom, for remotes, the stage view and search. */

@@ -22,11 +22,13 @@
     type ElementAnimation,
     type Presentation,
     type PresentationSlide,
+    type SlideAudio,
     type SlideDesign,
     type SlideElement,
     type Transition,
     type TransitionKind,
     TRANSITIONS,
+    AUDIO_UNTIL,
   } from '@hosanna/core';
   import { app, api } from '../../store.svelte';
   import DesignThumb from '../../shared/DesignThumb.svelte';
@@ -65,7 +67,7 @@
   let selectedId = $state<string | null>(null);
   let tab = $state<PanelTab>('style');
   let status = $state<'saved' | 'saving' | 'unsaved' | 'error'>('saved');
-  let picker = $state<null | { kind: 'image' | 'video' | 'any'; purpose: 'add' | 'replace' | 'background' }>(null);
+  let picker = $state<null | { kind: 'image' | 'video' | 'audio' | 'any'; purpose: 'add' | 'replace' | 'background' | 'sound' }>(null);
   let canvasRef = $state<ReturnType<typeof EditorCanvas> | null>(null);
   let title = $state('');
   let dropping = $state(false);
@@ -378,12 +380,33 @@
     addElement(m.mediaType === 'image' ? newElement('image', { url: m.url, x, y, w: ew, h: eh }) : newElement('video', { url: m.url, x, y, w: ew, h: eh }));
   }
 
-  async function onPicked(m: { url: string; mediaType: 'image' | 'video' }) {
+  function setAudio(a: SlideAudio | undefined) {
+    edit(() => setDesign({ ...curDesign, audio: a }));
+  }
+
+  function patchAudio(p: Partial<SlideAudio>) {
+    if (curDesign.audio) setAudio({ ...curDesign.audio, ...p });
+  }
+
+  /** Short "3:25" length for a track. */
+  function clock(sec?: number): string {
+    if (!sec || !Number.isFinite(sec)) return '';
+    const s = Math.round(sec);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  async function onPicked(m: { url: string; mediaType: 'image' | 'video' | 'audio'; name?: string; duration?: number }) {
     const p = picker;
     picker = null;
     if (!p) return;
-    if (p.purpose === 'add') return addMedia(m);
-    if (p.purpose === 'background') return edit(() => setDesign({ ...curDesign, background: { kind: 'media', url: m.url, mediaType: m.mediaType } }));
+    if (m.mediaType === 'audio') {
+      const old = curDesign.audio;
+      return setAudio({ url: m.url, name: m.name, duration: m.duration, volume: old?.volume ?? 0.8, loop: old?.loop ?? false, until: old?.until ?? 'item' });
+    }
+    if (p.purpose === 'sound') return;
+    const media = { url: m.url, mediaType: m.mediaType };
+    if (p.purpose === 'add') return addMedia(media);
+    if (p.purpose === 'background') return edit(() => setDesign({ ...curDesign, background: { kind: 'media', ...media } }));
     if (p.purpose === 'replace' && selected && (selected.kind === 'image' || selected.kind === 'video')) {
       if (m.mediaType !== selected.kind) return;
       const { w, h } = await mediaSize(m.url, m.mediaType);
@@ -594,6 +617,7 @@
             <button class="thumb" onclick={() => selectSlide(i)} aria-label="{app.t('editor.slide')} {i + 1}" aria-current={i === index ? 'true' : undefined}>
               <DesignThumb design={s.design} image={s.image} imageCover={!!s.textOnImage} {background} />
               <span class="num">{i + 1}</span>
+              {#if s.design?.audio}<span class="snd" aria-label={app.t('editor.music')}>♪</span>{/if}
             </button>
             {#if i === index}
               <div class="slide-tools">
@@ -616,6 +640,7 @@
         <button onclick={() => (picker = { kind: 'video', purpose: 'add' })} use:hint={h('video')}><span class="ic">▶</span>{app.t('editor.video')}</button>
         <button onclick={addShape} use:hint={h('shape')}><span class="ic">◆</span>{app.t('editor.shape')}</button>
         {#if mode === 'presentation'}
+          <button onclick={() => (picker = { kind: 'audio', purpose: 'sound' })} use:hint={h('music')}><span class="ic">♪</span>{app.t('editor.music')}</button>
           <button onclick={() => { selectedId = null; tab = 'bg'; }} use:hint={h('background')}><span class="ic">▤</span>{app.t('editor.background')}</button>
         {/if}
       </div>
@@ -634,6 +659,29 @@
             </label>
           {/if}
           <button class="tr all" onclick={transitionToAll} use:hint={h('trAll')}>{app.t('editor.trAll')}</button>
+        </div>
+      {/if}
+      {#if mode === 'presentation' && curDesign.audio}
+        {@const a = curDesign.audio}
+        <div class="sound" role="group" aria-label={app.t('editor.music')}>
+          <span class="snote" aria-hidden="true">♪</span>
+          <span class="sname" title={a.name ?? a.url}>{a.name ?? app.t('editor.music')}{#if a.duration}<small> · {clock(a.duration)}</small>{/if}</span>
+          <label class="suntil" use:hint={h('musicUntil')}>
+            <span>{app.t('editor.musicPlays')}</span>
+            <select value={a.until} onchange={(e) => patchAudio({ until: (e.target as HTMLSelectElement).value as SlideAudio['until'] })}>
+              {#each AUDIO_UNTIL as u (u)}<option value={u}>{app.t(`editor.musicUntil.${u}`)}</option>{/each}
+            </select>
+          </label>
+          <label class="svol" use:hint={h('musicVolume')}>
+            <span aria-hidden="true">🔊</span>
+            <input type="range" min="0.05" max="1" step="0.05" value={a.volume} aria-label={app.t('editor.musicVolume')} onchange={(e) => patchAudio({ volume: Number((e.target as HTMLInputElement).value) })} />
+          </label>
+          <label class="sloop" use:hint={h('musicLoop')}>
+            <input type="checkbox" checked={a.loop} onchange={(e) => patchAudio({ loop: (e.target as HTMLInputElement).checked })} />
+            {app.t('editor.musicLoop')}
+          </label>
+          <button onclick={() => (picker = { kind: 'audio', purpose: 'sound' })} use:hint={h('musicChange')}>{app.t('editor.musicChange')}</button>
+          <button class="sdel" onclick={() => setAudio(undefined)} aria-label={app.t('editor.musicRemove')} use:hint={h('musicRemove')}>✕</button>
         </div>
       {/if}
       {#if welcome}
@@ -733,6 +781,14 @@
   .insert { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .insert button { min-width: 92px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; padding: 4px 10px; }
   .ic { font-size: 20px; line-height: 1; font-weight: 700; }
+  .sound { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 13px; }
+  .snote { color: var(--accent); font-size: 18px; }
+  .sname { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .sname small { font-weight: 400; color: var(--muted); }
+  .suntil, .svol, .sloop { display: flex; align-items: center; gap: 6px; }
+  .svol input { width: 100px; }
+  .sound button { min-height: 32px; padding: 2px 10px; }
+  .snd { position: absolute; right: 4px; top: 4px; background: rgba(0, 0, 0, 0.65); color: #fff; border-radius: 6px; font-size: 11px; padding: 1px 5px; }
   .trbar { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .trlabel { font-size: 12.5px; color: var(--muted); margin-right: 4px; }
   .tr { min-height: 34px; padding: 0 10px; font-size: 13px; }

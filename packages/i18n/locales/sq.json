@@ -1287,5 +1287,22 @@
   "editor.animStyle.boldTip": "I shpejtë dhe energjik, për të rinjtë dhe njoftime",
   "editor.animStyle.cinematicTip": "Qartësim i ngadaltë dhe foto që lëvizin butë, si film",
   "editor.animStyle.wordsTip": "Fjalët shfaqen një nga një, si video me tekst",
-  "editor.animStyle.noneTip": "Gjithçka shfaqet menjëherë"
+  "editor.animStyle.noneTip": "Gjithçka shfaqet menjëherë",
+  "editor.music": "Muzikë",
+  "editor.pickAudio": "Zgjidh muzikë ose një tingull",
+  "editor.audioHint": "MP3, M4A, WAV, OGG ose FLAC. Luhet në ekranin kryesor kur kjo faqe del live.",
+  "editor.musicPlays": "Luhet",
+  "editor.musicUntil.slide": "vetëm në këtë faqe",
+  "editor.musicUntil.item": "gjatë këtyre faqeve",
+  "editor.musicUntil.service": "derisa të ndalet",
+  "editor.musicVolume": "Volumi",
+  "editor.musicLoop": "Përsërit",
+  "editor.musicChange": "Ndrysho",
+  "editor.musicRemove": "Hiq muzikën",
+  "editor.tip.music": "Shto muzikë ose një tingull që nis kur kjo faqe del live.",
+  "editor.tip.musicUntil": "Sa gjatë vazhdon muzika pas kësaj faqeje.",
+  "editor.tip.musicVolume": "Sa fort luhet muzika në sallë.",
+  "editor.tip.musicLoop": "Rinis këngën kur mbaron.",
+  "editor.tip.musicChange": "Zgjidh një këngë tjetër.",
+  "editor.tip.musicRemove": "Hiq muzikën nga kjo faqe."
 }

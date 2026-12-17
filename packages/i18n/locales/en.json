@@ -1287,5 +1287,22 @@
   "editor.animStyle.boldTip": "Quick and punchy, for youth nights and announcements",
   "editor.animStyle.cinematicTip": "Slow focus pulls and gently moving pictures, like a film",
   "editor.animStyle.wordsTip": "Words appear one by one, like a lyric video",
-  "editor.animStyle.noneTip": "Everything is there at once"
+  "editor.animStyle.noneTip": "Everything is there at once",
+  "editor.music": "Music",
+  "editor.pickAudio": "Choose music or a sound",
+  "editor.audioHint": "MP3, M4A, WAV, OGG or FLAC. It plays on the main screen when this slide goes live.",
+  "editor.musicPlays": "Plays",
+  "editor.musicUntil.slide": "on this slide only",
+  "editor.musicUntil.item": "through these slides",
+  "editor.musicUntil.service": "until stopped",
+  "editor.musicVolume": "Volume",
+  "editor.musicLoop": "Repeat",
+  "editor.musicChange": "Change",
+  "editor.musicRemove": "Remove music",
+  "editor.tip.music": "Add music or a sound that starts when this slide goes live.",
+  "editor.tip.musicUntil": "How long the music keeps playing after this slide.",
+  "editor.tip.musicVolume": "How loud the music plays in the room.",
+  "editor.tip.musicLoop": "Start the track again when it ends.",
+  "editor.tip.musicChange": "Pick a different track.",
+  "editor.tip.musicRemove": "Take the music off this slide."
 }

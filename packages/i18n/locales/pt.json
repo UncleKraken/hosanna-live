@@ -1287,5 +1287,22 @@
   "editor.animStyle.boldTip": "Rápido e forte, para jovens e avisos",
   "editor.animStyle.cinematicTip": "Foco lento e imagens que se movem, como no cinema",
   "editor.animStyle.wordsTip": "As palavras aparecem uma a uma, como um lyric video",
-  "editor.animStyle.noneTip": "Tudo aparece de uma vez"
+  "editor.animStyle.noneTip": "Tudo aparece de uma vez",
+  "editor.music": "Música",
+  "editor.pickAudio": "Escolha música ou um som",
+  "editor.audioHint": "MP3, M4A, WAV, OGG ou FLAC. Toca no ecrã principal quando este slide entra ao vivo.",
+  "editor.musicPlays": "Toca",
+  "editor.musicUntil.slide": "só neste slide",
+  "editor.musicUntil.item": "durante estes slides",
+  "editor.musicUntil.service": "até ser parada",
+  "editor.musicVolume": "Volume",
+  "editor.musicLoop": "Repetir",
+  "editor.musicChange": "Mudar",
+  "editor.musicRemove": "Remover música",
+  "editor.tip.music": "Adicione música ou um som que começa quando este slide entra ao vivo.",
+  "editor.tip.musicUntil": "Quanto tempo a música continua depois deste slide.",
+  "editor.tip.musicVolume": "O volume da música na sala.",
+  "editor.tip.musicLoop": "Recomeça a faixa quando termina.",
+  "editor.tip.musicChange": "Escolha outra faixa.",
+  "editor.tip.musicRemove": "Retire a música deste slide."
 }

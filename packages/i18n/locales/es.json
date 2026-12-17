@@ -1287,5 +1287,22 @@
   "editor.animStyle.boldTip": "Rápido y enérgico, para jóvenes y anuncios",
   "editor.animStyle.cinematicTip": "Enfoque lento e imágenes que se mueven, como en el cine",
   "editor.animStyle.wordsTip": "Las palabras aparecen una a una, como un vídeo con letra",
-  "editor.animStyle.noneTip": "Todo aparece a la vez"
+  "editor.animStyle.noneTip": "Todo aparece a la vez",
+  "editor.music": "Música",
+  "editor.pickAudio": "Elige música o un sonido",
+  "editor.audioHint": "MP3, M4A, WAV, OGG o FLAC. Suena en la pantalla principal cuando esta diapositiva sale en vivo.",
+  "editor.musicPlays": "Suena",
+  "editor.musicUntil.slide": "solo en esta diapositiva",
+  "editor.musicUntil.item": "durante estas diapositivas",
+  "editor.musicUntil.service": "hasta detenerla",
+  "editor.musicVolume": "Volumen",
+  "editor.musicLoop": "Repetir",
+  "editor.musicChange": "Cambiar",
+  "editor.musicRemove": "Quitar música",
+  "editor.tip.music": "Añade música o un sonido que empieza cuando esta diapositiva sale en vivo.",
+  "editor.tip.musicUntil": "Cuánto sigue sonando la música después de esta diapositiva.",
+  "editor.tip.musicVolume": "Qué tan fuerte suena la música en la sala.",
+  "editor.tip.musicLoop": "Vuelve a empezar la pista cuando termina.",
+  "editor.tip.musicChange": "Elige otra pista.",
+  "editor.tip.musicRemove": "Quita la música de esta diapositiva."
 }

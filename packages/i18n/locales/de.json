@@ -1287,5 +1287,22 @@
   "editor.animStyle.boldTip": "Schnell und kräftig, für Jugendabende und Ansagen",
   "editor.animStyle.cinematicTip": "Langsames Scharfstellen und sanft bewegte Bilder, wie im Film",
   "editor.animStyle.wordsTip": "Worte erscheinen einzeln, wie ein Lyric-Video",
-  "editor.animStyle.noneTip": "Alles ist sofort da"
+  "editor.animStyle.noneTip": "Alles ist sofort da",
+  "editor.music": "Musik",
+  "editor.pickAudio": "Musik oder Ton wählen",
+  "editor.audioHint": "MP3, M4A, WAV, OGG oder FLAC. Läuft auf dem Hauptbildschirm, sobald diese Folie live geht.",
+  "editor.musicPlays": "Läuft",
+  "editor.musicUntil.slide": "nur auf dieser Folie",
+  "editor.musicUntil.item": "durch diese Folien",
+  "editor.musicUntil.service": "bis gestoppt",
+  "editor.musicVolume": "Lautstärke",
+  "editor.musicLoop": "Wiederholen",
+  "editor.musicChange": "Ändern",
+  "editor.musicRemove": "Musik entfernen",
+  "editor.tip.music": "Musik oder Ton hinzufügen, der startet, wenn diese Folie live geht.",
+  "editor.tip.musicUntil": "Wie lange die Musik nach dieser Folie weiterläuft.",
+  "editor.tip.musicVolume": "Wie laut die Musik im Raum spielt.",
+  "editor.tip.musicLoop": "Den Titel am Ende neu starten.",
+  "editor.tip.musicChange": "Einen anderen Titel wählen.",
+  "editor.tip.musicRemove": "Musik von dieser Folie entfernen."
 }
