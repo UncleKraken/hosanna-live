@@ -1188,5 +1188,13 @@
   "practice.hint": "Mode répétition : déroulez le culte avec le groupe et les téléphones pendant que l'écran de l'église et le direct restent noirs et muets.",
   "practice.banner": "Le mode répétition est activé. L'écran de l'église et le direct restent noirs ; les écrans du groupe et les téléphones fonctionnent normalement.",
   "practice.end": "Terminer la répétition",
-  "practice.flag": "Répétition : écran de l'église noir"
+  "practice.flag": "Répétition : écran de l'église noir",
+  "logo.title": "Logo de l'église",
+  "logo.help": "S'affiche quand vous appuyez sur Logo (L) dans Live, par exemple avant le culte ou entre deux parties.",
+  "logo.picture": "Choisir une image…",
+  "logo.removePicture": "Retirer l'image",
+  "logo.name": "Nom de l'église (facultatif)",
+  "logo.uploading": "Envoi…",
+  "logo.failed": "Impossible d'ajouter l'image. Essayez un fichier PNG ou JPG.",
+  "logo.preview": "Afficher maintenant"
 }

@@ -1188,5 +1188,13 @@
   "practice.hint": "Modaliteti i provës: drejto shërbesën me grupin dhe telefonat, ndërsa ekrani i kishës dhe transmetimi mbeten të errët dhe pa zë.",
   "practice.banner": "Modaliteti i provës është aktiv. Ekrani i kishës dhe transmetimi mbeten të errët; ekranet e grupit dhe telefonat punojnë si zakonisht.",
   "practice.end": "Mbyll provën",
-  "practice.flag": "Provë: ekrani i kishës i errët"
+  "practice.flag": "Provë: ekrani i kishës i errët",
+  "logo.title": "Logoja e kishës",
+  "logo.help": "Shfaqet kur shtyp Logo (L) te Live, për shembull para shërbesës ose mes pjesëve.",
+  "logo.picture": "Zgjidh një foto…",
+  "logo.removePicture": "Hiq foton",
+  "logo.name": "Emri i kishës (opsional)",
+  "logo.uploading": "Po ngarkohet…",
+  "logo.failed": "Kjo foto nuk u shtua dot. Provo një skedar PNG ose JPG.",
+  "logo.preview": "Shfaqe tani"
 }

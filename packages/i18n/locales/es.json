@@ -1188,5 +1188,13 @@
   "practice.hint": "Modo ensayo: dirige el culto con la banda y los teléfonos mientras la pantalla de la iglesia y la transmisión quedan oscuras y en silencio.",
   "practice.banner": "El modo ensayo está activo. La pantalla de la iglesia y la transmisión quedan oscuras; las pantallas de la banda y los teléfonos funcionan como siempre.",
   "practice.end": "Terminar ensayo",
-  "practice.flag": "Ensayo: pantalla de la iglesia oscura"
+  "practice.flag": "Ensayo: pantalla de la iglesia oscura",
+  "logo.title": "Logo de la iglesia",
+  "logo.help": "Se muestra al pulsar Logo (L) en Live, por ejemplo antes del culto o entre partes.",
+  "logo.picture": "Elegir una imagen…",
+  "logo.removePicture": "Quitar imagen",
+  "logo.name": "Nombre de la iglesia (opcional)",
+  "logo.uploading": "Subiendo…",
+  "logo.failed": "No se pudo añadir la imagen. Prueba con un archivo PNG o JPG.",
+  "logo.preview": "Mostrar ahora"
 }

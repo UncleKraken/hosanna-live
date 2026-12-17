@@ -1188,5 +1188,13 @@
   "practice.hint": "Practice mode: run the service with the band and phones while the church screen and livestream stay dark and silent.",
   "practice.banner": "Practice mode is on. The church screen and livestream stay dark; band screens and phones work as usual.",
   "practice.end": "End practice",
-  "practice.flag": "Practice: church screen dark"
+  "practice.flag": "Practice: church screen dark",
+  "logo.title": "Church logo",
+  "logo.help": "Shown when you press Logo (L) in Live, for example before the service or between parts.",
+  "logo.picture": "Choose a picture…",
+  "logo.removePicture": "Remove picture",
+  "logo.name": "Church name (optional)",
+  "logo.uploading": "Uploading…",
+  "logo.failed": "That picture could not be added. Try a PNG or JPG file.",
+  "logo.preview": "Show it now"
 }

@@ -88,6 +88,9 @@ const STYLE = `
 .hl-message.on{transform:none}
 .hl-logo{display:flex;align-items:center;justify-content:center;background:#000;opacity:0;font-size:120px;font-weight:300;letter-spacing:.04em;color:#f2c14e}
 .hl-logo.on{opacity:1}
+.hl-logo{flex-direction:column;gap:40px}
+.hl-logo-img{max-width:60%;max-height:60%;object-fit:contain}
+.hl-logo-text{text-align:center;max-width:90%}
 .hl-black{background:#000;opacity:0;pointer-events:none}
 .hl-black.on{opacity:1}
 /* livestream: words over the camera picture */
@@ -270,6 +273,7 @@ export class Renderer {
       c.classList.toggle('upper', st?.uppercase ?? look.uppercase);
       c.classList.toggle('pos-bottom', look.position === 'bottom' && this.opts.profile !== 'stage' && !st);
       this.drawDecorations();
+      this.drawLogo(look.logo);
       this.lastKey = '';
     }
     // Background: cross-fades, so a new video never pops in. The stream page may use a key colour instead.
@@ -434,6 +438,24 @@ export class Renderer {
    * Small drift is left alone (seeking stutters); more than a third of a
    * second is corrected. Runs on every update and a few times a second.
    */
+  /** The Logo layer: the church's picture and/or name, or the app name when none is set. */
+  private drawLogo(logo: Look['logo']) {
+    const parts: HTMLElement[] = [];
+    if (logo?.url) {
+      const img = document.createElement('img');
+      img.src = logo.url;
+      img.alt = '';
+      img.className = 'hl-logo-img';
+      parts.push(img);
+    }
+    if (logo?.text || !logo?.url) {
+      const t = el('div', 'hl-logo-text');
+      t.textContent = logo?.text || 'Hosanna Live';
+      parts.push(t);
+    }
+    this.logo.replaceChildren(...parts);
+  }
+
   /** Practice mode keeps this screen dark: the church screen and the livestream. */
   private get practiceDark(): boolean {
     return !!this.lastState?.practice && (this.opts.profile === 'audience' || this.isStream);

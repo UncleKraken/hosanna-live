@@ -1188,5 +1188,13 @@
   "practice.hint": "Probemodus: Gottesdienst mit Band und Handys durchspielen, während Leinwand und Livestream dunkel und stumm bleiben.",
   "practice.banner": "Der Probemodus ist an. Leinwand und Livestream bleiben dunkel; Bühnenbildschirme und Handys funktionieren wie gewohnt.",
   "practice.end": "Probe beenden",
-  "practice.flag": "Probe: Leinwand dunkel"
+  "practice.flag": "Probe: Leinwand dunkel",
+  "logo.title": "Gemeindelogo",
+  "logo.help": "Erscheint, wenn du in Live auf Logo (L) drückst, z. B. vor dem Gottesdienst oder zwischen Teilen.",
+  "logo.picture": "Bild auswählen…",
+  "logo.removePicture": "Bild entfernen",
+  "logo.name": "Name der Gemeinde (optional)",
+  "logo.uploading": "Wird hochgeladen…",
+  "logo.failed": "Das Bild konnte nicht hinzugefügt werden. Versuche eine PNG- oder JPG-Datei.",
+  "logo.preview": "Jetzt zeigen"
 }

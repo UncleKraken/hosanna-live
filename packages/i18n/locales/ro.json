@@ -1188,5 +1188,13 @@
   "practice.hint": "Mod repetiție: derulează serviciul cu trupa și telefoanele, iar ecranul bisericii și transmisiunea rămân întunecate și fără sunet.",
   "practice.banner": "Modul repetiție este pornit. Ecranul bisericii și transmisiunea rămân întunecate; ecranele trupei și telefoanele merg ca de obicei.",
   "practice.end": "Încheie repetiția",
-  "practice.flag": "Repetiție: ecranul bisericii întunecat"
+  "practice.flag": "Repetiție: ecranul bisericii întunecat",
+  "logo.title": "Logo-ul bisericii",
+  "logo.help": "Apare când apeși Logo (L) în Live, de exemplu înainte de serviciu sau între părți.",
+  "logo.picture": "Alege o imagine…",
+  "logo.removePicture": "Elimină imaginea",
+  "logo.name": "Numele bisericii (opțional)",
+  "logo.uploading": "Se încarcă…",
+  "logo.failed": "Imaginea nu a putut fi adăugată. Încearcă un fișier PNG sau JPG.",
+  "logo.preview": "Arată acum"
 }

@@ -256,3 +256,15 @@ describe('Practice mode', () => {
     expect(engine.dispatch({ type: 'practice.set', on: true }, 'viewer').ok).toBe(false);
   });
 });
+
+describe('Church logo', () => {
+  it('keeps a media picture and a name, drops anything else', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'look.set', look: { logo: { url: '/media/logo.png', text: '  Kisha Ungjillore  ' } } });
+    expect(engine.state.look.logo).toEqual({ url: '/media/logo.png', text: 'Kisha Ungjillore' });
+    engine.dispatch({ type: 'look.set', look: { font: 'serif' } as never });
+    expect(engine.state.look.logo?.url).toBe('/media/logo.png');
+    engine.dispatch({ type: 'look.set', look: { logo: { url: 'https://evil.example/x.png' } } });
+    expect(engine.state.look.logo).toBeUndefined();
+  });
+});

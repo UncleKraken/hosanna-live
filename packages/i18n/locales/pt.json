@@ -1188,5 +1188,13 @@
   "practice.hint": "Modo ensaio: conduza o culto com a banda e os celulares enquanto a tela da igreja e a transmissão ficam escuras e sem som.",
   "practice.banner": "O modo ensaio está ligado. A tela da igreja e a transmissão ficam escuras; as telas da banda e os celulares funcionam normalmente.",
   "practice.end": "Encerrar ensaio",
-  "practice.flag": "Ensaio: tela da igreja escura"
+  "practice.flag": "Ensaio: tela da igreja escura",
+  "logo.title": "Logo da igreja",
+  "logo.help": "Aparece quando você aperta Logo (L) no Live, por exemplo antes do culto ou entre as partes.",
+  "logo.picture": "Escolher uma imagem…",
+  "logo.removePicture": "Remover imagem",
+  "logo.name": "Nome da igreja (opcional)",
+  "logo.uploading": "Enviando…",
+  "logo.failed": "Não foi possível adicionar a imagem. Tente um arquivo PNG ou JPG.",
+  "logo.preview": "Mostrar agora"
 }
