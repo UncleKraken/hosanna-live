@@ -359,7 +359,7 @@
     .nav button { min-height: 60px; font-size: 18px; }
     .clocks { gap: 10px; }
     .big { font-size: 17px; }
-    .box .lab { display: none; }
+    .box .lab { font-size: 10px; letter-spacing: 0.02em; }
     .titles { min-width: 100%; order: -1; }
   }
 </style>

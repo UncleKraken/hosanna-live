@@ -213,11 +213,18 @@ export class HostServer {
         if (song) this.usage.record({ at: Date.now(), songId: song.id, title: song.title, ...(song.ccliNumber ? { ccli: song.ccliNumber } : {}) });
       }
       if (patch.changes.live) this.lastLiveItem = state.live.itemId;
+      // Reopen the same service after a restart or a crash (this computer only).
+      if ('plan' in patch.changes && (state.plan?.id ?? null) !== this.library.getSetting<string | null>('lastPlan', null)) {
+        this.library.setSetting('lastPlan', state.plan?.id ?? null);
+      }
       if (patch.changes.stage) {
         const { layout, timer } = state.stage;
         this.library.setSetting('stage', { layout, timerSec: timer.durationSec, timerLabel: timer.label });
       }
     });
+
+    const lastPlan = this.library.getSetting<string | null>('lastPlan', null);
+    if (lastPlan && this.library.getPlan(lastPlan)) this.engine.dispatch({ type: 'plan.load', planId: lastPlan }, 'admin');
 
     this.parts = {
       library: this.library,

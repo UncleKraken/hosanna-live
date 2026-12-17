@@ -215,7 +215,7 @@
   .side-col :global(.slide-view) { border-radius: 6px; border-width: 2px; }
   .next-wrap { width: 62%; }
   .end { aspect-ratio: 16 / 9; width: 62%; border: 1px dashed var(--line-2); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
-  .end.first { flex-direction: column; gap: 2px; background: transparent; font-size: 14px; font-weight: 600; color: var(--text); min-height: 0; padding: 8px; text-align: center; white-space: normal; }
+  .end.first { width: 100%; aspect-ratio: auto; min-height: 64px; flex-direction: column; gap: 2px; background: transparent; font-size: 14px; font-weight: 600; color: var(--text); min-height: 0; padding: 8px; text-align: center; white-space: normal; }
   .end.first small { color: var(--muted); font-weight: 500; font-size: 12px; }
   .start { margin: 10px 0 4px; min-height: 52px; padding: 0 22px; font-size: 16px; font-weight: 600; gap: 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav { display: grid; grid-template-columns: 1fr 1.8fr; gap: 8px; margin-top: 2px; }
