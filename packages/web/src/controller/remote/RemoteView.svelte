@@ -75,6 +75,9 @@
   const shift = $derived(transpose - capo);
   const chordLines = (c: { chords?: string[]; lines: Record<string, string[]>; languages: string[] } | null | undefined) =>
     c?.chords ? transposeLines(c.chords, shift) : (c?.lines[c.languages[0] ?? ''] ?? []);
+  /** Screen-language lines to show under chords written over another language (or the second language when both are on). */
+  const underLines = (c: { chords?: string[]; chordsLanguage?: string; lines: Record<string, string[]>; languages: string[] } | null | undefined) =>
+    !c?.chords ? [] : c.chordsLanguage ? (c.lines[c.languages[0] ?? ''] ?? []) : c.languages[1] ? (c.lines[c.languages[1]] ?? []) : [];
   const lyricLines = (c: { lines: Record<string, string[]>; languages: string[] } | null | undefined) =>
     c ? c.languages.flatMap((l, i) => (i === 0 ? (c.lines[l] ?? []) : [])) : [];
   const secondLines = (c: { lines: Record<string, string[]>; languages: string[] } | null | undefined) =>
@@ -201,7 +204,7 @@
         {#if layers?.black}<div class="flag">{app.t('remote.blackOn')}</div>{/if}
         {#if live?.content}
           <div class="lab part-lab">{partLabel}</div>
-          <ChordSheet lines={chordLines(live.content)} chords={showChords && !!live.content.chords} />
+          <ChordSheet lines={chordLines(live.content)} chords={showChords && !!live.content.chords} under={underLines(live.content)} />
           {#if !live.content.chords && live.itemType === 'song'}<p class="muted small-note">{app.t('remote.noChords')}</p>{/if}
         {:else}
           <p class="muted empty">{app.t('remote.waiting')}</p>
@@ -215,7 +218,7 @@
         <div class="lab">{app.t('live.nextUp')}{nextLabel ? ` · ${nextLabel}` : ''}</div>
         <div class="next-sheet">
           {#if live?.next}
-            <ChordSheet lines={chordLines(live.next)} chords={showChords && !!live.next.chords} size="small" />
+            <ChordSheet lines={chordLines(live.next)} chords={showChords && !!live.next.chords} size="small" under={underLines(live.next)} />
           {:else}
             <p class="muted">{app.t('live.endOfPlan')}</p>
           {/if}
@@ -356,7 +359,7 @@
     .nav button { min-height: 60px; font-size: 18px; }
     .clocks { gap: 10px; }
     .big { font-size: 17px; }
-    .box .lab { display: none; }
+    .box .lab { font-size: 10px; letter-spacing: 0.02em; }
     .titles { min-width: 100%; order: -1; }
   }
 </style>

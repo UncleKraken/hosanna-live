@@ -5,7 +5,7 @@
 import type { PlanItemType } from './model.js';
 import type { SlideContent } from './slides.js';
 import { sanitizeMotion, type MotionBackground } from './loops.js';
-import { FONT_KEYS, TRANSITIONS, sanitizeDesign, type FontKey, type SlideDesign, type TransitionKind } from './design.js';
+import { FONT_KEYS, MEDIA_URL_RE, TRANSITIONS, sanitizeDesign, type FontKey, type SlideDesign, type TransitionKind } from './design.js';
 
 export interface PlanItemSummary {
   id: string;
@@ -124,6 +124,8 @@ export interface Look {
    * Bible and text slide. Absent = the classic centred layout above.
    */
   design?: SlideDesign;
+  /** What the Logo button shows: the church's picture (from the media library) and/or name. */
+  logo?: { url?: string; text?: string };
   /** Shape of the church screen or projector; absent = 16:9. */
   screen?: ScreenShape;
 }
@@ -158,6 +160,13 @@ export function sanitizeLook(input: unknown, base: Look = defaultLook()): Look {
   else if (i.screen === null || i.screen === '16:9') delete out.screen;
   if (typeof i.transition === 'string' && (TRANSITIONS as readonly string[]).includes(i.transition)) out.transition = i.transition as TransitionKind;
   if (typeof i.transitionMs === 'number' && Number.isFinite(i.transitionMs)) out.transitionMs = Math.round(Math.min(2000, Math.max(0, i.transitionMs)));
+  if ('logo' in i) {
+    const l = i.logo && typeof i.logo === 'object' ? (i.logo as Record<string, unknown>) : null;
+    const url = l && typeof l.url === 'string' && MEDIA_URL_RE.test(l.url) ? l.url : undefined;
+    const text = l && typeof l.text === 'string' ? l.text.trim().slice(0, 60) : '';
+    if (url || text) out.logo = { ...(url ? { url } : {}), ...(text ? { text } : {}) };
+    else delete out.logo;
+  }
   if ('design' in i) {
     const design = i.design === null ? undefined : sanitizeDesign(i.design, { allowContent: true });
     if (design) out.design = design;
@@ -400,6 +409,11 @@ export interface LiveState {
   stream: StreamLook;
   /** Stage screens: messages to the team, the shared timer, layout. */
   stage: StageState;
+  /**
+   * Practice mode: the band and operators run the service as usual, but the
+   * church screen and the livestream stay dark and silent.
+   */
+  practice: boolean;
   outputs: OutputInfo[];
   /** Phones, tablets and computers connected as controllers. */
   devices: number;
@@ -418,6 +432,7 @@ export function initialState(): LiveState {
     look: defaultLook(),
     stream: defaultStreamLook(),
     stage: initialStage(),
+    practice: false,
     outputs: [],
     devices: 0,
     hostTime: Date.now(),

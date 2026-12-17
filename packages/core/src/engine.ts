@@ -93,7 +93,7 @@ export class Engine {
   /** Items shown without being in the plan (quick Bible lookup, song search). */
   private adhoc = new Map<string, PlanItem>();
   private slideCache = new Map<string, Slide[]>();
-  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices' | 'stream' | 'stage'>> = [];
+  private history: Array<Omit<LiveState, 'rev' | 'hostTime' | 'outputs' | 'devices' | 'stream' | 'stage' | 'practice'>> = [];
   readonly log: ShowLogEntry[] = [];
   /** Host clock (replaceable in tests). */
   private now: () => number = () => Date.now();
@@ -123,6 +123,12 @@ export class Engine {
     if (st?.layout && (STAGE_LAYOUTS as readonly string[]).includes(st.layout)) this.s.stage.layout = st.layout as StageLayout;
     if (typeof st?.timerSec === 'number' && st.timerSec >= 0 && st.timerSec <= 24 * 3600) this.s.stage.timer.durationSec = Math.round(st.timerSec);
     if (typeof st?.timerLabel === 'string') this.s.stage.timer.label = st.timerLabel.slice(0, 40);
+  }
+
+  /** The library item (song, presentation) behind a plan or ad-hoc item, if any. */
+  itemRef(itemId: string | null): { type: PlanItem['type']; refId?: string } | undefined {
+    const item = itemId ? this.findItem(itemId) : undefined;
+    return item ? { type: item.type, ...(item.refId ? { refId: item.refId } : {}) } : undefined;
   }
 
   get state(): LiveState {
@@ -263,7 +269,8 @@ export class Engine {
         this.plan = plan;
         this.slideCache.clear();
         s.plan = summarizePlan(plan);
-        s.preview = { itemId: plan.items[0]?.id ?? null, slideIndex: 0 };
+        // Section headings are never shown, so the first press of Next starts the first real item.
+        s.preview = { itemId: plan.items.find((i) => i.type !== 'header')?.id ?? null, slideIndex: 0 };
         return true;
       }
       case 'plan.unload':
@@ -292,9 +299,12 @@ export class Engine {
       case 'slide.next':
       case 'slide.prev': {
         if (!s.live.itemId) {
-          if (cmd.type === 'slide.next' && s.preview.itemId) {
+          if (cmd.type === 'slide.next' && s.preview.itemId && this.findItem(s.preview.itemId)?.type !== 'header') {
             this.resolveLive(s, s.preview.itemId, s.preview.slideIndex);
             this.advancePreview(s);
+          } else if (cmd.type === 'slide.next' && this.plan) {
+            // Nothing on screen yet: Next (or a clicker) starts the service at its first item.
+            return this.apply(s, { type: 'item.next' });
           }
           return true;
         }
@@ -410,6 +420,9 @@ export class Engine {
         return true;
       case 'output.black':
         s.layers.black = cmd.on ?? !s.layers.black;
+        return true;
+      case 'practice.set':
+        s.practice = cmd.on ?? !s.practice;
         return true;
       case 'output.logo':
         s.layers.logo = cmd.on ?? !s.layers.logo;
@@ -780,7 +793,7 @@ export class Engine {
   private pushHistory(state: LiveState): void {
     // Stream settings are set-up, not show content, and the stage timer and messages must never
     // be reset by undoing a slide: undo never changes them.
-    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, stream: _st, stage: _sg, ...rest } = state;
+    const { rev: _rev, hostTime: _t, outputs: _o, devices: _d, stream: _st, stage: _sg, practice: _pr, ...rest } = state;
     this.history.push(structuredClone(rest));
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }
@@ -856,7 +869,7 @@ function newPlayback(media: MediaRef, now: number, loop: boolean, volume: number
 }
 
 function toContent(slide: Slide): SlideContent {
-  const { lines, languages, labelKey, labelNumber, footer, chords, countdown, image, notes, design, video, audio } = slide;
+  const { lines, languages, labelKey, labelNumber, footer, chords, chordsLanguage, countdown, image, notes, design, video, audio } = slide;
   return {
     lines,
     languages,
@@ -864,6 +877,7 @@ function toContent(slide: Slide): SlideContent {
     labelNumber,
     footer,
     ...(chords ? { chords } : {}),
+    ...(chordsLanguage ? { chordsLanguage } : {}),
     ...(countdown ? { countdown: { ...countdown } } : {}),
     ...(image ? { image: { ...image } } : {}),
     ...(notes ? { notes } : {}),

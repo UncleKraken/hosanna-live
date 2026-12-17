@@ -225,3 +225,46 @@ describe('Engine', () => {
     expect(engine.state.stage.endsAt).toBeNull();
   });
 });
+
+describe('Starting a service', () => {
+  it('the first Next starts the first item, never a section heading', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'plan.load', planId: 'plan1' });
+    expect(engine.state.preview.itemId).toBe('i1');
+    engine.dispatch({ type: 'slide.next' });
+    expect(engine.state.live.itemId).toBe('i1');
+    expect(engine.state.live.slideIndex).toBe(0);
+    expect(engine.state.preview.itemId).toBe('i2');
+  });
+});
+
+describe('Practice mode', () => {
+  it('turns on and off, and undo never turns it off', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'plan.load', planId: 'plan1' });
+    engine.dispatch({ type: 'practice.set', on: true });
+    expect(engine.state.practice).toBe(true);
+    engine.dispatch({ type: 'item.go', itemId: 'i1' });
+    engine.dispatch({ type: 'history.undo' });
+    expect(engine.state.practice).toBe(true);
+    expect(engine.state.live.itemId).toBeNull();
+    engine.dispatch({ type: 'practice.set' });
+    expect(engine.state.practice).toBe(false);
+  });
+  it('only operators can switch it', () => {
+    const { engine } = setup();
+    expect(engine.dispatch({ type: 'practice.set', on: true }, 'viewer').ok).toBe(false);
+  });
+});
+
+describe('Church logo', () => {
+  it('keeps a media picture and a name, drops anything else', () => {
+    const { engine } = setup();
+    engine.dispatch({ type: 'look.set', look: { logo: { url: '/media/logo.png', text: '  Kisha Ungjillore  ' } } });
+    expect(engine.state.look.logo).toEqual({ url: '/media/logo.png', text: 'Kisha Ungjillore' });
+    engine.dispatch({ type: 'look.set', look: { font: 'serif' } as never });
+    expect(engine.state.look.logo?.url).toBe('/media/logo.png');
+    engine.dispatch({ type: 'look.set', look: { logo: { url: 'https://evil.example/x.png' } } });
+    expect(engine.state.look.logo).toBeUndefined();
+  });
+});

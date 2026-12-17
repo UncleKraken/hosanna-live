@@ -64,6 +64,7 @@ import { BibleImportError, readBibleUpload } from './bibleImport.js';
 import { importDownloadedSong, registerOnlineRoutes, type OnlineSongs } from './online.js';
 import { installBundledSongbooks } from './songbooks.js';
 import { syncSiteSongbook } from './siteSongbook.js';
+import { UsageLog } from './usage.js';
 import { ArtworkStore, ARTWORK_FILE_RE, ARTWORK_TYPES } from './artwork.js';
 
 export interface HostOptions {
@@ -151,6 +152,9 @@ export class HostServer {
   private _port = 0;
   readonly mediaDir: string;
   readonly media: MediaStore;
+  /** Which songs went on screen and when (Settings › Song usage, CCLI reports). */
+  readonly usage: UsageLog;
+  private lastLiveItem: string | null = null;
   readonly artwork: ArtworkStore;
   private artworkTimer?: ReturnType<typeof setTimeout>;
   private stopped = false;
@@ -186,6 +190,7 @@ export class HostServer {
     this.mediaDir = join(opts.dataDir, 'media');
     mkdirSync(this.mediaDir, { recursive: true });
     this.media = new MediaStore(this.mediaDir);
+    this.usage = new UsageLog(opts.dataDir);
     this.artwork = new ArtworkStore(join(opts.dataDir, 'artwork'), opts.fetch ?? fetch);
     this.engine = new Engine(
       {
@@ -207,11 +212,24 @@ export class HostServer {
         this.library.setSetting('look', { look: state.look, background: state.layers.background });
         if (patch.changes.look) this.sync?.nudge();
       }
+      if (patch.changes.live && state.live.itemId && state.live.itemId !== this.lastLiveItem && !state.practice) {
+        const ref = this.engine.itemRef(state.live.itemId);
+        const song = ref?.type === 'song' && ref.refId ? this.library.getSong(ref.refId) : undefined;
+        if (song) this.usage.record({ at: Date.now(), songId: song.id, title: song.title, ...(song.ccliNumber ? { ccli: song.ccliNumber } : {}) });
+      }
+      if (patch.changes.live) this.lastLiveItem = state.live.itemId;
+      // Reopen the same service after a restart or a crash (this computer only).
+      if ('plan' in patch.changes && (state.plan?.id ?? null) !== this.library.getSetting<string | null>('lastPlan', null)) {
+        this.library.setSetting('lastPlan', state.plan?.id ?? null);
+      }
       if (patch.changes.stage) {
         const { layout, timer } = state.stage;
         this.library.setSetting('stage', { layout, timerSec: timer.durationSec, timerLabel: timer.label });
       }
     });
+
+    const lastPlan = this.library.getSetting<string | null>('lastPlan', null);
+    if (lastPlan && this.library.getPlan(lastPlan)) this.engine.dispatch({ type: 'plan.load', planId: lastPlan }, 'admin');
 
     this.parts = {
       library: this.library,
@@ -611,6 +629,14 @@ export class HostServer {
     });
 
     // ---- plans -----------------------------------------------------------
+    // ---- song usage (CCLI report) ------------------------------------------
+    app.get<{ Querystring: { from?: string; to?: string } }>('/api/usage', async (req, reply) => {
+      if (!this.require(req, reply, ['admin', 'editor', 'operator'])) return;
+      const to = Number(req.query.to) || Date.now();
+      const from = Number(req.query.from) || to - 90 * 86_400_000;
+      return this.usage.report(from, to);
+    });
+
     app.get('/api/plans', async (req, reply) => {
       if (!this.require(req, reply, READ_ROLES)) return;
       return this.library.listPlans();
