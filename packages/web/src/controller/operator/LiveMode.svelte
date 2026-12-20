@@ -31,6 +31,14 @@
     return idx >= 0 ? (items[idx + 1] ?? null) : null;
   });
   const empty = $derived(!plan || plan.items.filter((i) => i.type !== 'header').length === 0);
+  /** Nothing on screen yet: the item the first Next (or clicker press) will start. */
+  const firstUp = $derived.by(() => {
+    if (live?.itemId || !plan) return null;
+    const id = app.live?.preview.itemId;
+    const items = plan.items.filter((i) => i.type !== 'header');
+    return items.find((i) => i.id === id) ?? items[0] ?? null;
+  });
+  const firstTitle = $derived(firstUp ? firstUp.title || app.t(`item.${firstUp.type}`) : '');
 
   /** Which of the live song's languages are on screen: one of them, or both. */
   const songLangs = $derived((live?.itemLanguages ?? []).slice(0, 2));
@@ -95,8 +103,16 @@
     {:else}
       <div class="nothing">
         <div class="big-icon"><Icon name="play" size={26} /></div>
-        <h2>{app.t('live.pickItemTitle')}</h2>
-        <p>{app.t('live.pickItem')}</p>
+        {#if firstUp}
+          <h2>{app.t('live.readyTitle')}</h2>
+          <button class="primary start" onclick={() => app.next()} use:hint={{ text: app.t('live.startHint'), key: '→ / Space' }}>
+            <Icon name="play" />{app.t('live.startWith', { title: firstTitle })}
+          </button>
+          <p>{app.t('live.startHint')}</p>
+        {:else}
+          <h2>{app.t('live.pickItemTitle')}</h2>
+          <p>{app.t('live.pickItem')}</p>
+        {/if}
       </div>
     {/if}
     {#if groups.length > 1}
@@ -116,6 +132,7 @@
       <span class="live-badge">{app.t('live.liveBadge')}</span>
       <span class="eyebrow">{app.t('live.programTitle')}</span>
       <span class="grow"></span>
+      {#if app.live?.practice}<span class="flag practice" use:hint={app.t('practice.banner')}>{app.t('practice.toggle')}</span>{/if}
       {#if layers?.black}<span class="flag">{app.t('live.black')}</span>{/if}
       {#if layers?.logo}<span class="flag neutral">{app.t('live.logo')}</span>{/if}
       {#if layers && !layers.contentVisible}<span class="flag neutral">{app.t('live.textHidden')}</span>{/if}
@@ -138,6 +155,8 @@
     <div class="cap"><span class="eyebrow">{app.t('live.nextUp')}{nextLabel ? ` · ${nextLabel}` : ''}</span></div>
     {#if live?.next}
       <div class="next-wrap"><SlideView content={live.next} kind="next" label={app.t('live.nextUp')} /></div>
+    {:else if firstUp}
+      <button class="end first" onclick={() => app.next()} use:hint={{ text: app.t('live.startHint'), key: '→' }}><small>{app.t('live.startsWith')}</small>{firstTitle}</button>
     {:else}
       <div class="end">{app.t('live.endOfPlan')}</div>
     {/if}
@@ -145,7 +164,7 @@
     <div class="nav">
       <button onclick={() => app.prev()} use:hint={{ text: app.t('live.prevHint'), key: '←' }}><Icon name="left" />{app.t('live.prev')}</button>
       <button class="primary" onclick={() => app.next()} use:hint={{ text: nextItem ? app.t('live.nextItemHint', { title: nextItem.title || app.t(`item.${nextItem.type}`) }) : app.t('live.nextHint'), key: '→ / Space' }}>
-        {#if nextItem}<span class="next-item"><small>{app.t('live.nextItem')}</small>{nextItem.title || app.t(`item.${nextItem.type}`)}</span>{:else}{app.t('live.nextSlide')}{/if}<Icon name="right" /></button>
+        {#if firstUp}{app.t('live.startService')}{:else if nextItem}<span class="next-item"><small>{app.t('live.nextItem')}</small>{nextItem.title || app.t(`item.${nextItem.type}`)}</span>{:else}{app.t('live.nextSlide')}{/if}<Icon name="right" /></button>
     </div>
     <div class="layers">
       <button class:on={layers && !layers.contentVisible} aria-pressed={!!layers && !layers.contentVisible} onclick={toggleText}
@@ -190,11 +209,15 @@
   .pos { font-size: 12px; }
   .grow { flex: 1; min-width: 0; }
   .flag { background: var(--live); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 700; }
+  .flag.practice { background: #f5b83d; color: #1b1400; }
   .flag.neutral { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
   .flag.link { min-height: 0; height: auto; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; padding: 1px 6px; border-radius: 4px; }
   .side-col :global(.slide-view) { border-radius: 6px; border-width: 2px; }
   .next-wrap { width: 62%; }
   .end { aspect-ratio: 16 / 9; width: 62%; border: 1px dashed var(--line-2); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+  .end.first { width: 100%; aspect-ratio: auto; min-height: 64px; flex-direction: column; gap: 2px; background: transparent; font-size: 14px; font-weight: 600; color: var(--text); min-height: 0; padding: 8px; text-align: center; white-space: normal; }
+  .end.first small { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .start { margin: 10px 0 4px; min-height: 52px; padding: 0 22px; font-size: 16px; font-weight: 600; gap: 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav { display: grid; grid-template-columns: 1fr 1.8fr; gap: 8px; margin-top: 2px; }
   .nav button { min-height: 52px; font-size: 14px; font-weight: 600; }
   .nav .primary { font-size: 15px; min-width: 0; }

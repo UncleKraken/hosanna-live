@@ -37,7 +37,10 @@
     if (app.live?.plan && items.length === 0) return true;
     busy = true;
     try {
-      const plan = await api<Plan>('/api/plans', { method: 'POST', body: JSON.stringify({ name }) });
+      // A service started here is today's: date it, so the planner lists it under its day.
+      const d = new Date();
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const plan = await api<Plan>('/api/plans', { method: 'POST', body: JSON.stringify({ name, date }) });
       if (items.length) {
         plan.items = items.map((i) => ({ ...i, id: newId() }) as PlanItem);
         if (startTime) plan.startTime = startTime;
