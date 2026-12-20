@@ -6,3 +6,4 @@ export { BackupManager, writeBackup, restoreBackup, readManifest, type BackupSet
 export { FolderSync, cloudFolderSuggestions, type SyncSettings, type SyncStatus } from './sync.js';
 export type { HostDialogs } from './backupRoutes.js';
 export { OnlineSongs, DEFAULT_ONLINE_SETTINGS, SONG_SITES, type OnlineSettings } from './online.js';
+export { installBundledSongbooks, readSongbook, songbookSongId, type SongbookManifest } from './songbooks.js';

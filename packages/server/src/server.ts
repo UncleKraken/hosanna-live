@@ -62,6 +62,8 @@ import { registerImportRoutes } from './importer.js';
 import { EXT_TYPES, FILE_RE, MEDIA_TYPES, MediaStore, TooLargeError, parseRange } from './media.js';
 import { BibleImportError, readBibleUpload } from './bibleImport.js';
 import { importDownloadedSong, registerOnlineRoutes, type OnlineSongs } from './online.js';
+import { installBundledSongbooks } from './songbooks.js';
+import { syncSiteSongbook } from './siteSongbook.js';
 
 export interface HostOptions {
   dataDir: string;
@@ -72,7 +74,7 @@ export interface HostOptions {
   host?: string;
   /** Allow output and stage pages without pairing (read-only). Default true. */
   publicOutputs?: boolean;
-  /** Folder with bundled Bibles (resources/bibles), installed on first start. */
+  /** Folder with bundled Bibles and songbooks (resources/bibles, resources/songbooks), installed on first start. */
   resourcesDir?: string;
   /** Seed demo content into an empty library. Default true. */
   seed?: boolean;
@@ -81,6 +83,11 @@ export interface HostOptions {
   appVersion?: string;
   /** Run automatic backups and folder sync on timers. Default true (tests turn it off). */
   timers?: boolean;
+  /**
+   * Keep the Adhurojmë së Bashku songbook in the library from the song site
+   * (siteSongbook.ts). The desktop app and CLI turn it on; tests leave it off.
+   */
+  siteSongbook?: boolean;
   /** Network access for online song search (tests pass a fake). */
   fetch?: typeof fetch;
 }
@@ -155,12 +162,14 @@ export class HostServer {
   songBrowser: ((url: string) => void) | null = null;
   /** Online song search (Adhurojmë së Bashku, Open Worship Songs, LRCLIB). */
   online!: OnlineSongs;
+  private songbookTimer?: ReturnType<typeof setInterval>;
 
   constructor(private opts: HostOptions) {
     this.library = new Library(opts.dataDir);
     this.bibles = new BibleStore(join(opts.dataDir, 'bibles'));
     if (opts.resourcesDir) installBundledBibles(this.bibles, join(opts.resourcesDir, 'bibles'));
     if (opts.seed !== false) seedLibrary(this.library);
+    if (opts.resourcesDir) installBundledSongbooks(this.library, join(opts.resourcesDir, 'songbooks'));
     this.auth = new Auth(this.library);
     this.presentations = new PresentationStore(join(opts.dataDir, 'presentations'));
 
@@ -280,11 +289,31 @@ export class HostServer {
       this.backups.start();
       this.sync.start();
     }
+    // The Adhurojmë së Bashku songbook comes from the church's song site:
+    // fill the library as soon as we are online, then keep it current.
+    if (this.opts.siteSongbook) {
+      void this.syncSongbook();
+      this.songbookTimer = setInterval(() => void this.syncSongbook(), 6 * 3600 * 1000);
+    }
+  }
+
+  /** Add new and changed songs from the song site's catalog (see siteSongbook.ts). */
+  async syncSongbook(): Promise<void> {
+    const saved = this.library.getSetting<{ asb?: { enabled?: boolean } }>('online', {});
+    if (saved.asb?.enabled === false) return;
+    try {
+      const entries = await this.online.catalog('asb');
+      const r = syncSiteSongbook(this.library, entries);
+      if (r.added.length || r.updated.length) this.libraryChanged('songs');
+    } catch {
+      // Offline: try again on the next start or timer.
+    }
   }
 
   async stop(): Promise<void> {
     clearInterval(this.heartbeat);
     clearInterval(this.ticker);
+    clearInterval(this.songbookTimer);
     this.backups.stop();
     this.sync.stop();
     // Last sync on the way out, so home has today's changes (best effort).

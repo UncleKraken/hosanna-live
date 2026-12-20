@@ -1,0 +1,15 @@
+{title: 7. Chord Song}
+{key: G}
+{artist: Test Writer}
+{start_of_verse: Verse 1}
+[G]Line one of the [C]verse
+Line [D]two of the verse
+{end_of_verse}
+{start_of_chorus}
+[C]Line one of the [G]chorus
+Line [D]two of the chorus
+{end_of_chorus}
+{start_of_verse: Verse 2}
+Line three of the verse
+Line four of the verse
+{end_of_verse}
