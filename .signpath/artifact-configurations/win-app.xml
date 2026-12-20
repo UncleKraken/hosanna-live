@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "win-app" (Hosanna Live, Windows, step 1 of 2).
+  Signs the program itself inside the unpacked app folder, before the installer
+  is built around it. Paste this into SignPath: Project > Artifact configurations
+  > Add, slug "win-app". Electron's own DLLs are upstream files and stay as they are.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="Hosanna Live.exe" product-name="Hosanna Live">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

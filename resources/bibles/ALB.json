@@ -1,0 +1,11 @@
+{
+  "id": "ALB",
+  "name": "Bibla e Shenjtë",
+  "abbreviation": "ALB",
+  "language": "sq",
+  "license": "public-domain",
+  "versification": "KJV",
+  "file": "ALB.csv.gz",
+  "format": "csv-book-order",
+  "source": "scrollmapper/bible_databases (formats/csv/Alb.csv, from the CrossWire SWORD module \"Alb\" and the Unbound Bible), marked public domain by CrossWire, the Unbound Bible and BibleGateway (ALB), 31,102 verses"
+}

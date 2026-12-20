@@ -1,0 +1,11 @@
+{
+  "id": "KJV",
+  "name": "King James Version",
+  "abbreviation": "KJV",
+  "language": "en",
+  "license": "public-domain",
+  "versification": "KJV",
+  "file": "KJV.csv.gz",
+  "format": "csv-book-order",
+  "source": "scrollmapper/bible_databases (formats/csv/KJV.csv), public domain text, 31,102 verses"
+}

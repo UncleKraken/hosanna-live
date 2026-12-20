@@ -1,0 +1,11 @@
+{
+  "name": "@hosanna/i18n",
+  "version": "0.2.0",
+  "description": "Hosanna Live UI translations (ICU message format). Add a language by adding locales/<code>.json.",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "exports": { ".": { "types": "./dist/src/index.d.ts", "default": "./dist/src/index.js" } },
+  "scripts": { "build": "tsc -b" },
+  "dependencies": { "intl-messageformat": "^10.7.0" }
+}
