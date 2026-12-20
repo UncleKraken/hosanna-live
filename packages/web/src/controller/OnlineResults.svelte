@@ -20,6 +20,7 @@
     firstLine?: string;
     key?: string;
     hasChords: boolean;
+    artwork?: string;
     inLibrary?: { id: string; title: string };
   };
   type Status = 'ok' | 'offline' | 'off' | 'loading';
@@ -151,6 +152,7 @@
     <ul class="list">
       {#each hits as h (key(h))}
         <li class="card song">
+          {#if h.artwork}<img class="art" src={h.artwork} alt="" loading="lazy" />{/if}
           <div class="grow">
             <div class="title">{h.title}{#if h.key}<span class="muted key">{h.key}</span>{/if}</div>
             <div class="muted first">{h.artist ?? h.firstLine ?? ''}</div>
@@ -196,6 +198,7 @@
   .head { display: flex; align-items: baseline; gap: 10px; padding: 0 2px; }
   .list { list-style: none; padding: 0; margin: 0; }
   .song { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; padding: 10px 12px; }
+  .art { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
   .title { font-weight: 600; }
   .key { font-weight: 500; font-size: 13px; margin-left: 8px; }
   .first { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

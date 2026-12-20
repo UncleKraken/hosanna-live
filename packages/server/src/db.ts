@@ -58,6 +58,8 @@ export interface SongSummary {
   songbooks: Song['songbooks'];
   languages: string[];
   firstLine?: string;
+  /** Picture address (the host swaps in its own copy before sending). */
+  artwork?: string;
 }
 
 export interface DeviceRow {
@@ -347,5 +349,6 @@ function summarize(song: Song): SongSummary {
     songbooks: song.songbooks,
     languages: song.languages,
     firstLine: line ? stripChords(line) : undefined,
+    ...(song.artwork ? { artwork: song.artwork } : {}),
   };
 }

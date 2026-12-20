@@ -90,6 +90,19 @@ describe('Adhurojmë së Bashku', () => {
     expect(parts).toEqual(['verse1:Rreshti i parë', 'chorus:Refreni ynë', 'verse2:Rreshti i dytë', 'bridge:Ura e parë', 'bridge2:Ura e dytë']);
   });
 
+  it('reads slash chords typed loosely and reuses a translation for a repeated line', () => {
+    const text = [
+      '[V1]', 'C/A        Am/F#m', 'Këndoj haleluja', '(I raise a hallelujah)',
+      'D /F#     ( C D )', 'Zemra ime', '(My heart',
+      '[CH]', 'Esus4/E7', 'Këndoj haleluja', 'Fjala jote', '(Your word)',
+    ].join('\n');
+    const [e] = asbEntries([{ id: 1, title: 'Kënga', lyrics_guitar: text }]);
+    const { song } = entryToSong(e!);
+    expect(song.sections[0]!.lines.sq).toEqual(['[C/A]Këndoj hale[Am/F#m]luja', '[D/F#]Zemra ime[C][D]']);
+    expect(song.sections[0]!.lines.en).toEqual(['I raise a hallelujah', 'My heart']);
+    expect(song.sections[1]!.lines.en).toEqual(['I raise a hallelujah', 'Your word']);
+  });
+
   it('drops the brackets the site puts around English titles', () => {
     const [e] = asbEntries([{ ...ASB_ROW, original: '( He is Jehovah )' }]);
     expect(entryToSong(e!).song.alternateTitles).toContain('He is Jehovah');

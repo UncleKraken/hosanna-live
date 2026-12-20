@@ -348,6 +348,8 @@ export interface LiveState {
     itemId: string | null;
     itemTitle: string | null;
     itemType: PlanItemType | null;
+    /** Languages the live song has, primary first, so the operator can pick which to show. */
+    itemLanguages?: string[];
     slideIndex: number;
     slides: SlideSummary[];
     /** Fully resolved content of the current slide: renderers draw only this. */
