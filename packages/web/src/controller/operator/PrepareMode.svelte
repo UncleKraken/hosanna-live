@@ -122,6 +122,18 @@
     }
   }
 
+  // Slides asked for from anywhere (the Slides rail panel, Live mode, the start screen).
+  $effect(() => {
+    const req = app.designRequest;
+    if (!req) return;
+    app.designRequest = null;
+    if (req.kind === 'new') void newSlides();
+    else {
+      const it = plan?.items.find((i) => i.type === 'presentation' && i.refId === req.presentationId);
+      designing = { mode: 'presentation', presentationId: req.presentationId, itemId: it?.id };
+    }
+  });
+
   /** Change one setting of the selected service item (loop timing, what a video does at its end). */
   async function setItem(change: Partial<Pick<PlanItem, 'loopSec' | 'videoEnd'>>) {
     const pid = plan?.id;
@@ -156,7 +168,7 @@
 {:else}
 <div class="prepare">
   <aside class="col left">
-    <div class="side-box"><SidePanel editable {selectedId} onselect={select} onedit={(id) => (editingSong = id)} onnewslides={newSlides} ondesign={(id) => (designing = { mode: 'presentation', presentationId: id })} /></div>
+    <div class="side-box"><SidePanel editable {selectedId} onselect={select} onedit={(id) => (editingSong = id)} onnewslides={newSlides} ondesign={(id) => app.openDesigner({ kind: 'edit', presentationId: id })} /></div>
   </aside>
 
   <main class="col center">

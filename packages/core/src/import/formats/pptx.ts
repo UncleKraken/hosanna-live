@@ -6,6 +6,8 @@
  */
 import { newId, nowIso } from '../../ids.js';
 import type { Presentation, PresentationSlide } from '../../model.js';
+import type { SlideDesign } from '../../design.js';
+import { readSlideLayout, type Rel } from './pptxLayout.js';
 import { buildSong } from '../build.js';
 import { fold } from '../../text/fold.js';
 import { parseLabel, type LyricsImportResult } from '../lyrics.js';
@@ -22,6 +24,10 @@ export interface DeckSlide {
   /** Share of the slide the picture covers (0..1); 1 for backgrounds. */
   imageCover: number;
   hasTitlePlaceholder: boolean;
+  /** The slide as editable parts, placed as in PowerPoint. */
+  design?: SlideDesign;
+  /** Zip paths of the pictures, videos and music the design uses. */
+  files?: string[];
 }
 
 export interface Deck {
@@ -79,14 +85,18 @@ export async function readPptx(entries: ZipEntry[]): Promise<Deck> {
     cache.set(path, v);
     return v;
   };
-  const rels = async (path: string): Promise<Array<{ id: string; type: string; target: string }>> => {
+  const rels = async (path: string): Promise<Rel[]> => {
     const r = await xml(relsPath(path));
     if (!r) return [];
-    return elements(r, 'Relationship').map((x) => ({
-      id: attr(x, 'Id') ?? '',
-      type: (attr(x, 'Type') ?? '').split('/').pop() ?? '',
-      target: attr(x, 'TargetMode') === 'External' ? '' : resolvePath(path, attr(x, 'Target') ?? ''),
-    }));
+    return elements(r, 'Relationship').map((x) => {
+      const external = attr(x, 'TargetMode') === 'External';
+      return {
+        id: attr(x, 'Id') ?? '',
+        type: (attr(x, 'Type') ?? '').split('/').pop() ?? '',
+        target: external ? '' : resolvePath(path, attr(x, 'Target') ?? ''),
+        ...(external ? { external } : {}),
+      };
+    });
   };
 
   const pres = await xml('ppt/presentation.xml');
@@ -169,7 +179,13 @@ export async function readPptx(entries: ZipEntry[]): Promise<Deck> {
         .flatMap((s) => descendants(s, 'txBody').flatMap(paragraphs));
       notes = parts.join('\n').trim() || undefined;
     }
-    slides.push({ title, lines: title ? [title, ...body] : body, notes, image, imageCover, hasTitlePlaceholder });
+    let layout: Awaited<ReturnType<typeof readSlideLayout>>;
+    try {
+      layout = await readSlideLayout({ xml, rels, cx, cy }, path);
+    } catch {
+      layout = undefined;
+    }
+    slides.push({ title, lines: title ? [title, ...body] : body, notes, image, imageCover, hasTitlePlaceholder, ...(layout ? { design: layout.design, files: layout.files } : {}) });
   }
   return { slides, aspect: Math.round((cx / cy) * 100) / 100 };
 }
@@ -205,9 +221,21 @@ export function deckToSong(deck: Deck, fileTitle: string): LyricsImportResult {
   return buildSong({ title, fallbackTitle: fileTitle, parts });
 }
 
-export function deckToPresentation(deck: Deck, title: string, fileName: string, source = 'pptx'): { presentation: Presentation; media: ImportedMedia[]; images: string[] } {
+/**
+ * The deck as a presentation. Editable (the default): every slide keeps its
+ * text boxes, pictures, videos and shapes as parts of the slide studio. Not
+ * editable: the text and the main picture only (used before drawing an exact
+ * copy).
+ */
+export function deckToPresentation(deck: Deck, title: string, fileName: string, source = 'pptx', editable = true): { presentation: Presentation; media: ImportedMedia[]; images: string[] } {
   const images = new Set<string>();
   const slides: PresentationSlide[] = deck.slides.map((s) => {
+    // Editable when the design kept the slide's words (it always should; this guards odd files).
+    const kept = s.design && (s.lines.length === 0 || s.design.elements.some((e) => e.kind === 'text'));
+    if (editable && s.design && kept && (s.design.elements.length || s.design.background)) {
+      for (const f of s.files ?? []) images.add(f);
+      return { id: newId(), lines: [], design: s.design, ...(s.notes ? { notes: s.notes } : {}) };
+    }
     const slide: PresentationSlide = { id: newId(), lines: s.lines };
     if (s.notes) slide.notes = s.notes;
     if (s.image && (s.imageCover >= 0.35 || !s.lines.length)) {

@@ -22,9 +22,13 @@
     type ElementAnimation,
     type Presentation,
     type PresentationSlide,
+    type SlideAudio,
     type SlideDesign,
     type SlideElement,
     type Transition,
+    type TransitionKind,
+    TRANSITIONS,
+    AUDIO_UNTIL,
   } from '@hosanna/core';
   import { app, api } from '../../store.svelte';
   import DesignThumb from '../../shared/DesignThumb.svelte';
@@ -32,6 +36,7 @@
   import ElementPanel, { type PanelTab } from './ElementPanel.svelte';
   import MediaPicker from './MediaPicker.svelte';
   import { hint } from '../../shared/hint';
+  import { applyAnimStyle, applyAnimStyleToAll } from '../../../lib/effects';
 
   const h = (key: string, keys?: string) => ({ text: app.t(`editor.tip.${key}`), keys });
 
@@ -62,10 +67,13 @@
   let selectedId = $state<string | null>(null);
   let tab = $state<PanelTab>('style');
   let status = $state<'saved' | 'saving' | 'unsaved' | 'error'>('saved');
-  let picker = $state<null | { kind: 'image' | 'video' | 'any'; purpose: 'add' | 'replace' | 'background' }>(null);
+  let picker = $state<null | { kind: 'image' | 'video' | 'audio' | 'any'; purpose: 'add' | 'replace' | 'background' | 'sound' }>(null);
   let canvasRef = $state<ReturnType<typeof EditorCanvas> | null>(null);
   let title = $state('');
   let dropping = $state(false);
+  /** The transition bar shows the favourites; "More" opens the rest. */
+  const MAIN_TR: readonly string[] = ['cut', 'fade', 'smart', 'push', 'zoom', 'flash'];
+  let moreTr = $state(false);
   // A one-time welcome for people who have never used the editor.
   let welcome = $state(false);
   try {
@@ -164,6 +172,21 @@
     if (s) slides[index] = { ...s, design: d };
   }
 
+  /** How this slide comes in; a new choice plays at once so it can be judged. */
+  function setTransition(kind: TransitionKind, ms?: number) {
+    edit(() => setDesign({ ...curDesign, transition: { kind, ms: ms ?? curDesign.transition?.ms ?? 700 } }));
+    canvasRef?.play();
+  }
+
+  /** Give every slide this slide's way of coming in. */
+  function transitionToAll() {
+    const t = curDesign.transition;
+    edit(() => {
+      slides = slides.map((s) => ({ ...s, design: { ...(s.design ?? { elements: [] }), transition: t ? { ...t } : undefined } }));
+    });
+    app.notify(app.t('editor.trAllDone', { count: slides.length }));
+  }
+
   function patchElement(id: string, patch: Partial<SlideElement>) {
     setDesign({ ...curDesign, elements: curDesign.elements.map((e) => (e.id === id ? ({ ...e, ...patch } as SlideElement) : e)) });
   }
@@ -247,7 +270,8 @@
     edit(() => {
       const copy = structuredClone($state.snapshot(cur)) as PresentationSlide;
       copy.id = newId();
-      if (copy.design) copy.design.elements = copy.design.elements.map((e) => ({ ...e, id: newId() }));
+      // Each copied part remembers its original, so Smart move can glide it between the two slides.
+      if (copy.design) copy.design.elements = copy.design.elements.map((e) => ({ ...e, id: newId(), link: e.link ?? e.id }));
       slides.splice(index + 1, 0, copy);
       index += 1;
     });
@@ -356,12 +380,33 @@
     addElement(m.mediaType === 'image' ? newElement('image', { url: m.url, x, y, w: ew, h: eh }) : newElement('video', { url: m.url, x, y, w: ew, h: eh }));
   }
 
-  async function onPicked(m: { url: string; mediaType: 'image' | 'video' }) {
+  function setAudio(a: SlideAudio | undefined) {
+    edit(() => setDesign({ ...curDesign, audio: a }));
+  }
+
+  function patchAudio(p: Partial<SlideAudio>) {
+    if (curDesign.audio) setAudio({ ...curDesign.audio, ...p });
+  }
+
+  /** Short "3:25" length for a track. */
+  function clock(sec?: number): string {
+    if (!sec || !Number.isFinite(sec)) return '';
+    const s = Math.round(sec);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  async function onPicked(m: { url: string; mediaType: 'image' | 'video' | 'audio'; name?: string; duration?: number }) {
     const p = picker;
     picker = null;
     if (!p) return;
-    if (p.purpose === 'add') return addMedia(m);
-    if (p.purpose === 'background') return edit(() => setDesign({ ...curDesign, background: { kind: 'media', url: m.url, mediaType: m.mediaType } }));
+    if (m.mediaType === 'audio') {
+      const old = curDesign.audio;
+      return setAudio({ url: m.url, name: m.name, duration: m.duration, volume: old?.volume ?? 0.8, loop: old?.loop ?? false, until: old?.until ?? 'item' });
+    }
+    if (p.purpose === 'sound') return;
+    const media = { url: m.url, mediaType: m.mediaType };
+    if (p.purpose === 'add') return addMedia(media);
+    if (p.purpose === 'background') return edit(() => setDesign({ ...curDesign, background: { kind: 'media', ...media } }));
     if (p.purpose === 'replace' && selected && (selected.kind === 'image' || selected.kind === 'video')) {
       if (m.mediaType !== selected.kind) return;
       const { w, h } = await mediaSize(m.url, m.mediaType);
@@ -572,6 +617,7 @@
             <button class="thumb" onclick={() => selectSlide(i)} aria-label="{app.t('editor.slide')} {i + 1}" aria-current={i === index ? 'true' : undefined}>
               <DesignThumb design={s.design} image={s.image} imageCover={!!s.textOnImage} {background} />
               <span class="num">{i + 1}</span>
+              {#if s.design?.audio}<span class="snd" aria-label={app.t('editor.music')}>♪</span>{/if}
             </button>
             {#if i === index}
               <div class="slide-tools">
@@ -594,9 +640,50 @@
         <button onclick={() => (picker = { kind: 'video', purpose: 'add' })} use:hint={h('video')}><span class="ic">▶</span>{app.t('editor.video')}</button>
         <button onclick={addShape} use:hint={h('shape')}><span class="ic">◆</span>{app.t('editor.shape')}</button>
         {#if mode === 'presentation'}
+          <button onclick={() => (picker = { kind: 'audio', purpose: 'sound' })} use:hint={h('music')}><span class="ic">♪</span>{app.t('editor.music')}</button>
           <button onclick={() => { selectedId = null; tab = 'bg'; }} use:hint={h('background')}><span class="ic">▤</span>{app.t('editor.background')}</button>
         {/if}
       </div>
+      {#if mode === 'presentation'}
+        <div class="trbar" role="group" aria-label={app.t('editor.transition')}>
+          <span class="trlabel">{app.t('editor.transition')}</span>
+          <button class="tr" aria-pressed={!curDesign.transition} onclick={() => edit(() => setDesign({ ...curDesign, transition: undefined }))} use:hint={h('asLook')}>{app.t('editor.asLook')}</button>
+          {#each TRANSITIONS.filter((t) => moreTr || MAIN_TR.includes(t) || curDesign.transition?.kind === t) as t (t)}
+            <button class="tr" aria-pressed={curDesign.transition?.kind === t} onclick={() => setTransition(t)} use:hint={app.t(`editor.tip.tr.${t}`)}>{app.t(`editor.tr.${t}`)}</button>
+          {/each}
+          <button class="tr more" onclick={() => (moreTr = !moreTr)} aria-expanded={moreTr}>{moreTr ? app.t('editor.trFewer') : app.t('editor.trMore')}</button>
+          {#if curDesign.transition && curDesign.transition.kind !== 'cut'}
+            <label class="trspeed" use:hint={app.t('look.speed')}>
+              <input type="range" min="200" max="3000" step="100" value={curDesign.transition.ms} onchange={(e) => setTransition(curDesign.transition!.kind, Number((e.target as HTMLInputElement).value))} />
+              <span>{(curDesign.transition.ms / 1000).toFixed(1)} s</span>
+            </label>
+          {/if}
+          <button class="tr all" onclick={transitionToAll} use:hint={h('trAll')}>{app.t('editor.trAll')}</button>
+        </div>
+      {/if}
+      {#if mode === 'presentation' && curDesign.audio}
+        {@const a = curDesign.audio}
+        <div class="sound" role="group" aria-label={app.t('editor.music')}>
+          <span class="snote" aria-hidden="true">♪</span>
+          <span class="sname" title={a.name ?? a.url}>{a.name ?? app.t('editor.music')}{#if a.duration}<small> · {clock(a.duration)}</small>{/if}</span>
+          <label class="suntil" use:hint={h('musicUntil')}>
+            <span>{app.t('editor.musicPlays')}</span>
+            <select value={a.until} onchange={(e) => patchAudio({ until: (e.target as HTMLSelectElement).value as SlideAudio['until'] })}>
+              {#each AUDIO_UNTIL as u (u)}<option value={u}>{app.t(`editor.musicUntil.${u}`)}</option>{/each}
+            </select>
+          </label>
+          <label class="svol" use:hint={h('musicVolume')}>
+            <span aria-hidden="true">🔊</span>
+            <input type="range" min="0.05" max="1" step="0.05" value={a.volume} aria-label={app.t('editor.musicVolume')} onchange={(e) => patchAudio({ volume: Number((e.target as HTMLInputElement).value) })} />
+          </label>
+          <label class="sloop" use:hint={h('musicLoop')}>
+            <input type="checkbox" checked={a.loop} onchange={(e) => patchAudio({ loop: (e.target as HTMLInputElement).checked })} />
+            {app.t('editor.musicLoop')}
+          </label>
+          <button onclick={() => (picker = { kind: 'audio', purpose: 'sound' })} use:hint={h('musicChange')}>{app.t('editor.musicChange')}</button>
+          <button class="sdel" onclick={() => setAudio(undefined)} aria-label={app.t('editor.musicRemove')} use:hint={h('musicRemove')}>✕</button>
+        </div>
+      {/if}
       {#if welcome}
         <div class="welcome" role="note">
           <ol>
@@ -648,7 +735,15 @@
         onbackground={(bg: DesignBackground | undefined) => edit(() => setDesign({ ...curDesign, background: bg }))}
         ontransition={(t: Transition | undefined) => edit(() => setDesign({ ...curDesign, transition: t }))}
         onnotes={(n) => { const s = slides[index]; if (s) { slides[index] = { ...s, notes: n || undefined }; changed(); } }}
-        onpickbackground={() => (picker = { kind: 'any', purpose: 'background' })} />
+        onpickbackground={() => (picker = { kind: 'any', purpose: 'background' })}
+        onanimstyle={(id, all) => {
+          edit(() => {
+            if (all) slides = applyAnimStyleToAll(slides, id);
+            else setDesign(applyAnimStyle(curDesign, id));
+          });
+          if (all) app.notify(app.t('editor.animAllDone', { count: slides.length }));
+          setTimeout(() => canvasRef?.play(), 30);
+        }} />
       </div>
       <div class="foot">
         <button class="play" onclick={() => canvasRef?.play()} use:hint={h('play')}>▶ {app.t('editor.play')}</button>
@@ -686,6 +781,22 @@
   .insert { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .insert button { min-width: 92px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; padding: 4px 10px; }
   .ic { font-size: 20px; line-height: 1; font-weight: 700; }
+  .sound { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 13px; }
+  .snote { color: var(--accent); font-size: 18px; }
+  .sname { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .sname small { font-weight: 400; color: var(--muted); }
+  .suntil, .svol, .sloop { display: flex; align-items: center; gap: 6px; }
+  .svol input { width: 100px; }
+  .sound button { min-height: 32px; padding: 2px 10px; }
+  .snd { position: absolute; right: 4px; top: 4px; background: rgba(0, 0, 0, 0.65); color: #fff; border-radius: 6px; font-size: 11px; padding: 1px 5px; }
+  .trbar { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .trlabel { font-size: 12.5px; color: var(--muted); margin-right: 4px; }
+  .tr { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  .tr[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  .tr.all { margin-left: auto; }
+  .tr.more { border-style: dashed; color: var(--muted); }
+  .trspeed { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin: 0 0 0 6px; }
+  .trspeed input { width: 110px; min-height: 28px; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .stage { width: 100%; max-width: 1180px; margin: 0 auto; border-radius: 12px; }
   .stage.dropping { outline: 3px dashed var(--accent); outline-offset: 4px; }
   .welcome { max-width: 1180px; width: 100%; margin: 0 auto; display: flex; gap: 16px; align-items: center; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 12px; padding: 10px 14px; }

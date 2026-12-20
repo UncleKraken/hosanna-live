@@ -88,16 +88,15 @@ describe('file import', () => {
     const res = await upload([['Sermon.pptx', deck]]);
     const item = res.items[0];
     expect(item.kind).toBe('presentation');
-    const pic = item.presentation.slides[2].image as string;
+    // Editable slides: the picture is a part of the slide's design.
+    const pic = item.presentation.slides[2].design.elements[0].url as string;
     expect(pic).toMatch(/^\/media\/slide-[a-f0-9]{24}\.png$/);
     // Slide pictures are not offered as backgrounds.
     expect((await (await get('/api/media')).json()).some((m: any) => m.url === pic)).toBe(false);
     expect((await fetch(base + pic)).status).toBe(200);
-    if (res.canConvert) {
-      // LibreOffice is installed: the client draws the exact slides first, then saves.
-      expect(item.saved).toBe(false);
-      expect(item.render).toMatch(/\.pptx$/);
-    } else expect(item.saved).toBe(true);
+    // Saved straight away as editable slides; with LibreOffice an exact copy can still be drawn.
+    expect(item.saved).toBe(true);
+    if (res.canConvert) expect(item.render).toMatch(/\.pptx$/);
 
     const put = await fetch(`${base}/api/presentations/${item.presentation.id}`, {
       method: 'PUT',
@@ -119,7 +118,7 @@ describe('file import', () => {
     });
     expect(ws.status).toBe(200);
     expect(server.engine.state.live.content?.notes).toBe('Pray first');
-    expect(server.engine.state.live.slides[2]!.image).toBe(pic);
+    expect((server.engine.state.live.slides[2]!.design!.elements[0] as { url: string }).url).toBe(pic);
   });
 
   it('keeps PDFs for drawing and serves them back', async () => {

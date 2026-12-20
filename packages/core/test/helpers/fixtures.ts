@@ -107,6 +107,14 @@ export interface TestSlide {
   picture?: Uint8Array;
   notes?: string;
   hidden?: boolean;
+  /** Extra shapes, written into the shape tree as they are. */
+  raw?: string;
+  /** Solid background colour, hex without "#". */
+  background?: string;
+  /** A <p:transition> element. */
+  transition?: string;
+  /** A <p:timing> element. */
+  timing?: string;
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -129,6 +137,7 @@ export async function makePptx(slides: TestSlide[]): Promise<Uint8Array> {
     if (s.title) shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody>${para([s.title])}</p:txBody></p:sp>`);
     if (s.body) shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="3" name="Text"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:txBody>${para(s.body)}</p:txBody></p:sp>`);
     shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="4" name="Num"/><p:cNvSpPr/><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr><p:txBody>${para([String(n)])}</p:txBody></p:sp>`);
+    if (s.raw) shapes.push(s.raw);
     const rels: string[] = [];
     if (s.picture) {
       shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="5" name="Picture"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId9"/></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12192000" cy="6858000"/></a:xfrm></p:spPr></p:pic>`);
@@ -139,7 +148,7 @@ export async function makePptx(slides: TestSlide[]): Promise<Uint8Array> {
       rels.push(`<Relationship Id="rId8" Type="${REL}/notesSlide" Target="../notesSlides/notesSlide${n}.xml"/>`);
       files[`ppt/notesSlides/notesSlide${n}.xml`] = `<?xml version="1.0"?><p:notes ${NS}><p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody>${para([s.notes])}</p:txBody></p:sp></p:spTree></p:cSld></p:notes>`;
     }
-    files[`ppt/slides/slide${n}.xml`] = `<?xml version="1.0"?><p:sld ${NS}${s.hidden ? ' show="0"' : ''}><p:cSld><p:spTree>${shapes.join('')}</p:spTree></p:cSld></p:sld>`;
+    files[`ppt/slides/slide${n}.xml`] = `<?xml version="1.0"?><p:sld ${NS}${s.hidden ? ' show="0"' : ''}><p:cSld>${s.background ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${s.background}"/></a:solidFill></p:bgPr></p:bg>` : ''}<p:spTree>${shapes.join('')}</p:spTree></p:cSld>${s.transition ?? ''}${s.timing ?? ''}</p:sld>`;
     files[`ppt/slides/_rels/slide${n}.xml.rels`] = `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`;
   });
   return makeZip(files);

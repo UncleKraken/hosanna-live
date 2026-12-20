@@ -11,7 +11,9 @@
     { id: 'service', icon: 'header' },
     { id: 'songs', icon: 'song' },
     { id: 'bible', icon: 'bible' },
+    { id: 'slides', icon: 'slides' },
     { id: 'text', icon: 'text' },
+    { id: 'backgrounds', icon: 'backgrounds' },
     { id: 'media', icon: 'media' },
     { id: 'timers', icon: 'timer' },
     { id: 'import', icon: 'upload' },
@@ -53,7 +55,7 @@
     overflow-y: auto;
   }
   button {
-    min-height: 58px;
+    min-height: 54px;
     padding: 4px 2px;
     border: 0;
     border-radius: 8px;

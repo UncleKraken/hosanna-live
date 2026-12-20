@@ -12,7 +12,7 @@ describe('designed slides', () => {
         { kind: 'text', id: 't1', x: 10, y: 20, w: 500, h: 100, text: 'Hello', size: 9999, color: 'red', font: 'comic', anim: { in: 'words', durationMs: -5 } },
         { kind: 'image', id: 'i1', url: 'https://evil.example/x.png', x: 0, y: 0, w: 10, h: 10 },
         { kind: 'image', id: 'i2', url: '/media/abc.png', x: 0, y: 0, w: 10, h: 10, anim: { in: 'typewriter' } },
-        { kind: 'shape', id: 's1', shape: 'star', fill: '#FF0000', x: 0, y: 0, w: 10, h: 10 },
+        { kind: 'shape', id: 's1', shape: 'blob', fill: '#FF0000', x: 0, y: 0, w: 10, h: 10 },
         { kind: 'content', id: 'c1' },
         { kind: 'script', id: 'x' },
       ],
@@ -31,9 +31,22 @@ describe('designed slides', () => {
   });
 
   it('drops unknown backgrounds and empty designs', () => {
-    expect(sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'fire' } })).toBeUndefined();
+    expect(sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'volcano' } })).toBeUndefined();
     expect(sanitizeDesign(null)).toBeUndefined();
     expect(sanitizeElement({ kind: 'video', url: '/media/../../etc/passwd' })).toBeNull();
+  });
+
+  it('keeps the app\'s own loops with their colours and speed, within limits', () => {
+    const d = sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'light-rays', colors: ['#000000', '#123456', '#ffffff'], speed: 9 } })!;
+    expect(d.background).toEqual({ kind: 'motion', preset: 'light-rays', colors: ['#000000', '#123456', '#ffffff'], speed: 3 });
+    const bad = sanitizeDesign({ elements: [], background: { kind: 'motion', preset: 'fire', colors: ['red', '#000000', '#000000'] } })!;
+    expect(bad.background).toEqual({ kind: 'motion', preset: 'fire' });
+  });
+
+  it('keeps the link between copied parts for Smart move', () => {
+    const el = sanitizeElement({ ...newElement('text', { text: 'Hi' }), link: 'abc-123' })!;
+    expect(el.link).toBe('abc-123');
+    expect(sanitizeElement({ ...newElement('text', { text: 'Hi' }), link: '<script>' })!.link).toBeUndefined();
   });
 
   it('gives a look design exactly one content box', () => {

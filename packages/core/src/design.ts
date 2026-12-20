@@ -37,11 +37,11 @@ export type AnimLoop = (typeof ANIM_LOOP)[number];
 /** Text-only entrances: they split the text into letters, words or lines. */
 export const TEXT_ONLY_IN: readonly AnimIn[] = ['typewriter', 'words', 'lines'];
 
-export const TRANSITIONS = ['cut', 'fade', 'rise', 'push', 'zoom', 'blur', 'wipe', 'dip'] as const;
+export const TRANSITIONS = ['cut', 'fade', 'smart', 'rise', 'push', 'cover', 'zoom', 'blur', 'flash', 'wipe', 'iris', 'spin', 'dip'] as const;
 export type TransitionKind = (typeof TRANSITIONS)[number];
 
-export const MOTION_PRESETS = ['aurora', 'bokeh', 'rays', 'waves', 'stars', 'glow'] as const;
-export type MotionPreset = (typeof MOTION_PRESETS)[number];
+import { MOTION_PRESETS, sanitizeMotion, type MotionBackground, type MotionPreset } from './loops.js';
+export { MOTION_PRESETS, type MotionPreset };
 
 export interface ElementAnimation {
   in: AnimIn;
@@ -70,6 +70,8 @@ interface ElementBase {
   /** 0 (invisible) to 1. */
   opacity: number;
   anim: ElementAnimation;
+  /** Same part on another slide (set when a slide is duplicated), for Smart move. */
+  link?: string;
 }
 
 export interface TextStyle {
@@ -96,6 +98,12 @@ export interface TextStyle {
   radius: number;
   /** Shrink the text until it fits the box. */
   autoFit: boolean;
+  /** Soft light around the letters; null/absent = none. */
+  glow?: string | null;
+  /** Letters fade from `color` (top) to this colour (bottom); null/absent = plain. */
+  gradientTo?: string | null;
+  /** How solid the box behind the text is, 0.1 to 1; absent = 1. */
+  fillOpacity?: number;
 }
 
 export interface TextElement extends ElementBase, TextStyle {
@@ -128,9 +136,24 @@ export interface VideoElement extends ElementBase {
   sound: boolean;
 }
 
+export const SHAPES = ['rect', 'ellipse', 'triangle', 'line', 'diamond', 'hexagon', 'star', 'arrow', 'chevron', 'parallelogram'] as const;
+export type ShapeKind = (typeof SHAPES)[number];
+
+/** Outline of the shapes drawn with a CSS clip path (the rest use borders and rounding). */
+export const SHAPE_CLIP: Partial<Record<ShapeKind, string>> = {
+  triangle: 'polygon(50% 0, 100% 100%, 0 100%)',
+  diamond: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
+  hexagon: 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)',
+  star: 'polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+  arrow: 'polygon(0 25%, 62% 25%, 62% 0, 100% 50%, 62% 100%, 62% 75%, 0 75%)',
+  chevron: 'polygon(0 0, 75% 0, 100% 50%, 75% 100%, 0 100%, 25% 50%)',
+  parallelogram: 'polygon(25% 0, 100% 0, 75% 100%, 0 100%)',
+};
+
 export interface ShapeElement extends ElementBase {
   kind: 'shape';
-  shape: 'rect' | 'ellipse' | 'triangle' | 'line';
+  shape: ShapeKind;
+  /** Hex colour, or "transparent" for an outline only. */
   fill: string;
   /** Second colour for a gradient fill; null = solid. */
   fillTo: string | null;
@@ -146,7 +169,7 @@ export type DesignBackground =
   | { kind: 'color'; color: string }
   | { kind: 'gradient'; from: string; to: string }
   | { kind: 'media'; url: string; mediaType: 'image' | 'video' }
-  | { kind: 'motion'; preset: MotionPreset };
+  | MotionBackground;
 
 export interface SlideDesign {
   /** Back to front: later elements are drawn on top. */
@@ -155,6 +178,40 @@ export interface SlideDesign {
   background?: DesignBackground;
   /** How this slide comes in; absent = the look's transition. */
   transition?: Transition;
+  /** Music or a sound that starts with this slide. */
+  audio?: SlideAudio;
+}
+
+/** How long a slide's sound plays. */
+export const AUDIO_UNTIL = ['slide', 'item', 'service'] as const;
+export type AudioUntil = (typeof AUDIO_UNTIL)[number];
+
+export interface SlideAudio {
+  url: string;
+  name?: string;
+  /** Seconds, when known. */
+  duration?: number;
+  /** 0.05 to 1. */
+  volume: number;
+  /** Start again at the end. */
+  loop: boolean;
+  /** "slide": stops when the slide changes; "item": plays to the end of these slides; "service": until stopped. */
+  until: AudioUntil;
+}
+
+export function sanitizeSlideAudio(input: unknown): SlideAudio | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const a = input as Record<string, unknown>;
+  const url = typeof a.url === 'string' && MEDIA_URL_RE.test(a.url) ? a.url : null;
+  if (!url) return undefined;
+  return {
+    url,
+    ...(typeof a.name === 'string' && a.name ? { name: a.name.slice(0, 200) } : {}),
+    ...(typeof a.duration === 'number' && Number.isFinite(a.duration) && a.duration > 0 ? { duration: a.duration } : {}),
+    volume: typeof a.volume === 'number' && Number.isFinite(a.volume) ? Math.min(1, Math.max(0.05, a.volume)) : 1,
+    loop: a.loop === true,
+    until: (AUDIO_UNTIL as readonly string[]).includes(a.until as string) ? (a.until as AudioUntil) : 'item',
+  };
 }
 
 export const MEDIA_URL_RE = /^\/media\/[A-Za-z0-9._-]+$/;
@@ -261,10 +318,7 @@ export function sanitizeDesignBackground(input: unknown): DesignBackground | und
   }
   const url = media(b.url);
   if (b.kind === 'media' && url && (b.mediaType === 'image' || b.mediaType === 'video')) return { kind: 'media', url, mediaType: b.mediaType };
-  if (b.kind === 'motion' && typeof b.preset === 'string' && (MOTION_PRESETS as readonly string[]).includes(b.preset)) {
-    return { kind: 'motion', preset: b.preset as MotionPreset };
-  }
-  return undefined;
+  return sanitizeMotion(b) ?? undefined;
 }
 
 function sanitizeTextStyle(e: Record<string, unknown>): TextStyle {
@@ -286,6 +340,9 @@ function sanitizeTextStyle(e: Record<string, unknown>): TextStyle {
     fill: e.fill === null || e.fill === undefined ? null : typeof e.fill === 'string' && HEX_RE.test(e.fill) ? e.fill.toLowerCase() : null,
     radius: num(e.radius, 0, 540, d.radius),
     autoFit: bool(e.autoFit, d.autoFit),
+    ...(typeof e.glow === 'string' && HEX_RE.test(e.glow) ? { glow: e.glow.toLowerCase() } : {}),
+    ...(typeof e.gradientTo === 'string' && HEX_RE.test(e.gradientTo) ? { gradientTo: e.gradientTo.toLowerCase() } : {}),
+    ...(typeof e.fillOpacity === 'number' && Number.isFinite(e.fillOpacity) && e.fillOpacity < 1 ? { fillOpacity: Math.max(0.1, e.fillOpacity) } : {}),
   };
 }
 
@@ -304,6 +361,7 @@ export function sanitizeElement(input: unknown, opts: { allowContent?: boolean }
     rotation: num(e.rotation, -360, 360, 0),
     opacity: num(e.opacity, 0, 1, 1),
     anim: sanitizeAnimation(e.anim),
+    ...(typeof e.link === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(e.link) ? { link: e.link } : {}),
   };
   switch (kind) {
     case 'text':
@@ -336,8 +394,9 @@ export function sanitizeElement(input: unknown, opts: { allowContent?: boolean }
       return {
         ...base,
         kind: 'shape',
-        shape: pick(e.shape, ['rect', 'ellipse', 'triangle', 'line'] as const, 'rect'),
-        fill: hex(e.fill, '#f2c14e'),
+        shape: pick(e.shape, SHAPES, 'rect'),
+        // "transparent": an outline only (PowerPoint shapes with no fill).
+        fill: e.fill === 'transparent' ? 'transparent' : hex(e.fill, '#f2c14e'),
         fillTo: typeof e.fillTo === 'string' && HEX_RE.test(e.fillTo) ? e.fillTo.toLowerCase() : null,
         strokeColor: hex(e.strokeColor, '#ffffff'),
         strokeWidth: num(e.strokeWidth, 0, 60, 0),
@@ -369,8 +428,9 @@ export function sanitizeDesign(input: unknown, opts: { allowContent?: boolean } 
   }
   const background = sanitizeDesignBackground(d.background);
   const transition = sanitizeTransition(d.transition);
-  if (elements.length === 0 && !background && !transition) return undefined;
-  return { elements, ...(background ? { background } : {}), ...(transition ? { transition } : {}) };
+  const audio = sanitizeSlideAudio(d.audio);
+  if (elements.length === 0 && !background && !transition && !audio) return undefined;
+  return { elements, ...(background ? { background } : {}), ...(transition ? { transition } : {}), ...(audio ? { audio } : {}) };
 }
 
 /** Plain text of a design, top to bottom, for remotes, the stage view and search. */

@@ -597,6 +597,7 @@ export class HostServer {
       library: this.library,
       presentations: this.presentations,
       mediaDir: this.mediaDir,
+      media: this.media,
       dataDir: this.opts.dataDir,
       require: (req, reply, roles) => this.require(req, reply, roles),
       changed: (what, ids) => this.libraryChanged(what, ids),

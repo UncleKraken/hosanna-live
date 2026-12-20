@@ -8,6 +8,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fastifyMultipart from '@fastify/multipart';
@@ -20,19 +21,25 @@ import {
   type ImportedSong,
   type InputFile,
   type Presentation,
+  type PresentationSlide,
   type Role,
+  type SlideDesign,
+  type SlideElement,
   type Song,
   type SqliteDb,
 } from '@hosanna/core';
 import type { Library } from './db.js';
 import type { PresentationStore } from './presentations.js';
 import { convertToPdf, findSoffice } from './convert.js';
+import type { MediaStore } from './media.js';
 
 export interface ImportContext {
   app: FastifyInstance;
   library: Library;
   presentations: PresentationStore;
   mediaDir: string;
+  /** The media library: videos and music from imported slides go here. */
+  media?: MediaStore;
   dataDir: string;
   require(req: FastifyRequest, reply: FastifyReply, roles: Role[]): unknown;
   changed(what: 'songs' | 'presentations', ids?: { songId?: string }): void;
@@ -57,6 +64,32 @@ export interface ImportItemView {
 }
 
 const PICTURE_TYPES: Record<string, string> = { png: 'png', jpg: 'jpg', jpeg: 'jpg', gif: 'gif', webp: 'webp' };
+const PLAYABLE_TYPES: Record<string, string> = {
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', aac: 'audio/aac', flac: 'audio/flac',
+};
+
+/** Swap "import:<path>" placeholders in a design for stored media URLs; parts whose file is missing are dropped. */
+export function resolveDesign(design: SlideDesign, refs: Map<string, string>): SlideDesign {
+  const fix = (u: string): string | null => (u.startsWith('import:') ? (refs.get(u) ?? null) : u);
+  const elements = design.elements.flatMap((e): SlideElement[] => {
+    if (e.kind !== 'image' && e.kind !== 'video') return [e];
+    const url = fix(e.url);
+    return url ? [{ ...e, url }] : [];
+  });
+  const out: SlideDesign = { ...design, elements };
+  if (design.background?.kind === 'media') {
+    const url = fix(design.background.url);
+    if (url) out.background = { ...design.background, url };
+    else delete out.background;
+  }
+  if (design.audio) {
+    const url = fix(design.audio.url);
+    if (url) out.audio = { ...design.audio, url };
+    else delete out.audio;
+  }
+  return out;
+}
 const TMP_MAX_AGE = 6 * 3600 * 1000;
 const EDIT: Role[] = ['admin', 'editor', 'operator'];
 
@@ -144,26 +177,40 @@ export function registerImportRoutes(ctx: ImportContext): void {
     return hit ? { id: hit.id, title: hit.title } : undefined;
   };
 
-  const view = (
+  /** Videos and music from a deck join the media library, so they can be used again. */
+  const storePlayable = async (name: string, data: Uint8Array): Promise<string | null> => {
+    const type = PLAYABLE_TYPES[name.split('.').pop()?.toLowerCase() ?? ''];
+    if (!type || !ctx.media || data.length === 0) return null;
+    try {
+      const info = await ctx.media.add(Readable.from(Buffer.from(data)), type, { name });
+      return info.url;
+    } catch {
+      return null;
+    }
+  };
+
+  const view = async (
     item: ImportedSong | ImportedPresentation,
     file: string,
     canConvert: boolean,
-  ): Omit<ImportItemView, 'key' | 'file' | 'format' | 'saved'> => {
+  ): Promise<Omit<ImportItemView, 'key' | 'file' | 'format' | 'saved'>> => {
     if (item.kind === 'song') {
       return { kind: 'song', song: item.song, confidence: item.confidence, needsReview: item.needsReview, issues: item.issues, orderSource: item.orderSource };
     }
     const refs = new Map<string, string>();
     for (const m of item.media) {
-      const url = storePicture(m.name, m.data);
+      const url = storePicture(m.name, m.data) ?? (await storePlayable(m.name, m.data));
       if (url) refs.set(m.ref, url);
     }
     const presentation: Presentation = {
       ...item.presentation,
-      slides: item.presentation.slides.map((s) => {
-        if (!s.image?.startsWith('import:')) return s;
-        const url = refs.get(s.image);
-        const { image: _drop, ...rest } = s;
-        return url ? { ...s, image: url } : rest;
+      slides: item.presentation.slides.map((s): PresentationSlide => {
+        let out = s.design ? { ...s, design: resolveDesign(s.design, refs) } : s;
+        if (!out.image?.startsWith('import:')) return out;
+        const url = refs.get(out.image);
+        const { image: _drop, ...rest } = out;
+        out = url ? { ...out, image: url } : rest;
+        return out;
       }),
     };
     let render: string | undefined;
@@ -193,7 +240,7 @@ export function registerImportRoutes(ctx: ImportContext): void {
     let savedSongs = false;
     let savedPres = false;
     for (const it of outcome.items) {
-      const v = view(it, it.file, canConvert);
+      const v = await view(it, it.file, canConvert);
       // Closed formats that need drawing but cannot be converted here.
       if (v.kind === 'presentation' && !v.render && !v.presentation!.slides.length) {
         problems.push({
@@ -204,7 +251,7 @@ export function registerImportRoutes(ctx: ImportContext): void {
         });
         continue;
       }
-      const alt = it.alternative ? view(it.alternative, it.file, canConvert) : undefined;
+      const alt = it.alternative ? await view(it.alternative, it.file, canConvert) : undefined;
       const out: ImportItemView = { key: randomBytes(6).toString('hex'), file: it.file, format: it.format, ...v, saved: false };
       if (alt) out.alternative = alt;
       if (out.kind === 'song') {
@@ -214,7 +261,8 @@ export function registerImportRoutes(ctx: ImportContext): void {
           out.saved = true;
           savedSongs = true;
         }
-      } else if (auto && !out.needsReview && !out.render) {
+      } else if (auto && !out.needsReview && (!out.render || out.presentation!.slides.some((s) => s.design))) {
+        // Editable slides are kept straight away; `render` stays so an exact copy can still be drawn.
         out.presentation = ctx.presentations.save(out.presentation!);
         out.saved = true;
         savedPres = true;

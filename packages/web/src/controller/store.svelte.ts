@@ -50,7 +50,10 @@ function readNumber(key: string, fallback: number): number {
   }
 }
 
-export type SidePanelId = 'service' | 'songs' | 'bible' | 'text' | 'media' | 'timers' | 'import';
+export type SidePanelId = 'service' | 'songs' | 'bible' | 'slides' | 'text' | 'backgrounds' | 'media' | 'timers' | 'import';
+
+/** A wish to open the slide editor, from anywhere on the operator screen. */
+export type DesignRequest = { kind: 'new' } | { kind: 'edit'; presentationId: string };
 
 function readList(key: string): string[] {
   try {
@@ -89,6 +92,8 @@ class AppStore {
   plannerPlanId = $state<string | null>(null);
   /** Which list the operator's left rail shows: the service order or a kind of content to add. */
   panel = $state<SidePanelId>('service');
+  /** Open the slide editor (it lives in Prepare, so the screen never changes by accident). */
+  designRequest = $state<DesignRequest | null>(null);
   /** Full-page settings on the operator screen. */
   settingsOpen = $state(false);
   settingsSection = $state<string>('general');
@@ -215,6 +220,12 @@ class AppStore {
       /* ignore */
     }
     this.saveSetup({ hints: true });
+  }
+
+  /** Open the slide editor on new slides or a saved presentation. */
+  openDesigner(req: DesignRequest) {
+    this.mode = 'prepare';
+    this.designRequest = req;
   }
 
   openSettings(section = 'general') {
