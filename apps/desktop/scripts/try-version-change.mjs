@@ -93,9 +93,9 @@ log(`Changing from ${status.current} to ${target.version}; offered: ${status.rel
 await call('POST', '/api/updates/install', { version: target.version });
 const ready = await until('the download', async () => {
   const s = await call('GET', '/api/updates');
-  if (s.error) throw new Error(`the app reports: ${s.error}`);
-  return s.phase === 'ready' ? s : null;
+  return s.phase === 'ready' || s.error ? s : null;
 }, 300);
+if (ready.error) throw new Error(`The app reports: ${ready.error}`);
 log('Downloaded. Mode is now', ready.mode);
 if (installed() !== before) throw new Error('Something was installed before the restart');
 

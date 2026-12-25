@@ -9,6 +9,11 @@
 // release workflow exports them and these builds are signed (and, on macOS,
 // notarized) automatically.
 
+const { existsSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const publish = { provider: 'github', owner: 'UncleKraken', repo: 'hosanna-live', releaseType: 'release' };
+
 const macSigned = Boolean(process.env.CSC_LINK);
 const macNotarize = macSigned && Boolean(process.env.APPLE_TEAM_ID);
 
@@ -26,7 +31,18 @@ module.exports = {
   // Where the installed app looks for updates (Help › Check for updates).
   // electron-builder only writes the update files here (latest.yml,
   // latest-mac.yml); GitHub Actions uploads them to the Release.
-  publish: { provider: 'github', owner: 'UncleKraken', repo: 'hosanna-live', releaseType: 'release' },
+  publish,
+  // The installed app cannot update without resources/app-update.yml. electron-builder
+  // writes it only when the installer is built in the same run, but the release
+  // workflow builds the app folder first (so it can be signed), so write it here.
+  afterPack: ({ appOutDir, packager, electronPlatformName }) => {
+    if (electronPlatformName !== 'win32') return;
+    const file = join(packager.getResourcesDir(appOutDir), 'app-update.yml');
+    if (existsSync(file)) return;
+    const { provider, owner, repo } = publish;
+    const info = { provider, owner, repo, updaterCacheDirName: packager.appInfo.updaterCacheDirName };
+    writeFileSync(file, Object.entries(info).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join(''));
+  },
   // macOS only lets a signed app replace itself; the app reads this flag.
   extraMetadata: { macAutoUpdate: macSigned },
 
