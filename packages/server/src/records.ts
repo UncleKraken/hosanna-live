@@ -20,9 +20,9 @@ export const RECORD_KINDS: RecordKind[] = ['songs', 'plans', 'presentations', 's
 
 /**
  * Settings that belong to one computer and never travel: screen assignments,
- * first-launch progress, backup and sync choices, and the demo-content marker.
+ * first-launch progress, backup and sync choices, app updates, and the demo-content marker.
  */
-const LOCAL_SETTINGS = new Set(['displays', 'setup', 'backup', 'sync', 'seeded', 'demoIds', 'lastPlan']);
+const LOCAL_SETTINGS = new Set(['displays', 'setup', 'backup', 'sync', 'seeded', 'demoIds', 'lastPlan', 'updates', 'autoUpdate']);
 
 export function isLocalSetting(key: string): boolean {
   return LOCAL_SETTINGS.has(key) || key.startsWith('backup.') || key.startsWith('sync.');

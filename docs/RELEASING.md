@@ -22,9 +22,9 @@ Some steps can only be done by the repository owner on github.com. They are mark
    - **With git:** `git tag v0.4.0 && git push origin v0.4.0`
 3. **Actions › Build desktop apps** builds the Windows installer, the Windows portable app and the Mac `.dmg` (about 15 to 20 minutes) and attaches them, with `SHA256SUMS.txt` and the update files, to the Release. The website's download buttons pick up the new files by themselves.
 
-Tags with a dash (`v0.5.0-beta.1`) become pre-releases: installed apps do not update to them, and the website keeps offering the newest full release.
+Tags with a dash (`v0.5.0-beta.1`) become pre-releases: installed apps list them only for people who turn on **Settings › Updates › Show test versions** (or already run one), and the website keeps offering the newest full release.
 
-Do not delete `latest.yml`, `latest-mac.yml`, the `.blockmap` files or the Mac `.zip` from a release: installed copies use them to update.
+Do not delete `latest.yml`, `latest-mac.yml`, the `.blockmap` files or the Mac `.zip` from a release: installed copies use them to update, and also to go back to that version. For the same reason, do not delete old releases that churches may still want.
 
 ## 3. Free Windows code signing with SignPath Foundation
 

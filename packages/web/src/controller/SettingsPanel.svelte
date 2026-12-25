@@ -10,6 +10,7 @@
   import { streamUrl } from './settings/stream';
   import StageSettings from './settings/StageSettings.svelte';
   import BackupSync from './settings/BackupSync.svelte';
+  import Updates from './settings/Updates.svelte';
   import OnlineSongs from './settings/OnlineSongs.svelte';
   import StarterLibrary from './settings/StarterLibrary.svelte';
 
@@ -341,6 +342,10 @@
     <BackupSync />
   {/if}
 
+  {#if section === 'updates' && isAdmin}
+    <Updates />
+  {/if}
+
   {#if show('advanced') && isAdmin}
   <section class="card">
     <h3>{app.t('settings.advanced')}</h3>
@@ -353,7 +358,7 @@
   {#if show('about')}
   <section class="card about">
     <h3>{app.t('settings.about')}</h3>
-    <p class="small">Hosanna Live {__APP_VERSION__} · GPL-3.0</p>
+    <p class="small">Hosanna Live {app.updates?.current ?? __APP_VERSION__} · GPL-3.0</p>
     <p class="muted small">{app.t('settings.aboutText')}</p>
     <a href="https://github.com/UncleKraken/hosanna-live" target="_blank" rel="noopener">github.com/UncleKraken/hosanna-live</a>
   </section>

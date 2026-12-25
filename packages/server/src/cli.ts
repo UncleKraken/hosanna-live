@@ -5,6 +5,7 @@
  *
  *   node packages/server/dist/cli.js [--port 7070] [--data ./data]
  */
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HostServer } from './server.js';
@@ -16,7 +17,9 @@ const arg = (name: string, fallback: string) => {
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
+const { version } = JSON.parse(readFileSync(resolve(here, '../../../package.json'), 'utf8')) as { version: string };
 const server = new HostServer({
+  appVersion: version,
   dataDir: resolve(arg('data', './data')),
   webRoot: resolve(here, '../../web/dist'),
   resourcesDir: resolve(here, '../../../resources'),

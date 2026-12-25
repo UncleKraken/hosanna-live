@@ -63,10 +63,18 @@
     if (app.role === 'admin' && !app.setup) app.loadSetup();
   });
 
+  $effect(() => {
+    if (app.role === 'admin' && !app.updates) app.loadUpdates();
+  });
+
   onMount(() => {
+    // Help › Updates and versions in the desktop app's menu.
+    const open = () => app.openSettings('updates');
+    window.addEventListener('hosanna:updates', open);
     if (app.role === 'admin' || app.token) {
       api<{ url: string; pin: string }>('/api/pairing').then((p) => (pairing = p)).catch(() => {});
     }
+    return () => window.removeEventListener('hosanna:updates', open);
   });
 </script>
 
@@ -95,6 +103,12 @@
       {/if}
     </div>
     <div class="chips">
+      {#if app.updateNews && app.mode !== 'live'}
+        <!-- Not in Live: nothing about updates while a service runs. -->
+        <button class="chip update" onclick={() => app.openSettings('updates')} use:hint={app.t(app.updateNews === 'ready' ? 'updates.chipReadyHint' : 'updates.chipHint', { version: (app.updateNews === 'ready' ? app.updates?.target : app.updates?.newer) ?? '' })}>
+          <Icon name="download" size={15} />{app.t(app.updateNews === 'ready' ? 'updates.chipReady' : 'updates.chip')}
+        </button>
+      {/if}
       <button class="chip practice" class:on={app.live?.practice} aria-pressed={!!app.live?.practice} onclick={() => app.send({ type: 'practice.set' })} use:hint={{ title: app.t('practice.toggle'), text: app.t('practice.hint') }}>
         <Icon name="music" size={15} />{app.t('practice.toggle')}
       </button>
@@ -181,6 +195,8 @@
   .status.offline, .status.unauthorized { background: var(--live); }
   .icon-btn { min-height: 34px; width: 34px; padding: 0; background: transparent; border-color: transparent; color: var(--muted); }
   .icon-btn:hover { color: var(--text); background: var(--panel-2); }
+  .chip.update { border-color: var(--accent); color: var(--text); }
+  .chip.update :global(.icon) { color: var(--accent); }
   .chip.practice.on { background: #f5b83d; border-color: #f5b83d; color: #1b1400; }
   .chip.practice.on :global(.icon) { color: #1b1400; }
   .practice-banner { background: #3a2a05 !important; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #f5b83d; }

@@ -65,6 +65,7 @@ import { importDownloadedSong, registerOnlineRoutes, type OnlineSongs } from './
 import { installBundledSongbooks } from './songbooks.js';
 import { syncSiteSongbook } from './siteSongbook.js';
 import { UsageLog } from './usage.js';
+import { registerUpdateRoutes, UpdateManager } from './updates.js';
 import { ArtworkStore, ARTWORK_FILE_RE, ARTWORK_TYPES } from './artwork.js';
 
 export interface HostOptions {
@@ -165,6 +166,8 @@ export class HostServer {
   dialogs: HostDialogs | null = null;
   readonly backups: BackupManager;
   readonly sync: FolderSync;
+  /** App versions; the desktop shell attaches what can download and install them. */
+  readonly updates: UpdateManager;
   readonly parts: LibraryParts;
   /** Set by the desktop shell: opens a song website in the app's own browser. */
   songBrowser: ((url: string) => void) | null = null;
@@ -242,6 +245,14 @@ export class HostServer {
     this.sync = new FolderSync(this.parts, join(opts.dataDir, 'sync-state.json'), opts.appVersion ?? '', (kinds, settings) =>
       this.libraryArrived(kinds, settings),
     );
+
+    this.updates = new UpdateManager({
+      library: this.library,
+      current: opts.appVersion ?? '0.0.0',
+      fetch: opts.fetch ?? fetch,
+      backup: () => this.backups.beforeUpdate(),
+      changed: () => this.broadcast({ t: 'library', what: 'updates' }),
+    });
 
     this.app = Fastify({ logger: opts.logger ?? false, bodyLimit: 20 * 1024 * 1024 });
     this.routes();
@@ -342,6 +353,7 @@ export class HostServer {
     this.stopped = true;
     this.backups.stop();
     this.sync.stop();
+    this.updates.stop();
     // Last sync on the way out, so home has today's changes (best effort).
     if (this.opts.timers !== false && this.sync.settings.folder) await this.sync.run().catch(() => {});
     for (const c of this.clients) c.ws.close();
@@ -613,6 +625,8 @@ export class HostServer {
       require: (req, reply, roles) => this.require(req, reply, roles),
       restored: (r: RestoreResult) => this.libraryArrived(['songs', 'plans', 'presentations', ...r.kinds], r.kinds.includes('settings') ? ['look', 'live'] : []),
     });
+
+    registerUpdateRoutes({ app, updates: this.updates, require: (req, reply, roles) => this.require(req, reply, roles) });
 
     this.online = registerOnlineRoutes({
       app,
