@@ -214,6 +214,13 @@ jobs:
           if [ -d signed-installers ]; then cp -f signed-installers/*.exe release/; fi
           node scripts/refresh-update-info.cjs release
 
+      # Installs the app that was just built and lets it change to a published
+      # version by itself, the way Settings > Updates does on a church computer.
+      - name: Try a real install and version change
+        if: runner.os == 'Windows' && !startsWith(github.ref, 'refs/tags/v')
+        timeout-minutes: 15
+        run: node apps/desktop/scripts/try-version-change.mjs apps/desktop/release
+
       - uses: actions/upload-artifact@v4
         with:
           name: hosanna-live-${{ matrix.name }}
@@ -264,7 +271,7 @@ jobs:
 
           Only the church computer needs Hosanna Live. Phones and tablets install nothing: they open the address shown in the app.
           First time? See the [download page and guide](https://unclekraken.github.io/hosanna-live/) for the one-time Windows and Mac security prompts.
-          Already installed? The app updates itself (Help › Check for updates).
+          Already installed? Open Settings › Updates in the app to change to this version, or stay on yours.
           The \`.zip\`, \`.blockmap\` and \`latest*.yml\` files are for those automatic updates. \`SHA256SUMS.txt\` lets you check a download.
 
           [Code signing policy](https://unclekraken.github.io/hosanna-live/code-signing.html)

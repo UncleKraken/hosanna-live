@@ -5,5 +5,6 @@ export { Auth, hashToken } from './auth.js';
 export { BackupManager, writeBackup, restoreBackup, readManifest, type BackupSettings, type RestoreMode } from './backup.js';
 export { FolderSync, cloudFolderSuggestions, type SyncSettings, type SyncStatus } from './sync.js';
 export type { HostDialogs } from './backupRoutes.js';
+export { UpdateManager, type Release, type UpdateHost, type UpdateKind, type UpdateMode, type UpdateStatus } from './updates.js';
 export { OnlineSongs, DEFAULT_ONLINE_SETTINGS, SONG_SITES, type OnlineSettings } from './online.js';
 export { installBundledSongbooks, readSongbook, songbookSongId, type SongbookManifest } from './songbooks.js';

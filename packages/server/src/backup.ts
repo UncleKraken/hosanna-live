@@ -41,7 +41,7 @@ export interface BackupManifest {
   counts: { songs: number; plans: number; presentations: number; media: number; bibles: number };
 }
 
-export type BackupKind = 'manual' | 'auto' | 'before-restore';
+export type BackupKind = 'manual' | 'auto' | 'before-restore' | 'before-update';
 
 export interface BackupFile {
   name: string;
@@ -249,7 +249,7 @@ export interface BackupSettings {
 
 export const DEFAULT_BACKUP_SETTINGS: BackupSettings = { auto: true, everyHours: 24, keep: 10, folder: '' };
 
-const KIND_SUFFIX: Record<BackupKind, string> = { manual: '', auto: ' (auto)', 'before-restore': ' (before restore)' };
+const KIND_SUFFIX: Record<BackupKind, string> = { manual: '', auto: ' (auto)', 'before-restore': ' (before restore)', 'before-update': ' (before update)' };
 
 function stamp(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -263,6 +263,7 @@ export function backupName(kind: BackupKind, d = new Date()): string {
 function kindOf(name: string): BackupKind {
   if (name.includes('(auto)')) return 'auto';
   if (name.includes('(before restore)')) return 'before-restore';
+  if (name.includes('(before update)')) return 'before-update';
   return 'manual';
 }
 
@@ -274,6 +275,7 @@ export function safeBackupName(name: string): boolean {
 export class BackupManager {
   private timer?: NodeJS.Timeout;
   private busy = false;
+  private updateFingerprint: string | null = null;
   private manifests = new Map<string, { mtime: number; manifest?: BackupManifest }>();
   lastError: string | null = null;
   lastAuto: string | null = null;
@@ -387,6 +389,17 @@ export class BackupManager {
     }
   }
 
+  /** Save the library before the app changes version (skipped when nothing changed since the last time). */
+  async beforeUpdate(): Promise<void> {
+    const fp = fingerprint(this.parts);
+    if (this.updateFingerprint === fp) return;
+    // Another backup (automatic, or by hand) may be running: wait for it.
+    for (let i = 0; this.busy && i < 120; i++) await new Promise((r) => setTimeout(r, 500));
+    await this.create('before-update', { videos: false });
+    this.updateFingerprint = fp;
+    this.prune();
+  }
+
   /** Copy a backup somewhere else (a USB stick), for the desktop app's "Save as". */
   copyTo(name: string, dest: string): void {
     copyFileSync(this.pathOf(name), dest);
@@ -394,8 +407,8 @@ export class BackupManager {
 
   private prune(): void {
     const keep = this.settings.keep;
-    const autos = this.list().filter((b) => b.kind === 'auto' || b.kind === 'before-restore');
-    for (const kind of ['auto', 'before-restore'] as const) {
+    const autos = this.list().filter((b) => b.kind !== 'manual');
+    for (const kind of ['auto', 'before-restore', 'before-update'] as const) {
       for (const b of autos.filter((x) => x.kind === kind).slice(keep)) {
         try {
           unlinkSync(join(this.dir, b.name));

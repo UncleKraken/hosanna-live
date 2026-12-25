@@ -52,6 +52,24 @@ function readNumber(key: string, fallback: number): number {
   }
 }
 
+/** Settings › Updates, as the host reports it (packages/server/src/updates.ts). */
+export type UpdateMode = 'ask' | 'auto' | 'stay';
+export type AppRelease = { version: string; date: string; test: boolean; notes: string; page: string; file: { url: string; size: number } };
+export type UpdateStatus = {
+  current: string;
+  mode: UpdateMode;
+  tests: boolean;
+  canInstall: boolean;
+  checking: boolean;
+  checkedAt: number | null;
+  newer: string | null;
+  releases: AppRelease[];
+  phase: 'idle' | 'downloading' | 'ready' | 'installing';
+  target: string | null;
+  percent: number;
+  error: 'offline' | 'download' | 'backup' | null;
+};
+
 export type SidePanelId = 'service' | 'songs' | 'bible' | 'slides' | 'text' | 'backgrounds' | 'media' | 'timers' | 'import';
 
 /** A wish to open the slide editor, from anywhere on the operator screen. */
@@ -106,6 +124,12 @@ class AppStore {
   t = $derived<Translator>(createTranslator(this.locale));
   /** Bumped when the host says the library changed, so lists reload. */
   libraryVersion = $state({ songs: 0, plans: 0, bibles: 0, presentations: 0, media: 0 });
+  /** App versions (church computer only); null until loaded. */
+  updates = $state.raw<UpdateStatus | null>(null);
+  /** Something to tell about: a newer version (unless they chose to stay), or one waiting for a restart. */
+  updateNews = $derived<'ready' | 'newer' | null>(
+    this.updates?.phase === 'ready' ? 'ready' : this.updates?.phase === 'idle' && this.updates.newer && this.updates.mode === 'ask' ? 'newer' : null,
+  );
   /** Files dropped anywhere on the operator screen, waiting for the import panel. */
   droppedFiles = $state.raw<File[] | null>(null);
   toast = $state<string | null>(null);
@@ -127,6 +151,7 @@ class AppStore {
         if (s === 'unauthorized') this.logout();
       },
       onLibrary: (what) => {
+        if (what === 'updates') return void this.loadUpdates();
         this.libraryVersion = { ...this.libraryVersion, [what]: this.libraryVersion[what] + 1 };
       },
       onError: () => this.notify(this.t('common.error')),
@@ -198,6 +223,11 @@ class AppStore {
   async saveSetup(change: Partial<{ done: boolean; hints: boolean }>) {
     this.setup = { ...(this.setup ?? { done: false, hints: true }), ...change };
     await api('/api/setup', { method: 'PUT', body: JSON.stringify(change) }).catch(() => {});
+  }
+
+  async loadUpdates() {
+    if (this.role !== 'admin') return;
+    this.updates = await api<UpdateStatus>('/api/updates').catch(() => this.updates);
   }
 
   /** A first-time hint is shown until closed, and only while hints are on. */

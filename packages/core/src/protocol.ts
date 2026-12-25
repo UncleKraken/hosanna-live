@@ -136,7 +136,7 @@ export type ServerMessage =
   | { t: 'ack'; id?: string; ok: true; rev: number }
   | { t: 'error'; id?: string; code: ErrorCode; message?: string }
   | { t: 'pong'; at: number; serverTime: number }
-  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' | 'presentations' | 'media' };
+  | { t: 'library'; what: 'songs' | 'plans' | 'bibles' | 'presentations' | 'media' | 'updates' };
 
 export type ErrorCode =
   | 'unauthorized'

@@ -10,7 +10,7 @@
     { head: 'settings.groupGeneral', items: ['general'] },
     { head: 'settings.groupPresenting', items: ['screens', 'stream', 'slides', 'online'] },
     { head: 'settings.groupConnect', items: ['phones', 'keyboard'] },
-    { head: 'settings.groupSystem', items: ['backup', 'advanced', 'about'] },
+    { head: 'settings.groupSystem', items: ['updates', 'backup', 'advanced', 'about'] },
   ];
   const all = groups.flatMap((g) => g.items);
   const visible = $derived(
@@ -42,7 +42,7 @@
       {#if g.items.some((i) => visible.includes(i))}
         <div class="eyebrow">{app.t(g.head)}</div>
         {#each g.items.filter((i) => visible.includes(i)) as s (s)}
-          <button class:on={app.settingsSection === s} aria-current={app.settingsSection === s ? 'page' : undefined} onclick={() => (app.settingsSection = s)}>{app.t(`settings.nav.${s}`)}</button>
+          <button class:on={app.settingsSection === s} aria-current={app.settingsSection === s ? 'page' : undefined} onclick={() => (app.settingsSection = s)}>{app.t(`settings.nav.${s}`)}{#if s === 'updates' && app.updateNews}<span class="news" aria-hidden="true"></span>{/if}</button>
         {/each}
       {/if}
     {/each}
@@ -69,6 +69,7 @@
   nav button { min-height: 36px; justify-content: flex-start; padding: 0 10px; border: 0; background: transparent; color: var(--muted); font-weight: 500; }
   nav button:hover { color: var(--text); background: var(--panel-2); }
   nav button.on { background: var(--panel-2); color: var(--text); font-weight: 600; }
+  .news { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 8px; flex: none; }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   header { display: flex; align-items: center; gap: 12px; padding: 18px 32px 8px; }
   h1 { margin: 0; flex: 1; font-size: 22px; font-weight: 600; }

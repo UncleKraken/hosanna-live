@@ -12,7 +12,7 @@ export interface ConnectionOptions {
   token?: string | null;
   onState: (state: LiveState) => void;
   onStatus?: (status: ConnStatus) => void;
-  onLibrary?: (what: 'songs' | 'plans' | 'bibles' | 'presentations' | 'media') => void;
+  onLibrary?: (what: 'songs' | 'plans' | 'bibles' | 'presentations' | 'media' | 'updates') => void;
   onError?: (code: string, message?: string) => void;
 }
 

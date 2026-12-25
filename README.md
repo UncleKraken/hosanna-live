@@ -150,12 +150,19 @@ Your songs and settings are kept in `~/Library/Application Support/Hosanna Live`
 
 ### Updating
 
-Hosanna Live updates itself. A few seconds after it starts (and every few hours while it runs) it checks GitHub for a new version. If there is one, it downloads it quietly in the background and installs it **the next time you close the app**. It never restarts on its own, so an update can never interrupt a service. To update straight away, choose **Help → Restart to update**. **Help → Check for updates…** checks by hand. No internet at church is fine: it simply checks again later.
+You choose which version you use, in **Settings → Updates**:
 
-- **Windows (installed version):** fully automatic. Windows asks for administrator permission once when the update installs, because the app is installed for all users.
-- **Windows portable and Mac (until the app is signed):** the app tells you when a new version is out and opens the download page. Install it over the old one. On the Mac, drag it into Applications again. macOS only lets an app replace itself when it is signed with an Apple Developer ID; once the signing secrets below are added, Mac updates become automatic too.
-- Only full releases are offered, never test versions (tags like `v0.4.0-beta.1`).
-- To turn off update checks, untick **Help → Download updates automatically**.
+- **Tell me, and I choose** (the default): a small *Update available* note appears in Plan and Prepare, never in Live. Nothing downloads until you press **Update**.
+- **Update by itself:** new versions download quietly and install when you close the app.
+- **Stay on this version:** no checks and no notes.
+
+Under **All versions** you can read what is new and move to any published version, including **going back** to an older one you liked better. The app then stays on that version until you choose another. Your library is backed up before every change.
+
+Hosanna Live never restarts on its own, so an update can never interrupt a service. A downloaded version installs when you close the app, or when you press **Restart now**. No internet at church is fine.
+
+- **Windows (installed version):** changes version by itself. Windows asks for administrator permission when it installs, because the app is installed for all users.
+- **Windows portable and Mac (until the app is signed):** the same page has a **Download** button for each version. Use the downloaded version instead of the old one. On the Mac, drag it into Applications again. macOS only lets an app replace itself when it is signed with an Apple Developer ID; once the signing secrets below are added, the Mac app can do it too.
+- Test versions (tags like `v0.4.0-beta.1`) are listed only if you turn on **Show test versions**, or if you already run one.
 
 Your songs, Bibles and settings are always kept.
 
