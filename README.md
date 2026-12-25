@@ -4,7 +4,15 @@
 
 *Softuer falas dhe me burim të hapur për prezantime në kishë. Një kompjuter në kishë drejton ekranet; çdokush nga ekipi e kontrollon nga telefoni ose tableti përmes Wi-Fi-së, pa instaluar asgjë.*
 
-**[Download for Windows and Mac](https://unclekraken.github.io/hosanna-live/)** · **[Guide](https://unclekraken.github.io/hosanna-live/guide.html)** · [Udhëzuesi shqip](https://unclekraken.github.io/hosanna-live/guide.html?lang=sq) · [Code signing policy](https://unclekraken.github.io/hosanna-live/code-signing.html)
+## Download
+
+**[⬇ Download for Windows (.exe)](https://github.com/UncleKraken/hosanna-live/releases/download/v0.4.0-test.8/Hosanna-Live-Setup-0.4.0-test.8.exe)**
+
+[Windows without installing (.exe)](https://github.com/UncleKraken/hosanna-live/releases/download/v0.4.0-test.8/Hosanna-Live-Portable-0.4.0-test.8.exe) · [Mac (.dmg)](https://github.com/UncleKraken/hosanna-live/releases/download/v0.4.0-test.8/Hosanna-Live-0.4.0-test.8-mac.dmg) · [All versions](https://github.com/UncleKraken/hosanna-live/releases) · [How to install](#install) · [Code signing policy](https://unclekraken.github.io/hosanna-live/code-signing.html)
+
+This is test build 0.4.0-test.8. If Windows warns you, click **More info**, then **Run anyway**.
+
+*Shkarko për Windows me lidhjen e parë. Nëse Windows të paralajmëron, kliko **More info**, pastaj **Run anyway**.*
 
 > Status: **v0.4, the first public release**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges and please [report problems](https://github.com/UncleKraken/hosanna-live/issues). The apps are not code-signed yet, so Windows and macOS ask you to confirm once (see [Install](#install)).
 
@@ -112,7 +120,7 @@
 
 ## Install
 
-Download the newest version from the **[website](https://unclekraken.github.io/hosanna-live/)** (English and Albanian, with a short [guide](https://unclekraken.github.io/hosanna-live/guide.html)) or the **[Releases page](https://github.com/UncleKraken/hosanna-live/releases/latest)**. Only the church computer needs it. Phones and tablets install nothing: they open the address shown in the app.
+Use the links in [Download](#download) at the top of this page, or pick a file from the **[Releases page](https://github.com/UncleKraken/hosanna-live/releases)**. Only the church computer needs it. Phones and tablets install nothing: they open the address shown in the app.
 
 | Computer | Download |
 | --- | --- |
