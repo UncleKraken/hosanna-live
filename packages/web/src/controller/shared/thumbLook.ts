@@ -4,7 +4,8 @@
  * thumbnail is too heavy for a 40-slide song, so this maps a Look and a
  * Background to plain CSS instead.
  */
-import type { Background, Look } from '@hosanna/core';
+import { isLoop, type Background, type Look, type MotionBackground } from '@hosanna/core';
+import { drawLoopFrame } from '../../lib/loops/player';
 import { FONT_STACKS } from '../../lib/renderer';
 
 export interface ThumbLook {
@@ -54,7 +55,26 @@ export function videoPoster(url: string): Promise<string> {
   return p;
 }
 
-/** Still picture of each moving background, close to its main colours. */
+const loopFrames = new Map<string, string>();
+
+/** A still of one of the app's own loops, painted once per loop and colours. */
+function loopStill(bg: MotionBackground): string {
+  const key = JSON.stringify([bg.preset, bg.colors]);
+  let css = loopFrames.get(key);
+  if (css === undefined) {
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = 180;
+    drawLoopFrame(c, bg.preset, bg.colors);
+    css = `background:#000 url("${c.toDataURL('image/jpeg', 0.8)}") center/cover no-repeat`;
+    // Trying out colours makes many stills; keep only recent ones.
+    if (loopFrames.size > 60) loopFrames.clear();
+    loopFrames.set(key, css);
+  }
+  return css;
+}
+
+/** Still picture of each classic moving background, close to its main colours. */
 const MOTION_THUMB: Record<string, string> = {
   aurora: 'background:radial-gradient(ellipse at 30% 30%, #1f8a70 0%, transparent 60%), radial-gradient(ellipse at 70% 60%, #5b3fb8 0%, transparent 60%), #06121c',
   bokeh: 'background:radial-gradient(circle at 25% 40%, rgba(255,200,120,.5) 0 6%, transparent 7%), radial-gradient(circle at 70% 60%, rgba(255,160,90,.4) 0 9%, transparent 10%), #1a0f08',
@@ -68,6 +88,7 @@ export function backgroundCss(bg: Background | undefined, poster = ''): string {
   if (!bg || bg.kind === 'none') return 'background:#000';
   if (bg.kind === 'color') return `background:${bg.color}`;
   if (bg.kind === 'gradient') return `background:linear-gradient(160deg, ${bg.from}, ${bg.to})`;
+  if (bg.kind === 'motion' && isLoop(bg.preset)) return loopStill(bg);
   if (bg.kind === 'motion') return MOTION_THUMB[bg.preset] ?? 'background:#000';
   const img = bg.mediaType === 'image' ? bg.url : poster;
   return img ? `background:#000 url("${img.replace(/"/g, '%22')}") center/cover no-repeat` : 'background:#000';

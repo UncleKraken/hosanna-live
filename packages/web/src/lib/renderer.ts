@@ -217,8 +217,28 @@ export class Renderer {
     container.append(this.root);
     this.resizeObserver = new ResizeObserver(() => this.layout());
     this.resizeObserver.observe(container);
+    document.fonts?.addEventListener('loadingdone', this.refit);
     this.layout();
   }
+
+  /**
+   * A font used for the first time arrives after its words were measured in a
+   * stand-in font, often a narrower one, which cut long lines at the edges.
+   * Measure again once it is here.
+   */
+  private readonly refit = () => {
+    this.buffers.forEach((buf, i) => {
+      const box = buf.children[1] as HTMLElement;
+      const size = fitted.get(box);
+      if (size && box.querySelector('.hl-lines')) fitText(box, size.max, size.min);
+      const design = this.shown[i]?.design;
+      if (design && this.designs) fitElements(buf.children[0] as HTMLElement, design);
+    });
+    if (this.look.design && this.designs) {
+      fitElements(this.under, this.look.design);
+      fitElements(this.over, this.look.design);
+    }
+  };
 
   private makeBuffer(): HTMLDivElement {
     const b = el('div', 'hl-layer hl-content');
@@ -678,6 +698,7 @@ export class Renderer {
 
   destroy() {
     this.resizeObserver.disconnect();
+    document.fonts?.removeEventListener('loadingdone', this.refit);
     clearInterval(this.mediaTimer);
     this.audioEl?.pause();
     this.buffers.forEach((b) => this.clear(b));
@@ -688,12 +709,16 @@ export class Renderer {
   }
 }
 
+/** The size limits each text box was last fitted with, to fit it again when its font arrives. */
+const fitted = new WeakMap<HTMLElement, { max: number; min: number }>();
+
 /**
  * Pick the largest font size that fits the box (binary search on --fs).
  * Runs on the unscaled 1920×1080 canvas, so the result is the same on a
  * projector, a TV and a phone preview.
  */
 export function fitText(box: HTMLElement, max: number, min: number) {
+  fitted.set(box, { max, min });
   // Keep each lyric line on one line when it can stay readable (≥ 60% of the
   // largest size); only wrap inside a line when it would get too small.
   box.classList.add('nowrap');

@@ -4,8 +4,9 @@
    * shows a live preview here; "Show behind the words" puts it on screen
    * behind songs, Bible verses and text slides.
    */
-  import type { Background } from '@hosanna/core';
+  import type { Background, Look } from '@hosanna/core';
   import { app } from '../store.svelte';
+  import { usual } from '../shared/usualLook.svelte';
   import { hint } from '../shared/hint';
   import LoopLibrary from '../shared/LoopLibrary.svelte';
   import { buildBackground, injectDesignCss } from '../../lib/design-render';
@@ -32,9 +33,14 @@
   });
 
   async function showIt() {
-    if (!shown) return;
-    const r = await app.send({ type: 'background.set', background: $state.snapshot(shown) as Background });
-    if (r.ok) chosen = null;
+    if (!shown || !app.live) return;
+    const before = $state.snapshot({ look: app.live.look, background: app.live.layers.background }) as { look: Look; background: Background };
+    const after = $state.snapshot(shown) as Background;
+    const r = await app.send({ type: 'background.set', background: after });
+    if (r.ok) {
+      usual.changed(before, after);
+      chosen = null;
+    }
   }
 </script>
 

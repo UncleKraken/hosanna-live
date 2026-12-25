@@ -7,11 +7,13 @@ import { readToken, saveToken } from '../lib/token';
 const LOCALE_KEY = 'hosanna.locale';
 const VIEW_KEY = 'hosanna.view';
 const THEME_KEY = 'hosanna.theme';
-export type Theme = 'dark' | 'light';
+const THEMES = ['dark', 'light', 'christmas'] as const;
+export type Theme = (typeof THEMES)[number];
 
 function readTheme(): Theme {
   try {
-    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+    const saved = localStorage.getItem(THEME_KEY) as Theme | null;
+    return saved && THEMES.includes(saved) ? saved : 'dark';
   } catch {
     return 'dark';
   }
@@ -78,7 +80,7 @@ class AppStore {
   /** Chosen view; the church computer's own window is always the operator. */
   chosenView = $state<View | null>(readView());
   view = $derived<View | null>(this.role === 'admin' && !this.chosenView ? 'operator' : this.chosenView);
-  /** Dark or light controller theme (per device). */
+  /** Dark, light or Christmas controller theme (per device). */
   theme = $state<Theme>(readTheme());
   /** Interface size on this device (1 = normal). */
   uiScale = $state(readNumber('hosanna.uiScale', 1));

@@ -5,7 +5,7 @@
    * colours and speed. Used by the Backgrounds rail panel, the song look
    * and the slide editor, so it works the same everywhere.
    */
-  import { CLASSIC_MOTION, LOOPS, isLoop, type LoopGroup, type MediaInfo, type MotionBackground } from '@hosanna/core';
+  import { CLASSIC_MOTION, LOOPS, isChristmasSeason, isLoop, type LoopGroup, type MediaInfo, type MotionBackground } from '@hosanna/core';
   import { uploadMedia } from './mediaUpload';
   import { app, api } from '../store.svelte';
   import { hint } from './hint';
@@ -33,7 +33,10 @@
   let uploading = $state(false);
   let fileInput = $state<HTMLInputElement | null>(null);
 
-  const groups: Group[] = ['all', 'worship', 'nature', 'abstract', 'seasons', 'classic', 'mine'];
+  // In season, Christmas comes right after All.
+  const groups: Group[] = isChristmasSeason()
+    ? ['all', 'christmas', 'worship', 'nature', 'abstract', 'seasons', 'classic', 'mine']
+    : ['all', 'worship', 'nature', 'abstract', 'christmas', 'seasons', 'classic', 'mine'];
 
   $effect(() => {
     void app.libraryVersion.media;

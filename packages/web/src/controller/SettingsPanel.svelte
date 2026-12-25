@@ -138,6 +138,7 @@
       <div class="seg-ctl">
         <button aria-pressed={app.theme === 'dark'} onclick={() => app.setTheme('dark')}><Icon name="moon" size={15} />{app.t('settings.dark')}</button>
         <button aria-pressed={app.theme === 'light'} onclick={() => app.setTheme('light')}><Icon name="sun" size={15} />{app.t('settings.light')}</button>
+        <button aria-pressed={app.theme === 'christmas'} onclick={() => app.setTheme('christmas')} use:hint={app.t('settings.christmasHint')}><Icon name="tree" size={15} />{app.t('settings.christmas')}</button>
       </div>
     </div>
     <div class="field">
