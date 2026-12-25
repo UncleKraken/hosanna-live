@@ -10,7 +10,7 @@
 /** Drawn with CSS; kept for older services and weak computers. */
 export const CLASSIC_MOTION = ['aurora', 'bokeh', 'rays', 'waves', 'stars', 'glow'] as const;
 
-export type LoopGroup = 'worship' | 'nature' | 'abstract' | 'seasons';
+export type LoopGroup = 'worship' | 'nature' | 'abstract' | 'christmas' | 'seasons';
 
 export interface LoopInfo {
   id: string;
@@ -43,8 +43,13 @@ export const LOOPS: readonly LoopInfo[] = [
   { id: 'light-leak', group: 'abstract', colors: ['#120804', '#c4501a', '#ffd08a'] },
   { id: 'geometric', group: 'abstract', colors: ['#0b0f1e', '#24345e', '#5fa8ff'] },
   { id: 'soft-pastel', group: 'abstract', colors: ['#f7e6ef', '#d7e8fb', '#fff4dc'], light: true },
-  { id: 'snow', group: 'seasons', colors: ['#0b1a33', '#23497a', '#ffffff'] },
-  { id: 'christmas-lights', group: 'seasons', colors: ['#06110b', '#ff3b3b', '#ffd65c'] },
+  { id: 'holy-night', group: 'christmas', colors: ['#050b24', '#1f3f7d', '#ffe2a0'] },
+  { id: 'candlelight', group: 'christmas', colors: ['#0d0503', '#7a2f10', '#ffc46a'] },
+  { id: 'red-gold', group: 'christmas', colors: ['#2a0308', '#7d0f1c', '#ffd27a'] },
+  { id: 'winter-forest', group: 'christmas', colors: ['#0a1a30', '#4a7296', '#eef7ff'] },
+  { id: 'garland', group: 'christmas', colors: ['#04140d', '#17603a', '#ffd070'] },
+  { id: 'snow', group: 'christmas', colors: ['#0b1a33', '#23497a', '#ffffff'] },
+  { id: 'christmas-lights', group: 'christmas', colors: ['#06110b', '#ff3b3b', '#ffd65c'] },
   { id: 'easter-morning', group: 'seasons', colors: ['#fbe7c6', '#f4a3b5', '#ffffff'], light: true },
   { id: 'autumn-leaves', group: 'seasons', colors: ['#1a0d06', '#c4561c', '#f2b13c'] },
 ];

@@ -6,7 +6,9 @@
    */
   import type { Background, Look } from '@hosanna/core';
   import { FONT_STACKS } from '../../lib/renderer';
-  import { LOOK_FONTS, SCREEN_SHAPES } from '@hosanna/core';
+  import { CHRISTMAS_LOOKS, LOOK_FONTS, SCREEN_SHAPES, isChristmasSeason, withSeasonalLook, type SeasonalLook } from '@hosanna/core';
+  import LoopTile from '../shared/LoopTile.svelte';
+  import { usual } from '../shared/usualLook.svelte';
   import LoopLibrary from '../shared/LoopLibrary.svelte';
   import { app, api } from '../store.svelte';
   import { hint } from '../shared/hint';
@@ -33,10 +35,32 @@
   const set = (patch: Partial<Look>) => (look = { ...look, ...patch });
   const isBg = (b: Background) => JSON.stringify(b) === JSON.stringify(background);
 
+  // Christmas looks show in season; the way back shows for as long as one is on screen.
+  const christmas = isChristmasSeason();
+  const isSeasonal = (s: SeasonalLook) => isBg(s.background) && look.font === s.font && look.color === s.color && !look.design;
+
+  function pickSeasonal(s: SeasonalLook) {
+    look = withSeasonalLook(look, s);
+    background = { ...s.background };
+  }
+  function backToUsual() {
+    const u = $state.snapshot(usual.saved) as { look: Look; background: Background } | null;
+    if (!u) return;
+    look = { ...u.look, logo: look.logo, screen: look.screen };
+    background = u.background;
+  }
+
   async function apply() {
-    const a = await app.send({ type: 'look.set', look });
-    const b = await app.send({ type: 'background.set', background });
-    if (a.ok && b.ok) app.notify(app.t('look.applied'));
+    if (!app.live) return;
+    const before = $state.snapshot({ look: app.live.look, background: app.live.layers.background }) as { look: Look; background: Background };
+    const after = $state.snapshot(background) as Background;
+    // JSON drops undefined, so "no design" has to be said out loud or the old one stays.
+    const a = await app.send({ type: 'look.set', look: { ...look, design: look.design ?? null } as unknown as Look });
+    const b = await app.send({ type: 'background.set', background: after });
+    if (a.ok && b.ok) {
+      usual.changed(before, after);
+      app.notify(app.t('look.applied'));
+    }
   }
 
   function reset() {
@@ -48,6 +72,24 @@
 
 <div class="look">
   <h2 class="eyebrow">{app.t('look.title')}</h2>
+  {#if christmas || usual.saved}
+    <div class="xmas">
+      {#if christmas}
+        <h3><Icon name="star" size={16} />{app.t('look.christmas')}</h3>
+        <div class="x-grid">
+          {#each CHRISTMAS_LOOKS as s (s.id)}
+            <button class="x-tile" aria-pressed={isSeasonal(s)} aria-label={app.t(`editor.motion.${s.id}`)} onclick={() => pickSeasonal(s)} use:hint={app.t('look.christmasTip')}>
+              <LoopTile preset={s.background.preset} />
+              <span class="x-name" style="font-family: {FONT_STACKS[s.font]}; color: {s.color}">{app.t(`editor.motion.${s.id}`)}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if usual.saved}
+        <button class="x-back" onclick={backToUsual} use:hint={app.t('look.usualTip')}><Icon name="undo" size={16} />{app.t('look.usual')}</button>
+      {/if}
+    </div>
+  {/if}
   {#if ondesign}
     <button class="design" onclick={ondesign} use:hint={app.t('editor.tip.designLook')}>
       <span class="d-title">✎ {app.t('editor.designLook')}</span>
@@ -144,6 +186,14 @@
   .frame { display: block; height: 24px; border: 2px solid currentColor; border-radius: 3px; }
   .note { font-size: 12px; margin: 8px 0 0; }
   h2 { margin: 0 0 4px; }
+  .xmas { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .xmas h3 { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
+  .xmas h3 :global(.icon) { color: var(--chord); }
+  .x-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .x-tile { position: relative; aspect-ratio: 16 / 9; min-height: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); background: #000; }
+  .x-tile[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent); }
+  .x-name { position: relative; padding: 0 6px; font-size: 15px; font-weight: 700; line-height: 1.15; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); }
+  .x-back { min-height: 40px; font-size: 13px; }
   section { border-top: 1px solid var(--line); padding: 12px 0 6px; }
   section:first-of-type { border-top: 0; padding-top: 4px; }
   h3 { margin: 0 0 10px; font-size: 15px; }

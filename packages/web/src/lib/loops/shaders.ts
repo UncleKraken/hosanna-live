@@ -289,6 +289,186 @@ vec3 scene(vec2 uv, vec2 p){
   col = mix(col, c3, smoothstep(0.35, 0.75, g) * 0.7);
   return col;
 }`,
+  'holy-night': `
+float hill(float x, float o){ return 0.035 * sin(x * 2.3 + o) + 0.018 * sin(x * 5.1 + o * 2.0); }
+vec3 scene(vec2 uv, vec2 p){
+  vec3 col = mix(c2, c1, smoothstep(-0.45, 0.3, p.y));
+  for (int l = 0; l < 2; l++){
+    float fl = float(l);
+    vec2 q = p * (16.0 + fl * 14.0) + fl * 7.3;
+    vec2 id = floor(q);
+    float h = hash(id + fl * 31.0);
+    vec2 off = vec2(hash(id + 5.0), hash(id + 11.0)) - 0.5;
+    float tw = 0.6 + 0.4 * sin(t * (0.6 + h) + h * 50.0);
+    col += vec3(0.8, 0.88, 1.0) * smoothstep(0.08, 0.0, length(fract(q) - 0.5 - off * 0.7)) * step(0.74, h) * tw * smoothstep(-0.3, 0.1, p.y);
+  }
+  // The star of Bethlehem: a cross of light, longest towards the town.
+  vec2 d = p - vec2(0.7, 0.32);
+  float pulse = 0.9 + 0.1 * sin(t * 0.7);
+  float r = length(d);
+  float down = d.y < 0.0 ? 0.62 : 0.17;
+  float ray = smoothstep(0.0045, 0.0, abs(d.x) / (1.0001 - min(abs(d.y) / down, 1.0))) * step(abs(d.y), down);
+  ray += smoothstep(0.0045, 0.0, abs(d.y) / (1.0001 - min(abs(d.x) / 0.15, 1.0))) * step(abs(d.x), 0.15);
+  vec2 g = vec2(d.x + d.y, d.x - d.y) * 0.7071;
+  float small = smoothstep(0.003, 0.0, min(abs(g.x), abs(g.y))) * smoothstep(0.07, 0.0, r);
+  col += c3 * (ray * 0.75 * (1.0 - smoothstep(0.0, down, r) * 0.7) + small * 0.6) * pulse;
+  col += c3 * (smoothstep(0.03, 0.0, r) + 0.4 * exp(-r * 13.0) + 0.16 * exp(-r * 3.2)) * pulse;
+  // Hills, and a small town with lit windows.
+  col = mix(col, mix(c1, c2, 0.4), smoothstep(0.002, -0.002, p.y + 0.29 - hill(p.x, 1.0)));
+  float bx = p.x * 15.0;
+  float bi = floor(bx);
+  float bh = hash(vec2(bi, 4.0));
+  float town = smoothstep(0.62, 0.3, abs((bi + 0.5) / 15.0 - 0.52)); // whole houses only, lower towards the edge
+  float roof = -0.42 + (0.065 + 0.06 * bh) * town;
+  float isTown = step(0.08, town);
+  float dome = step(0.7, bh) * 0.03 * sqrt(max(0.0, 1.0 - pow(fract(bx) * 2.0 - 1.0, 2.0)));
+  col = mix(col, c1 * 0.75, step(p.y, roof + dome) * isTown);
+  vec2 w = vec2(fract(bx) - 0.5, (p.y - roof + 0.03) * 15.0);
+  float win = step(0.4, town) * step(abs(w.x), 0.1) * step(abs(w.y), 0.14) * step(0.35, hash(vec2(bi, 8.0)));
+  col += c3 * win * isTown * (0.7 + 0.15 * sin(t * 0.8 + bi));
+  col = mix(col, c1 * 0.55, smoothstep(0.002, -0.002, p.y + 0.41 - hill(p.x, 4.0)));
+  return col;
+}`,
+  'candlelight': `
+vec3 scene(vec2 uv, vec2 p){
+  vec3 col = mix(c2 * 0.55, c1, smoothstep(-0.5, 0.35, p.y));
+  for (int i = 0; i < 12; i++){
+    float fi = float(i);
+    float s = hash(vec2(fi, 6.1));
+    vec2 c = vec2(hash(vec2(fi, 1.7)) * 2.0 - 1.0, hash(vec2(fi, 3.9)) * 0.7 - 0.3 + 0.015 * sin(t * 0.2 + fi));
+    col += c3 * glowDot(p, c, 0.03 + s * 0.05, 0.03) * (0.05 + 0.03 * sin(t * (0.4 + s) + fi));
+  }
+  for (int i = 0; i < 9; i++){
+    float fi = float(i);
+    float s = hash(vec2(fi, 2.3));
+    float x = (fi - 4.0) * 0.215 + (s - 0.5) * 0.07;
+    float top = -0.4 + 0.09 * hash(vec2(fi, 5.5)) + 0.0045 * (fi - 4.0) * (fi - 4.0);
+    float w = 0.021 + 0.008 * s;
+    float fl = 0.93 + 0.05 * sin(t * (3.1 + s) + fi * 2.0) + 0.03 * sin(t * 7.3 + fi * 5.0);
+    float sway = 0.004 * sin(t * 1.7 + fi * 3.0);
+    float body = smoothstep(w, w - 0.003, abs(p.x - x)) * smoothstep(top + 0.002, top - 0.002, p.y);
+    float lit = exp((p.y - top) * 9.0);
+    vec3 wax = mix(c2 * 0.5, c3, clamp(lit, 0.0, 1.0) * 0.75) * (1.0 - 0.45 * abs(p.x - x) / w);
+    col = mix(col, wax, body);
+    vec2 f = p - vec2(x, top + 0.012);
+    float hgt = 0.062 * fl;
+    float k = clamp(f.y / hgt, 0.0, 1.0);
+    float half_w = 0.0105 * sqrt(k + 0.12) * (1.0 - k) * 2.1;
+    float flame = smoothstep(half_w, half_w * 0.35, abs(f.x - sway * k * 2.0)) * step(0.0, f.y) * step(f.y, hgt);
+    col = mix(col, mix(vec3(1.0, 0.97, 0.86), c3, k * 0.8), flame);
+    float r = length(p - vec2(x, top + 0.035));
+    col += c3 * (0.3 * exp(-r * 26.0) + 0.1 * exp(-r * 7.0)) * fl;
+  }
+  return col;
+}`,
+  'red-gold': `
+vec3 scene(vec2 uv, vec2 p){
+  float folds = 0.5 + 0.5 * sin(p.x * 7.0 + 1.6 * fbm(p * 1.3 + t * 0.015) + p.y * 1.4);
+  vec3 col = mix(c1, c2, 0.25 + 0.6 * folds * (0.55 + 0.45 * uv.y));
+  float edge = smoothstep(0.25, 0.95, abs(p.x));
+  for (int i = 0; i < 16; i++){
+    float fi = float(i);
+    float s = hash(vec2(fi, 7.7));
+    float side = mod(fi, 2.0) * 2.0 - 1.0;
+    vec2 c = vec2(side * (0.52 + 0.4 * hash(vec2(fi, 1.9))) + 0.02 * sin(t * 0.2 + fi), hash(vec2(fi, 2.9)) - 0.5 + 0.02 * cos(t * 0.17 + fi));
+    col += c3 * glowDot(p, c, 0.02 + s * 0.05, 0.02 + s * 0.03) * (0.16 + 0.1 * sin(t * (0.5 + s) + fi * 2.0));
+  }
+  for (int l = 0; l < 3; l++){
+    float fl = float(l);
+    vec2 q = p * (9.0 + fl * 6.0) + vec2(0.2 * sin(t * 0.2 + fl), t * (0.12 + fl * 0.07));
+    vec2 id = floor(q);
+    float h = hash(id + fl * 19.0);
+    vec2 off = vec2(hash(id + 3.0), hash(id + 9.0)) - 0.5;
+    float d = length(fract(q) - 0.5 - off * 0.6);
+    float tw = pow(0.5 + 0.5 * sin(t * (1.0 + h) + h * 40.0), 2.0);
+    col += c3 * (smoothstep(0.07, 0.0, d) + 0.15 * smoothstep(0.3, 0.0, d)) * step(0.62, h) * tw * (0.35 + 0.65 * edge);
+  }
+  return col;
+}`,
+  'winter-forest': `
+float pines(float x, float n, float seed){
+  float v = x * n + seed;
+  float id = floor(v);
+  float h = 0.55 + 0.45 * hash(vec2(id, seed));
+  float k = 1.0 - abs(fract(v) - 0.5) * 2.0;
+  // Branches: small steps cut into the triangle.
+  return h * (k + 0.13 * (fract(k * 6.0) - 0.5) * step(0.05, k));
+}
+vec3 scene(vec2 uv, vec2 p){
+  vec3 col = mix(c2, c1, smoothstep(-0.25, 0.5, p.y));
+  col += c3 * 0.22 * exp(-length(p - vec2(-0.7, 0.34)) * 5.0);
+  col = mix(col, c3, 0.75 * smoothstep(0.052, 0.047, length(p - vec2(-0.7, 0.34))));
+  for (int i = 0; i < 3; i++){
+    float fi = float(i);
+    float base = -0.3 - fi * 0.075;
+    float top = base + (0.13 + fi * 0.05) * pines(p.x + fi * 0.13, 11.0 - fi * 3.0, 3.0 + fi * 9.0);
+    vec3 tree = mix(c2, c1, 0.45 + fi * 0.27) * (1.0 - fi * 0.16);
+    col = mix(col, tree, smoothstep(0.002, -0.002, p.y - top));
+    col = mix(col, mix(c2, c3, 0.12), 0.35 * smoothstep(0.1, -0.05, abs(p.y - base)) * (1.0 - fi * 0.3));
+  }
+  float ground = -0.43 + 0.018 * sin(p.x * 3.0 + 1.0);
+  col = mix(col, mix(c2, c3, 0.45 + 0.8 * (p.y - ground)), smoothstep(0.004, -0.004, p.y - ground));
+  for (int l = 0; l < 4; l++){
+    float fl = float(l);
+    vec2 q = p * (5.0 + fl * 4.0) + vec2(0.3 * sin(t * 0.25 + fl), t * (0.22 + fl * 0.07));
+    vec2 id = floor(q);
+    vec2 f = fract(q) - 0.5;
+    float h = hash(id + fl * 13.0);
+    f += vec2(0.22 * sin(t * 0.6 + h * 20.0), 0.7 * (hash(id + 6.0) - 0.5));
+    float r = 0.035 + 0.04 * hash(id + 2.0);
+    col += c3 * smoothstep(r, r * 0.2, length(f)) * step(0.55, h) * (0.7 - fl * 0.12);
+  }
+  return col;
+}`,
+  'garland': `
+vec3 scene(vec2 uv, vec2 p){
+  vec3 col = mix(c1, c2 * 0.55, 0.5 * uv.y + 0.25 * fbm(p * 1.5 + t * 0.01));
+  for (int s = 0; s < 2; s++){
+    float fs = float(s);
+    float span = 0.72 - fs * 0.12;
+    float x = p.x + fs * 0.31;
+    float u = fract(x / span) - 0.5;
+    float y = 0.47 - 0.12 * (1.0 - 4.0 * u * u) - fs * 0.015;
+    float dy = p.y - y;
+    // Pine needles around the wire.
+    float g = 0.0;
+    float shade = 0.0;
+    for (int k = 0; k < 4; k++){
+      float fk = float(k);
+      float dir = mod(fk, 2.0) * 2.0 - 1.0;
+      // Each needle leaves the wire at a slant and ends at its own length.
+      float along = (x + dir * dy * (0.5 + 0.22 * fk)) * (150.0 + 23.0 * fk);
+      float h = hash(vec2(floor(along), fk + fs * 7.0));
+      float len = 0.018 + 0.026 * h;
+      float needle = smoothstep(0.5, 0.2, abs(fract(along) - 0.5)) * smoothstep(len, len * 0.75, abs(dy));
+      shade = max(shade, needle * (0.35 + 0.65 * h));
+      g = max(g, needle);
+    }
+    col = mix(col, c1 * 0.7, 0.75 * smoothstep(0.034, 0.012, abs(dy)));
+    col = mix(col, mix(c1, c2 * 0.95, shade), g);
+    // Bulbs, evenly spaced along the wire.
+    float n = 0.08;
+    float bi = floor(x / n);
+    for (int j = -1; j < 2; j++){
+      float b = bi + float(j);
+      float bx = (b + 0.5) * n;
+      float bu = fract(bx / span) - 0.5;
+      float by = 0.47 - 0.12 * (1.0 - 4.0 * bu * bu) - fs * 0.015 - 0.018;
+      float r = length(vec2(x - bx, p.y - by));
+      float m = mod(b, 3.0);
+      vec3 lc = m < 1.0 ? c3 : (m < 2.0 ? vec3(1.0, 0.24, 0.2) : mix(c3, vec3(1.0), 0.5));
+      float tw = 0.72 + 0.28 * sin(t * 0.9 + b * 2.1 + fs);
+      col += lc * (smoothstep(0.0125, 0.006, r) + 0.35 * exp(-r * 34.0)) * tw;
+    }
+  }
+  for (int i = 0; i < 14; i++){
+    float fi = float(i);
+    float h = hash(vec2(fi, 8.8));
+    vec2 c = vec2(hash(vec2(fi, 1.1)) * 2.0 - 1.0, -0.5 + 0.3 * hash(vec2(fi, 2.2)));
+    col += c3 * glowDot(p, c, 0.02 + h * 0.05, 0.03) * (0.09 + 0.05 * sin(t * (0.4 + h) + fi));
+  }
+  return col;
+}`,
   'snow': `
 vec3 scene(vec2 uv, vec2 p){
   vec3 col = mix(c2, c1, uv.y);
@@ -299,7 +479,7 @@ vec3 scene(vec2 uv, vec2 p){
     vec2 id = floor(q);
     vec2 f = fract(q) - 0.5;
     float h = hash(id + fl * 13.0);
-    f.x += 0.25 * sin(t * 0.8 + h * 20.0);
+    f += vec2(0.25 * sin(t * 0.8 + h * 20.0), 0.7 * (hash(id + 6.0) - 0.5));
     float r = 0.04 + 0.05 * hash(id + 2.0) - fl * 0.006;
     col += c3 * smoothstep(r, r * 0.3, length(f)) * step(0.5, h) * (0.9 - fl * 0.15);
   }

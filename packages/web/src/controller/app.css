@@ -44,6 +44,25 @@
   --shadow: 0 1px 2px rgba(20, 24, 33, 0.06), 0 4px 14px rgba(20, 24, 33, 0.07);
   color-scheme: light;
 }
+/* Christmas: the dark theme in evergreen, with a string of lights along the top. Red still means live, only. */
+:root[data-theme='christmas'] {
+  --bg: #07110d;
+  --bg-2: #0b1813;
+  --panel: #0f1f18;
+  --panel-2: #152a21;
+  --line: #1d382c;
+  --line-2: #2a4d3d;
+  --text: #eef3ee;
+  --muted: #93a89c;
+  --accent: #45c486;
+  --accent-text: #04150d;
+  --accent-soft: rgba(69, 196, 134, 0.16);
+  --chord: #f5c65a;
+}
+:root[data-theme='christmas'] body::before {
+  content: ''; position: fixed; z-index: 90; left: 0; right: 0; top: env(safe-area-inset-top); height: 9px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='9'%3E%3Cpath d='M0 0Q30 5 60 0T120 0' fill='none' stroke='%232a4d3d'/%3E%3Cpath d='M0 0Q30 5 60 0Q90 5 120 0' fill='none' stroke='%233c6b55'/%3E%3Cg%3E%3Ccircle cx='15' cy='4.6' r='2.3' fill='%23f5c65a'/%3E%3Ccircle cx='45' cy='4.6' r='2.3' fill='%23e8655f'/%3E%3Ccircle cx='75' cy='4.6' r='2.3' fill='%23fff1cf'/%3E%3Ccircle cx='105' cy='4.6' r='2.3' fill='%2345c486'/%3E%3C/g%3E%3C/svg%3E") repeat-x;
+}
 /* Touch devices get bigger targets; mouse-driven desktops stay compact. */
 @media (pointer: coarse) {
   :root { --tap: 48px; --radius: 10px; }

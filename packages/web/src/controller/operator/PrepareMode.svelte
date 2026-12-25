@@ -17,6 +17,13 @@
   import { colorFor } from '../shared/sections';
   import { defaultLook } from '@hosanna/core';
 
+  /** Equal as JSON, whatever order the fields were set in. */
+  function sameValue(a: unknown, b: unknown): boolean {
+    const sorted = (_k: string, v: unknown) =>
+      v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v;
+    return JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+  }
+
   let selectedId = $state<string | null>(null);
   let slides = $state<Slide[]>([]);
   let slideIndex = $state(0);
@@ -28,7 +35,7 @@
   let background = $state<Background>(app.live?.layers.background ? { ...app.live.layers.background } : { kind: 'color', color: '#000000' });
   const liveLook = $derived(app.live?.look);
   const liveBg = $derived(app.live?.layers.background);
-  const dirty = $derived(JSON.stringify(look) !== JSON.stringify(liveLook) || JSON.stringify(background) !== JSON.stringify(liveBg));
+  const dirty = $derived(!sameValue(look, liveLook) || !sameValue(background, liveBg));
 
   const plan = $derived(app.live?.plan);
   const item = $derived(plan?.items.find((i) => i.id === selectedId));

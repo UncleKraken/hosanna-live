@@ -26,7 +26,7 @@
   - **Transitions** from a bar above the slide: Cut, Fade, **Smart move** (parts that are on both slides glide to their new place), Push, Zoom, Light flash, Rise, Cover, Blur, Wipe, Circle, Spin and Through black, with a speed slider and *Use on all slides*.
   - **Text effects** in one tap: Shadow, Outline, Glow, Neon, Gold, Box and Soft box, with glow colour and two-colour letters. Shapes include diamond, hexagon, star, arrow and chevron.
   - **Music and sound on slides:** a track starts when the slide goes live and plays on that slide only, through the presentation, or until stopped, with its own volume and repeat.
-  - **Moving backgrounds (loops):** 30 ready loops made by the app itself (light rays, worship haze, stage lights, golden bokeh, clouds, ocean, aurora, starfield, snow, Christmas lights, Easter morning and more) under **Backgrounds** in the left rail. Change their colours and speed. No files, nothing to license, free to share. Your own video loops sit in the same library.
+  - **Moving backgrounds (loops):** 35 ready loops made by the app itself (light rays, worship haze, stage lights, golden bokeh, clouds, ocean, aurora, starfield, a Christmas set with the Bethlehem star, candles and snow, Easter morning and more) under **Backgrounds** in the left rail. Change their colours and speed. No files, nothing to license, free to share. Your own video loops sit in the same library.
   - **Screen shape:** 16:9, 16:10 or 4:3, so older projectors show everything without cutting.
   - **Song look:** the same editor decides where lyrics and Bible verses sit on every slide, how they come in (for example word by word) and adds your logo or shapes to every song.
   - **Safe while live:** editing slides that are on screen never changes the screen; the new version shows when you move to another slide or press Show now.
@@ -44,7 +44,11 @@
   - **Presentation operator:** the full Prepare and Live screens.
 
   Everyone can tap a song part (Verse 1, Chorus, Bridge…), swipe the slide left or right, or use the big Back and Next buttons. Arrow keys, number keys and presentation clickers work too. Tablets stay awake during the service.
-- **Dark and light themes**, four interface sizes, and per-device settings such as vibration on tap.
+- **Christmas looks:** from mid-November to 10 January, **Prepare** offers four one-click looks for songs and verses (Holy night, Candlelight, Red and gold, Winter forest), and one click brings your usual look back afterwards.
+
+  ![The four Christmas looks on the church screen](docs/screenshots/christmas-screens.jpg)
+
+- **Dark, light and Christmas themes**, four interface sizes, and per-device settings such as vibration on tap.
 - **Control from any phone or tablet.** Android, iPhone, iPad, Windows or Mac: scan the QR code on the church computer, or type the 6-digit PIN. Each device gets its own key and can be disconnected at any time.
 - **Songs as verses and choruses, not fixed slides.** Slides are generated, so they re-flow on any screen size or theme. Two languages on screen at once (for example Albanian and English).
 - **Zero-effort song import.** Paste lyrics from anywhere. Hosanna Live finds the title, verses, chorus (even when nothing is labelled, it spots the repeated part), builds the usual order (V1 C V2 C B C C), keeps chords as chords, pulls out copyright and CCLI numbers, and repairs broken Albanian characters. It only asks you to check when it is unsure, and a fix is one tap.
