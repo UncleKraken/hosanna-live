@@ -12,7 +12,9 @@
 
 This is test build 0.4.0-test.8. If Windows warns you, click **More info**, then **Run anyway**.
 
-*Shkarko për Windows me lidhjen e parë. Nëse Windows të paralajmëron, kliko **More info**, pastaj **Run anyway**.*
+**Do you use Keynote (`.key`) or old PowerPoint (`.ppt`) files, or OpenDocument slides (`.odp`)?** Then also install the free **[LibreOffice](https://www.libreoffice.org/download/)** on the church computer, and restart Hosanna Live. It is needed to open those files directly. Normal PowerPoint (`.pptx`), PDF and ProPresenter files work without it.
+
+*Shkarko për Windows me lidhjen e parë. Nëse Windows të paralajmëron, kliko **More info**, pastaj **Run anyway**. Për skedarët Keynote (`.key`) ose PowerPoint të vjetër (`.ppt`), instalo edhe programin falas [LibreOffice](https://www.libreoffice.org/download/) në kompjuterin e kishës dhe rihap Hosanna Live. Skedarët e zakonshëm PowerPoint (`.pptx`), PDF dhe ProPresenter punojnë pa të.*
 
 > Status: **v0.4, the first public release**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges and please [report problems](https://github.com/UncleKraken/hosanna-live/issues). The apps are not code-signed yet, so Windows and macOS ask you to confirm once (see [Install](#install)).
 
@@ -65,16 +67,16 @@ This is test build 0.4.0-test.8. If Windows warns you, click **More info**, then
   | From | What to drop | What you get |
   | --- | --- | --- |
   | FreeShow | `.show` files or the Shows folder | Songs with groups, layouts (as arrangements) and chords |
-  | ProPresenter 7 | `.pro` files or the library folder | Songs (groups, arrangements, CCLI) or slides with notes |
-  | ProPresenter 4–6 | `.pro6`, `.pro5`, `.pro4`, `.pro6x` | Songs (groups, arrangements, CCLI) or slides with notes |
+  | ProPresenter 7 | `.pro` files, `.probundle` or `.proplaylist` exports, or the library folder | Songs (groups, arrangements, CCLI, two languages), or **editable** slides: text, pictures, videos, shapes and backgrounds placed as in ProPresenter, with notes. Bundles bring their pictures and videos along; for a plain `.pro` drop the media files with it |
+  | ProPresenter 4–6 | `.pro6`, `.pro5`, `.pro4`, `.pro6x`, `.pro6plx` | The same as ProPresenter 7 |
   | PowerPoint | `.pptx`, `.ppsx` | Lyrics decks become songs (repeated slides become the chorus). Other decks come in **editable**: every text box, picture, video, shape, table, background, music track, transition and entrance animation, placed as in PowerPoint, with speaker notes |
   | PDF | `.pdf` | A presentation, page by page, exactly as it looks |
   | OpenLP | OpenLyrics `.xml` exports, or OpenLP's `songs.sqlite` | Songs with verse order, chords, songbooks and translations |
   | OpenSong | song files | Songs with chords and presentation order |
   | CCLI SongSelect | `.usr` or lyrics `.txt` | Songs with CCLI number, authors and copyright |
   | ChordPro | `.cho`, `.chordpro`, `.chopro`, `.crd`, `.pro` | Songs with chords |
-  | EasyWorship 6/7 | `Songs.db` + `SongWords.db` together | All songs |
-  | Keynote, old `.ppt`, `.odp` | the file | Exact slides when the free [LibreOffice](https://www.libreoffice.org) is installed on the church computer; otherwise Hosanna Live explains how to export to PowerPoint or PDF |
+  | EasyWorship 6/7 | `Songs.db` + `SongWords.db` together, or a schedule (`.ewsx`) | All songs |
+  | Keynote, old `.ppt`, `.odp` | the file | Exact slides when the free [LibreOffice](https://www.libreoffice.org/download/) is installed on the church computer; otherwise Hosanna Live explains how to export to PowerPoint or PDF |
 
   With LibreOffice installed, an **exact copy** (each slide as a picture) can be made as well; without it, save the deck as PDF for an exact copy. Keynote, Canva and Google Slides: download as PowerPoint to keep it editable, or as PDF for an exact copy. Imported presentations appear in the library next to songs, go into the service like anything else, show on every screen, and the preacher's tablet shows each slide's speaker notes.
 
@@ -257,7 +259,7 @@ Commands include `slide.next`, `slide.prev`, `slide.go`, `item.go`, `bible.show`
 ## Roadmap
 
 - **Now (v0.4, first public release):** everything above, including the guided first launch, hover and long-press hints, touch sizing, full Settings, the richer team views, the slide editor with animations and moving backgrounds, video and music playback with announcement loops, livestream lyrics for OBS and vMix, stage screens for the band, and import from FreeShow, ProPresenter, PowerPoint, PDF, OpenLP, OpenSong, SongSelect, ChordPro, EasyWorship 6/7 and (with LibreOffice) Keynote.
-- **Next:** free Windows code signing (SignPath Foundation), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (EasyWorship schedules, older EasyWorship, SongBeamer, Planning Center).
+- **Next:** free Windows code signing (SignPath Foundation), the two bundled songbooks *Adhurojmë së bashku* and *Every Tongue*, and more import sources (older EasyWorship, SongBeamer, Planning Center).
 - **Later:** output resolution and NDI, Stream Deck/MIDI, rehearsal mode, song usage reports, NDI and camera input, live captions.
 
 ## Contributing

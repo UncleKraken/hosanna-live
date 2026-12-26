@@ -61,14 +61,14 @@ export interface Label {
 // Section label words per language. Albanian forms include definite and
 // indefinite variants. Order matters: longer / more specific words first.
 const LABEL_WORDS: Array<[SectionKind, string[]]> = [
-  ['prechorus', ['pre chorus', 'prechorus', 'pre refren', 'para refren', 'pararefren', 'prerefren', 'parakorus', 'pre coro', 'precoro', 'pre refrao', 'prerefrao']],
-  ['chorus', ['chorus', 'refrain', 'refreni', 'refren', 'korusi', 'korus', 'kori', 'kor', 'ref', 'coro', 'estribillo', 'refrao', 'ch', 'c']],
-  ['verse', ['verse', 'verso', 'vers', 'estrofa', 'strofa', 'strofe', 'strofi', 'vargu', 'v']],
-  ['bridge', ['bridge', 'puente', 'ponte', 'ura', 'kalimi', 'b']],
+  ['prechorus', ['pre chorus', 'prechorus', 'pre refren', 'para refren', 'pararefren', 'prerefren', 'parakorus', 'pre coro', 'precoro', 'pre refrao', 'prerefrao', 'vorrefrain', 'pre refrain', 'pre ritornello', 'preritornello', 'pre estribillo', 'προρεφρεν']],
+  ['chorus', ['chorus', 'refrain', 'refreni', 'refren', 'korusi', 'korus', 'kori', 'kor', 'ref', 'coro', 'estribillo', 'refrao', 'refrein', 'kehrvers', 'ritornello', 'rit', 'chœur', 'choeur', 'ρεφρεν', 'χορωδια', 'ch', 'c']],
+  ['verse', ['verse', 'verso', 'vers', 'estrofa', 'strofa', 'strofe', 'strofi', 'strophe', 'vargu', 'couplet', 'στροφη', 'v']],
+  ['bridge', ['bridge', 'puente', 'ponte', 'ura', 'kalimi', 'brucke', 'bruecke', 'pont', 'punte', 'puntea', 'γεφυρα', 'b']],
   ['tag', ['tag']],
-  ['intro', ['intro', 'hyrje', 'hyrja']],
+  ['intro', ['intro', 'introduction', 'introduzione', 'introduccion', 'introducao', 'einleitung', 'εισαγωγη', 'hyrje', 'hyrja']],
   ['outro', ['outro']],
-  ['ending', ['ending', 'end', 'fund', 'fundi', 'mbyllja', 'perfundim']],
+  ['ending', ['ending', 'end', 'ende', 'schluss', 'final', 'finale', 'fin', 'τελος', 'fund', 'fundi', 'mbyllja', 'perfundim']],
 ];
 
 export const CHORD_TOKEN = /^\(?[A-H](?:#|b)?(?:maj|min|m|sus|dim|aug|add|M)?\d{0,2}(?:sus\d|add\d|b\d|#\d)*(?:\/[A-H](?:#|b)?(?:m|sus)?\d{0,2})?\)?$/;

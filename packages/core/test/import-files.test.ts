@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { importFiles, type ImportedItem } from '../src/import/files.js';
 import { buildSong, guessLanguage } from '../src/import/build.js';
-import { rtfToText } from '../src/import/rtf.js';
+import { readRtf, rtfToText } from '../src/import/rtf.js';
 import { parseXml, textOf, child } from '../src/import/xml.js';
 import { readZip } from '../src/import/zip.js';
 import { generatePresentationSlides } from '../src/slides.js';
 import type { Song } from '../src/model.js';
-import { designText } from '../src/design.js';
+import { designText, isShapePath, sanitizeDesign, shapeOutline } from '../src/design.js';
 import { fontFor } from '../src/import/formats/pptxLayout.js';
-import { b64, makePptx, makeZip, pb, PNG_1PX, text } from './helpers/fixtures.js';
+import { b64, makePptx, makeZip, pb, PNG_1PX, text, type Pb } from './helpers/fixtures.js';
 
 function order(song: Song, arrangement = 0): string[] {
   const byId = new Map(song.sections.map((s) => [s.id, s]));
@@ -249,6 +249,177 @@ describe('ProPresenter', () => {
     expect(song.authors).toEqual(['John Newton']);
     expect(order(song)).toEqual(['verse1', 'chorus', 'verse2', 'chorus']);
     expect(song.sections[1]!.lines.en).toEqual(['My chains are gone', 'I have been set free']);
+  });
+});
+
+/** ProPresenter 7 documents as ProPresenter writes them: positions, fills, media and switched-off cues included. */
+describe('ProPresenter 7 slides', () => {
+  const uuid = (s: string): Pb => [[1, s]];
+  const dbl = (v: number) => new Float64Array([v]);
+  const rtf = (s: string, style = '\\fs120') => text(`{\\rtf1\\ansi\\ansicpg1252{\\fonttbl\\f0 Helvetica;}{\\colortbl;\\red255\\green0\\blue0;}\\f0${style} ${s.replace(/\n/g, '\\par ')}}`);
+  interface El {
+    at?: [number, number, number, number];
+    name?: string;
+    rtf?: Uint8Array;
+    media?: string;
+    shape?: Pb;
+    fill?: Pb;
+    stroke?: Pb;
+    hidden?: boolean;
+  }
+  const f = (n: number, v: number): Pb[number] => [n, dbl(v)];
+  const color = (r: number, g: number, b: number): Pb => [f(1, r), f(2, g), f(3, b), f(4, 1)];
+  const media = (path: string): Pb => [[2, [[1, path]]], [5, []]];
+  const element = (e: El): Pb => {
+    const [x, y, w, h] = e.at ?? [0, 0, 1920, 1080];
+    return [[1, [
+      [2, e.name ?? ''],
+      [3, [[1, [f(1, x), f(2, y)]], [2, [f(1, w), f(2, h)]]]],
+      f(5, 1),
+      ...(e.shape ? [[8, e.shape] as Pb[number]] : []),
+      ...(e.media ? [[9, [[3, media(e.media)], [4, 1]]] as Pb[number]] : e.fill ? [[9, [[1, e.fill], [4, 1]]] as Pb[number]] : []),
+      ...(e.stroke ? [[10, [f(2, 6), [3, e.stroke], [5, 1]]] as Pb[number]] : []),
+      ...(e.rtf ? [[13, [[5, e.rtf]]] as Pb[number]] : []),
+      ...(e.hidden ? [[16, 1] as Pb[number]] : []),
+    ]]];
+  };
+  const cue = (id: string, els: El[], opts: { background?: string; off?: boolean } = {}): Pb => [
+    [1, uuid(id)],
+    ...(opts.background ? [[10, [[20, [[5, media(opts.background)]]]]] as Pb[number]] : []),
+    [10, [[23, [[2, [[1, [...els.map((e) => [1, element(e)] as Pb[number]), [6, [f(1, 1920), f(2, 1080)]]]]]]]]]],
+    ...(opts.off ? [] : [[12, 1] as Pb[number]]),
+  ];
+  const doc = (title: string, groups: Array<[string, Pb[]]>, extra: Pb = []): Uint8Array =>
+    pb([
+      [3, title],
+      ...extra,
+      ...groups.map(([name, cues], g) => [12, [[1, [[1, uuid(`G${g}`)], [2, name]]], ...cues.map((_, i) => [2, uuid(`${g}-${i}`)] as Pb[number])]] as Pb[number]),
+      ...groups.flatMap(([, cues]) => cues.map((c) => [13, c] as Pb[number])),
+    ]);
+  const slides = (item: ImportedItem) => {
+    const p = item.kind === 'presentation' ? item : item.alternative;
+    if (p?.kind !== 'presentation') throw new Error('not slides');
+    return p;
+  };
+
+  it('keeps positions, fonts, colours, pictures and backgrounds', async () => {
+    const data = doc('Welcome', [['', [
+      cue('0-0', [
+        { at: [100, 200, 800, 300], rtf: rtf('Welcome', '\\b\\fs160\\cf1\\qc') },
+        { at: [1000, 100, 400, 400], media: 'file:///Users/me/Media/My%20Logo.png' },
+        { at: [0, 0, 100, 100], rtf: rtf('hidden'), hidden: true },
+      ], { background: 'file:///Users/me/Media/loop.mp4' }),
+      cue('0-1', [{ rtf: rtf('Second slide') }]),
+      cue('0-2', [{ rtf: rtf('Switched off') }], { off: true }),
+    ]]], [[6, 'Announcements']]);
+    const res = await importFiles([{ name: 'Welcome.pro', data }, { name: 'My Logo.png', data: PNG_1PX }]);
+    expect(res.problems).toEqual([]);
+    const p = slides(res.items[0]!);
+    expect(p.presentation.slides.map((s) => s.lines)).toEqual([['Welcome'], ['Second slide']]);
+    const [first, second] = p.presentation.slides.map((s) => s.design!);
+    expect(first!.elements[0]).toMatchObject({ kind: 'text', x: 100, y: 200, w: 800, h: 300, size: 80, bold: true, color: '#ff0000', align: 'center' });
+    expect(first!.elements[1]).toMatchObject({ kind: 'image', x: 1000, y: 100, w: 400, h: 400 });
+    // The background plays on until another one replaces it.
+    expect(first!.background).toMatchObject({ kind: 'media', mediaType: 'video' });
+    expect(second!.background).toEqual(first!.background);
+    // The logo was dropped along with the document; the video was not.
+    expect(p.media.map((m) => m.name)).toEqual(['My Logo.png']);
+    expect(p.missing).toEqual(['loop.mp4']);
+  });
+
+  it('takes pictures out of a .probundle', async () => {
+    const data = doc('Pictures', [['', [cue('0-0', [{ media: 'file:///Users/me/pic.png' }])]]]);
+    const res = await importFiles([{ name: 'Pictures.probundle', data: await makeZip({ 'Pictures.pro': data, 'Users/me/pic.png': PNG_1PX }) }]);
+    const p = slides(res.items[0]!);
+    expect(p.presentation.slides).toHaveLength(1);
+    expect(p.media.map((m) => m.name)).toEqual(['pic.png']);
+    expect(p.missing).toBeUndefined();
+  });
+
+  it('draws polygons and freeforms from their own outline, with the border', async () => {
+    const pt = (x: number, y: number): Pb[number] => [2, [[1, [f(1, x), f(2, y)]]]];
+    const data = doc('Shapes', [['', [cue('0-0', [
+      { at: [0, 0, 200, 100], shape: [[1, 1], pt(0.5, 0), pt(1, 1), pt(0, 1), [3, [[1, 7]]]], stroke: color(0, 1, 0) },
+      { at: [0, 0, 200, 100], shape: [[1, 1], [3, [[1, 11], [2, [f(1, 0.2)]]]]], fill: color(0, 0, 1) },
+    ])]]]);
+    const [poly, round] = slides(await one('Shapes.pro', data)).presentation.slides[0]!.design!.elements;
+    expect(poly).toMatchObject({ kind: 'shape', path: 'M50 0 L100 100 L0 100 L50 0 Z', fill: 'transparent', strokeColor: '#00ff00', strokeWidth: 6 });
+    expect(round).toMatchObject({ kind: 'shape', shape: 'rect', radius: 20, fill: '#0000ff' });
+    expect(round).not.toHaveProperty('path');
+  });
+
+  it('splits slides with two text boxes into two languages', async () => {
+    const pair = (id: string, en: string, sq: string) => cue(id, [{ at: [0, 700, 1920, 200], name: 'Translation', rtf: rtf(sq) }, { at: [0, 100, 1920, 200], name: 'Lyrics', rtf: rtf(en) }]);
+    const data = doc('Morning', [
+      ['Verse 1', [pair('0-0', 'The morning sun is rising\nand we will sing to you', 'Dielli i mengjesit po lind\ndhe ne do te kendojme per ty'), pair('0-1', 'You are the light of all the world', 'Ti je drita e gjithe botes')]],
+      ['Chorus', [pair('1-0', 'We lift our hands and give you praise', 'Ne ngrejme duart dhe te lavderojme')]],
+    ]);
+    const song = songOf(await one('Morning.pro', data));
+    expect(song.sections[0]!.lines).toEqual({
+      en: ['The morning sun is rising', 'and we will sing to you', 'You are the light of all the world'],
+      sq: ['Dielli i mengjesit po lind', 'dhe ne do te kendojme per ty', 'Ti je drita e gjithe botes'],
+    });
+  });
+
+  it('reads text boxes from top to bottom, without the stray mark of old song imports', async () => {
+    const data = doc('Notice', [['', [cue('0-0', [{ at: [0, 600, 1920, 200], rtf: rtf('Below') }, { at: [0, 100, 1920, 200], rtf: rtf("',\nAbove") }])]]]);
+    expect(slides(await one('Notice.pro', data)).presentation.slides[0]!.lines).toEqual(['Above', 'Below']);
+  });
+
+  it('says so when a document is empty', async () => {
+    const res = await importFiles([{ name: 'Empty.pro', data: doc('Empty', [['', [cue('0-0', [])]]]) }]);
+    expect(res.items).toEqual([]);
+    expect(res.problems).toMatchObject([{ file: 'Empty.pro', code: 'empty' }]);
+  });
+});
+
+describe('text and song structure found in real files', () => {
+  it('reads the look of RTF text and repairs raw UTF-8', () => {
+    expect(readRtf('{\\rtf1\\ansi{\\fonttbl\\f0 Arial;}{\\colortbl;\\red0\\green128\\blue255;}\\f0\\i\\fs96\\cf1\\qr Hello}')).toMatchObject({ text: 'Hello', style: { font: 'Arial', size: 48, italic: true, color: '#0080ff', align: 'right' } });
+    const raw = String.fromCharCode(...text('{\\rtf1\\ansi\\ansicpg1252 Zemër — këngë}'));
+    expect(rtfToText(raw).trim()).toBe('Zemër — këngë');
+  });
+
+  it('knows part names in other languages', () => {
+    const kinds = ['Strophe 1', 'Refrain', 'Brücke', 'Ritornello', 'Estribillo', 'Strofa 2'].map((label) => buildSong({ fallbackTitle: 'x', parts: [{ label, lines: ['a line'] }] }).song.sections[0]!.kind);
+    expect(kinds).toEqual(['verse', 'chorus', 'bridge', 'chorus', 'chorus', 'verse']);
+  });
+
+  it('groups songs written one line per slide into verses', () => {
+    const lines = ['Morning light is breaking through', 'every hill and every tree', 'all creation sings to you', 'wake my heart to sing with thee', 'Evening falls and stars appear', 'quiet fields are laid to rest', 'still I know that you are near', 'and in you my soul is blessed'];
+    const { song } = buildSong({ fallbackTitle: 'x', parts: lines.map((l) => ({ lines: [l] })) });
+    expect(song.sections.map((s) => s.lines.en?.length)).toEqual([4, 4]);
+  });
+});
+
+describe('drawn outlines', () => {
+  it('accepts only plain outlines and scales them to the shape', () => {
+    expect(isShapePath('M0 0 L100 50 C10 20 30.5 40 0 100 Z')).toBe(true);
+    for (const bad of ['', 'M0 0 url(x)', '"/><script>', 'M0 0 A1 1 0 0 1 2 2', `M${'0 0 L'.repeat(9000)}0 0`]) expect(isShapePath(bad)).toBe(false);
+    expect(shapeOutline({ shape: 'rect', path: 'M0 0 L100 50 Z' }, 300, 200)).toBe('M0 0 L300 100 Z');
+    expect(shapeOutline({ shape: 'triangle' }, 200, 100)).toBe('M100 0 L200 100 L0 100 Z');
+    expect(shapeOutline({ shape: 'rect' }, 200, 100)).toBeUndefined();
+    const d = sanitizeDesign({ elements: [{ kind: 'shape', x: 0, y: 0, w: 10, h: 10, path: 'M0 0 L1 1 Z' }, { kind: 'shape', x: 0, y: 0, w: 10, h: 10, path: '<svg>' }] })!;
+    expect(d.elements.map((e) => 'path' in e)).toEqual([true, false]);
+  });
+
+  it('keeps PowerPoint and Canva freeforms', async () => {
+    const shape = (id: number, path: string) => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="F"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1219200" cy="1219200"/></a:xfrm><a:custGeom><a:pathLst><a:path w="200" h="100">${path}</a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></p:spPr></p:sp>`;
+    const pt = (x: number, y: number) => `<a:pt x="${x}" y="${y}"/>`;
+    const to = (x: number, y: number) => `<a:lnTo>${pt(x, y)}</a:lnTo>`;
+    const move = (x: number, y: number) => `<a:moveTo>${pt(x, y)}</a:moveTo>`;
+    const deck = await makePptx([{ raw:
+      shape(2, `${move(0, 0)}${to(200, 50)}<a:cubicBezTo>${pt(200, 100)}${pt(100, 100)}${pt(0, 100)}</a:cubicBezTo><a:close/>`)
+      + shape(3, `${move(0, 0)}${to(200, 0)}${to(200, 100)}${to(0, 100)}<a:close/>`)
+      + shape(4, `${move(200, 50)}<a:arcTo wR="100" hR="50" stAng="0" swAng="21600000"/><a:close/>`) }]);
+    const item = await one('Canva.pptx', deck);
+    if (item.kind !== 'presentation') throw new Error('not slides');
+    const [free, box, circle] = item.presentation.slides[0]!.design!.elements;
+    expect(free).toMatchObject({ kind: 'shape', path: 'M0 0 L100 50 C100 100 50 100 0 100 Z' });
+    expect(box).toMatchObject({ kind: 'shape', shape: 'rect' });
+    expect(box).not.toHaveProperty('path');
+    expect(circle).toMatchObject({ path: expect.stringMatching(/^M100 50 (C[\d. ]+ ){4}Z$/) });
+    expect((circle as { path: string }).path).toContain(' 50 100 C');
   });
 });
 

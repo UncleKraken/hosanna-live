@@ -242,6 +242,7 @@
   "importFiles.songOrSlides": "Song or slides? Choose how to keep it.",
   "importFiles.unclear": "The parts were not clear.",
   "importFiles.failed": "The slides could not be prepared.",
+  "importFiles.missing": "Pictures or videos not found: {list}. Drop them here together with this file, or export a bundle (.probundle) from ProPresenter and drop that.",
   "importFiles.asSong": "Song",
   "importFiles.asSlides": "Slides",
   "importFiles.willDraw": "The slides will be copied exactly as they look in the file.",

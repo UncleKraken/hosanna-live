@@ -242,6 +242,7 @@
   "importFiles.songOrSlides": "Këngë apo slajde? Zgjidhni si ta ruani.",
   "importFiles.unclear": "Pjesët nuk ishin të qarta.",
   "importFiles.failed": "Slajdet nuk u përgatitën dot.",
+  "importFiles.missing": "Foto ose video që nuk u gjetën: {list}. Hidhi këtu bashkë me këtë skedar, ose eksporto një paketë (.probundle) nga ProPresenter dhe hidhe atë.",
   "importFiles.asSong": "Këngë",
   "importFiles.asSlides": "Slajde",
   "importFiles.willDraw": "Slajdet do të kopjohen ashtu siç duken në skedar.",

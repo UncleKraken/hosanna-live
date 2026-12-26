@@ -17,6 +17,8 @@ export interface ItemView {
   issues?: Array<{ code: string; section?: number }>;
   orderSource?: 'source' | 'generated';
   render?: string;
+  /** Pictures and videos the slides use that were not among the files. */
+  missing?: string[];
 }
 
 export interface ImportItem extends ItemView {
@@ -49,7 +51,7 @@ const BATCH_BYTES = 150 * 1024 * 1024;
 
 /** File types offered by the file picker. */
 export const ACCEPT = [
-  '.show', '.project', '.pro', '.pro4', '.pro5', '.pro6', '.pro6x', '.xml', '.usr', '.txt', '.cho', '.chordpro', '.chopro', '.crd',
+  '.show', '.project', '.pro', '.probundle', '.proplaylist', '.pro4', '.pro5', '.pro6', '.pro6x', '.pro6plx', '.xml', '.usr', '.txt', '.cho', '.chordpro', '.chopro', '.crd',
   '.pptx', '.ppsx', '.potx', '.ppt', '.pps', '.odp', '.key', '.pdf', '.zip', '.db', '.sqlite', '.json', '.ewsx', '.ews',
 ].join(',');
 

@@ -14,6 +14,7 @@ import {
   CANVAS_W,
   defaultAnimation,
   defaultTextStyle,
+  isShapePath,
   type AnimIn,
   type DesignBackground,
   type FontKey,
@@ -460,10 +461,69 @@ function readText(txBody: XmlElement, chain: XmlElement[], master: Part, ph: { t
 // ---------------------------------------------------------------------------
 // Shapes
 
+/** A freeform that is just its box (Canva writes every rectangle like this). */
+const PLAIN_BOX = /^M0 0 (?:L100 0 L100 100 L0 100|L0 100 L100 100 L100 0)(?: L0 0)?(?: Z)?$/;
+
+/** Outline of a freeform shape in a 100 by 100 box. Undefined when it uses formulas instead of plain numbers. */
+function freeform(custom: XmlElement): string | undefined {
+  const out: string[] = [];
+  for (const path of elements(child(custom, 'pathLst') ?? custom, 'path')) {
+    const w = Number(attr(path, 'w'));
+    const h = Number(attr(path, 'h'));
+    if (!(w > 0) || !(h > 0)) return undefined;
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    let x = 0;
+    let y = 0;
+    const show = (px: number, py: number) => `${r((px / w) * 100)} ${r((py / h) * 100)}`;
+    for (const cmd of elements(path)) {
+      const pts = elements(cmd, 'pt').map((p) => [Number(attr(p, 'x')), Number(attr(p, 'y'))] as const);
+      if (pts.some((p) => !p.every(Number.isFinite))) return undefined;
+      const end = pts[pts.length - 1];
+      const n = localName(cmd.name);
+      if (n === 'close') {
+        out.push('Z');
+      } else if (n === 'arcTo') {
+        // Angles in 60000ths of a degree; one curve per quarter turn.
+        const [rx, ry, start, sweep] = ['wR', 'hR', 'stAng', 'swAng'].map((a) => Number(attr(cmd, a))) as [number, number, number, number];
+        if (![rx, ry, start, sweep].every(Number.isFinite)) return undefined;
+        const rad = Math.PI / 180 / 60000;
+        const count = Math.max(1, Math.ceil(Math.abs(sweep) / 5400000 - 1e-6));
+        const step = (sweep * rad) / count;
+        const k = (4 / 3) * Math.tan(step / 4);
+        for (let i = 0, a = start * rad; i < count; i++, a += step) {
+          const cx = x - rx * Math.cos(a);
+          const cy = y - ry * Math.sin(a);
+          const b = a + step;
+          const ex = cx + rx * Math.cos(b);
+          const ey = cy + ry * Math.sin(b);
+          out.push(`C${show(x - k * rx * Math.sin(a), y + k * ry * Math.cos(a))} ${show(ex + k * rx * Math.sin(b), ey - k * ry * Math.cos(b))} ${show(ex, ey)}`);
+          [x, y] = [ex, ey];
+        }
+      } else if (end) {
+        if (n === 'moveTo') out.push(`M${show(...end)}`);
+        else if (n === 'lnTo') out.push(`L${show(...end)}`);
+        else if (n === 'cubicBezTo' && pts.length === 3) out.push(`C${pts.map((p) => show(...p)).join(' ')}`);
+        else if (n === 'quadBezTo' && pts.length === 2) {
+          const [q] = pts as [readonly [number, number], readonly [number, number]];
+          out.push(`C${show(x + (2 / 3) * (q[0] - x), y + (2 / 3) * (q[1] - y))} ${show(end[0] + (2 / 3) * (q[0] - end[0]), end[1] + (2 / 3) * (q[1] - end[1]))} ${show(...end)}`);
+        } else return undefined;
+        [x, y] = end;
+      }
+    }
+  }
+  const path = out.join(' ');
+  return isShapePath(path) ? path : undefined;
+}
+
 /** Turn applied on top of the shape's own rotation (arrows pointing left, up or down). */
-function geometry(spPr: XmlElement | undefined): { kind: ShapeKind | null; round: number; turn?: number } {
+function geometry(spPr: XmlElement | undefined): { kind: ShapeKind | null; round: number; turn?: number; path?: string } {
   const g = child(spPr, 'prstGeom');
-  if (!g) return { kind: child(spPr, 'custGeom') ? null : 'rect', round: 0 };
+  const custom = child(spPr, 'custGeom');
+  if (!g && custom) {
+    const path = freeform(custom);
+    return { kind: path ? 'rect' : null, round: 0, ...(path && !PLAIN_BOX.test(path) ? { path } : {}) };
+  }
+  if (!g) return { kind: 'rect', round: 0 };
   const p = attr(g, 'prst') ?? 'rect';
   if (p === 'rect' || p === 'flowChartProcess' || p === 'flowChartAlternateProcess' || p === 'snip1Rect' || p === 'frame' || p === 'plaque') return { kind: 'rect', round: p === 'flowChartAlternateProcess' ? 0.17 : 0 };
   if (p === 'roundRect' || p === 'round2SameRect' || p === 'round1Rect') {
@@ -649,7 +709,7 @@ function shapeElements(ctx: Ctx, sp: XmlElement, map: Mapper, part: Part, onSlid
   }
   const hasFill = !!fill && fill.alpha > 0.02 && !picUrl;
   // A plain or rounded box with text: one text part with a coloured box behind it.
-  if (text && hasFill && geo.kind === 'rect' && !fill!.to && !line && !picUrl) {
+  if (text && hasFill && geo.kind === 'rect' && !geo.path && !fill!.to && !line && !picUrl) {
     out.push(
       textElement(ctx, pos, text, bodyPr, {
         fill: fill!.color,
@@ -672,7 +732,7 @@ function shapeElements(ctx: Ctx, sp: XmlElement, map: Mapper, part: Part, onSlid
         const turned = geo.turn === 90 || geo.turn === -90;
         const box = turned ? { ...pos, x: Math.round(pos.x + (pos.w - pos.h) / 2), y: Math.round(pos.y + (pos.h - pos.w) / 2), w: pos.h, h: pos.w } : pos;
         out.push({
-          id: newId(), kind: 'shape', shape: geo.kind, anim: still(), ...box, rotation: ((pos.rotation + (geo.turn ?? 0) + 540) % 360) - 180,
+          id: newId(), kind: 'shape', shape: geo.kind, ...(geo.path ? { path: geo.path } : {}), anim: still(), ...box, rotation: ((pos.rotation + (geo.turn ?? 0) + 540) % 360) - 180,
           opacity: hasFill ? Math.max(0.05, fill!.alpha) : 1,
           fill: hasFill ? fill!.color : 'transparent', fillTo: hasFill ? fill!.to : null,
           strokeColor: line?.color ?? '#ffffff', strokeWidth: line ? Math.min(60, Math.max(1, Math.round(line.width * ctx.k))) : 0,

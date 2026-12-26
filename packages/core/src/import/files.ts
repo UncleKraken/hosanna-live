@@ -7,7 +7,8 @@
 import type { Presentation } from '../model.js';
 import { newId, nowIso } from '../ids.js';
 import { chordProToSong, looksLikeChordPro } from './formats/chordpro.js';
-import { easyWorshipToSong, type EasyWorshipSongRow } from './formats/easyworship.js';
+import { fileName, mediaKind, mediaRef } from './formats/boxes.js';
+import { easyWorshipSchedule, easyWorshipToSong, type EasyWorshipSongRow } from './formats/easyworship.js';
 import { findFreeShowShows, freeShowToSong } from './formats/freeshow.js';
 import { openLpRowToSong, type OpenLpSongRow } from './formats/openlp.js';
 import { isOpenLyrics, openLyricsToSong } from './formats/openlyrics.js';
@@ -35,10 +36,14 @@ export interface ImportFilesOptions {
   language?: string;
 }
 
+interface InnerOptions extends ImportFilesOptions {
+  pool?: MediaPool;
+}
+
 /** Extensions the importer understands, for file pickers. */
 export const IMPORT_EXTENSIONS = [
-  '.show', '.project', '.pro', '.pro4', '.pro5', '.pro6', '.pro6x', '.xml', '.usr', '.txt', '.cho', '.chordpro', '.chopro', '.crd',
-  '.pptx', '.ppsx', '.potx', '.ppt', '.pps', '.odp', '.key', '.pdf', '.zip', '.db', '.sqlite', '.json',
+  '.show', '.project', '.pro', '.probundle', '.proplaylist', '.pro4', '.pro5', '.pro6', '.pro6x', '.pro6plx', '.xml', '.usr', '.txt', '.cho', '.chordpro', '.chopro', '.crd',
+  '.pptx', '.ppsx', '.potx', '.ppt', '.pps', '.odp', '.key', '.pdf', '.zip', '.db', '.sqlite', '.json', '.ewsx', '.ews',
 ];
 
 const MAX_ZIP_ENTRIES = 5000;
@@ -61,18 +66,80 @@ function emptyPresentation(title: string, fileName: string, source: string): Pre
   return { id: newId(), version: 1, createdAt: now, updatedAt: now, title, slides: [], source, fileName, tags: [] };
 }
 
-function proItem(doc: ProDocument, file: string, format: SourceFormat): ImportedItem {
+/** Pictures, videos and sounds that came with the documents, by lower-case file name. */
+type MediaPool = Map<string, Array<{ path: string; read(): Promise<Uint8Array> }>>;
+
+/** Kinds of file the host can store and show. */
+const USABLE_MEDIA = /\.(png|jpe?g|gif|webp|mp4|m4v|mov|webm|mp3|m4a|wav|ogg|aac|flac)$/i;
+
+function poolOf(entries: Array<{ name: string; read(): Promise<Uint8Array> }>): MediaPool {
+  const pool: MediaPool = new Map();
+  for (const e of entries) {
+    if (!USABLE_MEDIA.test(e.name)) continue;
+    const key = fileName(e.name).toLowerCase();
+    pool.set(key, [...(pool.get(key) ?? []), { path: e.name, read: e.read }]);
+  }
+  return pool;
+}
+
+/** The file a document points to. Paths come from another computer, so the file name decides; folders settle ties. */
+function findMedia(pool: MediaPool | undefined, path: string) {
+  const list = pool?.get(fileName(path).toLowerCase()) ?? [];
+  if (list.length < 2) return list[0];
+  const parts = (p: string) => {
+    try {
+      p = decodeURIComponent(p);
+    } catch {
+      /* keep as written */
+    }
+    return p.toLowerCase().split(/[\\/]/).reverse();
+  };
+  const want = parts(path);
+  const score = (p: string) => {
+    const have = parts(p);
+    let n = 0;
+    while (n < want.length && want[n] === have[n]) n++;
+    return n;
+  };
+  return [...list].sort((a, b) => score(b.path) - score(a.path))[0];
+}
+
+/** Attach the files the slides use, and list the ones that are not there. */
+async function attachMedia(pres: ImportedPresentation, pool: MediaPool | undefined): Promise<void> {
+  const paths = new Set<string>();
+  for (const s of pres.presentation.slides) {
+    const d = s.design;
+    if (!d) continue;
+    const urls = [...d.elements.map((e) => (e.kind === 'image' || e.kind === 'video' ? e.url : '')), d.background?.kind === 'media' ? d.background.url : '', d.audio?.url ?? ''];
+    for (const u of urls) if (u.startsWith('import:')) paths.add(u.slice('import:'.length));
+  }
+  const missing = new Set<string>();
+  for (const path of paths) {
+    const hit = findMedia(pool, path);
+    if (hit) pres.media.push({ ref: mediaRef(path), name: fileName(hit.path), data: await hit.read() });
+    else missing.add(fileName(path));
+  }
+  if (missing.size) pres.missing = [...missing];
+}
+
+async function proItem(doc: ProDocument, file: string, format: SourceFormat, pool: MediaPool | undefined): Promise<ImportedItem | null> {
   const title = baseName(file);
   const likeness = songLikeness(doc);
   const song = asSong(proToSong(doc, title));
   const pres: ImportedPresentation = { kind: 'presentation', presentation: proToPresentation(doc, title, file, 'propresenter'), media: [] };
+  if (!pres.presentation.slides.length) return null;
+  await attachMedia(pres, pool);
   if (likeness >= 0.5) return { ...song, file, format, alternative: pres };
   // Slides one line each with no group names: lyrics or slides? Ask.
   if (likeness >= 0.25) pres.needsReview = true;
   return { ...pres, file, format, alternative: song };
 }
 
-export async function importFiles(files: InputFile[], opts: ImportFilesOptions = {}): Promise<ImportOutcome> {
+export async function importFiles(files: InputFile[], options: ImportFilesOptions = {}): Promise<ImportOutcome> {
+  return importAll(files, { ...options, pool: poolOf(files.map((f) => ({ name: f.name, read: async () => f.data }))) });
+}
+
+async function importAll(files: InputFile[], opts: InnerOptions): Promise<ImportOutcome> {
   const out: ImportOutcome = { items: [], problems: [] };
   const ew: { songs?: InputFile; words?: InputFile } = {};
   for (const f of files) {
@@ -81,11 +148,22 @@ export async function importFiles(files: InputFile[], opts: ImportFilesOptions =
     else if (lower === 'songwords.db') ew.words = f;
     else await importOne(f, opts, out, 0);
   }
-  if (ew.songs || ew.words) importEasyWorship(ew, opts, out);
+  if (ew.songs || ew.words) {
+    try {
+      importEasyWorship(ew, opts, out);
+    } catch (err) {
+      out.problems.push({ file: (ew.songs ?? ew.words)!.name, code: 'damaged', format: 'easyworship', detail: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  // Pictures and videos dropped next to a presentation that uses them are not problems.
+  const used = new Set(
+    out.items.flatMap((i) => [i, i.alternative]).flatMap((i) => (i?.kind === 'presentation' ? i.media.map((m) => m.name.toLowerCase()) : [])),
+  );
+  out.problems = out.problems.filter((p) => !(p.code === 'unsupported' && mediaKind(p.file) && used.has(fileName(p.file).toLowerCase())));
   return out;
 }
 
-async function importOne(f: InputFile, opts: ImportFilesOptions, out: ImportOutcome, depth: number): Promise<void> {
+async function importOne(f: InputFile, opts: InnerOptions, out: ImportOutcome, depth: number): Promise<void> {
   const ext = extOf(f.name);
   const file = f.name;
   const title = baseName(file);
@@ -136,6 +214,20 @@ async function importOne(f: InputFile, opts: ImportFilesOptions, out: ImportOutc
       push({ kind: 'presentation', presentation: emptyPresentation(title, file, 'pdf'), media: [], render: 'pdf', renderData: f.data }, 'pdf');
       return;
     }
+    if (ext === '.ewsx' && isZip(f.data) && opts.openSqlite) {
+      const entry = readZip(f.data).find((e) => fileName(e.name).toLowerCase() === 'main.db');
+      const db = entry ? opts.openSqlite(await entry.read()) : null;
+      if (db) {
+        try {
+          const found = easyWorshipSchedule(db, file);
+          for (const item of found) out.items.push({ ...item.item, file: `${file}#${item.title}`, format: 'easyworship' });
+          if (!found.length) out.problems.push({ file, code: 'empty', format: 'easyworship' });
+        } finally {
+          db.close();
+        }
+        return;
+      }
+    }
     if (ext === '.ewsx' || ext === '.ews' || ext === '.ewp') {
       out.problems.push({ file, code: 'needs-export', format: 'easyworship', hint: 'importFiles.hint.easyworship' });
       return;
@@ -148,9 +240,11 @@ async function importOne(f: InputFile, opts: ImportFilesOptions, out: ImportOutc
         return;
       }
       const inner: InputFile[] = [];
-      for (const e of entries.slice(0, MAX_ZIP_ENTRIES)) inner.push({ name: `${file}/${e.name}`, data: await e.read() });
+      // Pictures and videos are only unpacked when a document uses them.
+      const media = entries.filter((e) => mediaKind(e.name));
+      for (const e of entries.slice(0, MAX_ZIP_ENTRIES)) if (!mediaKind(e.name)) inner.push({ name: `${file}/${e.name}`, data: await e.read() });
       const before = out.items.length + out.problems.length;
-      const res = await importFiles(inner, opts);
+      const res = await importAll(inner, { ...opts, pool: poolOf(media) });
       out.items.push(...res.items);
       // Inside archives, skip files we do not know (pictures, fonts).
       out.problems.push(...res.problems.filter((p) => p.code !== 'unsupported'));
@@ -164,7 +258,9 @@ async function importOne(f: InputFile, opts: ImportFilesOptions, out: ImportOutc
     // ---- ProPresenter 7 (binary .pro) ------------------------------------
     const isText = looksLikeText(f.data);
     if (ext === '.pro' && !isText) {
-      out.items.push(proItem(readProPresenter7(f.data), file, 'propresenter7'));
+      const item = await proItem(readProPresenter7(f.data), file, 'propresenter7', opts.pool);
+      if (item) out.items.push(item);
+      else out.problems.push({ file, code: 'empty', format: 'propresenter7' });
       return;
     }
     if (!isText) {
@@ -194,7 +290,9 @@ async function importOne(f: InputFile, opts: ImportFilesOptions, out: ImportOutc
     if (trimmed.startsWith('<')) {
       const root = parseXml(text);
       if (isProPresenterXml(root)) {
-        out.items.push(proItem(readProPresenterXml(root), file, 'propresenter6'));
+        const item = await proItem(readProPresenterXml(root), file, 'propresenter6', opts.pool);
+        if (item) out.items.push(item);
+        else out.problems.push({ file, code: 'empty', format: 'propresenter6' });
         return;
       }
       if (isOpenLyrics(root)) return push(asSong(openLyricsToSong(root, title)), 'openlyrics');
@@ -244,6 +342,11 @@ function importEasyWorship(ew: { songs?: InputFile; words?: InputFile }, opts: I
   }
   if (!opts.openSqlite) {
     out.problems.push({ file, code: 'unsupported', format: 'easyworship' });
+    return;
+  }
+  if (![ew.songs, ew.words].every((f) => new TextDecoder().decode(f.data.subarray(0, 15)) === 'SQLite format 3')) {
+    // EasyWorship 2009 and older: the same names, another kind of database.
+    out.problems.push({ file, code: 'needs-export', format: 'easyworship', hint: 'importFiles.hint.easyworship' });
     return;
   }
   const songsDb = opts.openSqlite(ew.songs.data);

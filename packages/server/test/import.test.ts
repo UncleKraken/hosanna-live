@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HostServer } from '../src/server.js';
 import { findSoffice } from '../src/convert.js';
-import { makePptx, PNG_1PX } from '../../core/test/helpers/fixtures.js';
+import { makePptx, makeZip, pb, PNG_1PX, type Pb } from '../../core/test/helpers/fixtures.js';
 
 let server: HostServer;
 let dir: string;
@@ -77,6 +77,61 @@ describe('file import', () => {
     expect(song.languages).toEqual(['sq']);
     expect(song.sections[0].lines.sq).toEqual(['Hiri i Zotit është i madh', 'për ne']);
     expect(res.items[0].saved).toBe(true);
+  });
+
+  it('reads EasyWorship numbers that are too large for JavaScript', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'ew-'));
+    const db = new DatabaseSync(join(d, 'Songs.db'));
+    db.exec('CREATE TABLE song (rowid INTEGER PRIMARY KEY, title TEXT, author TEXT, vendor_id INTEGER, song_item_uid INTEGER)');
+    db.exec("INSERT INTO song VALUES (1, 'Drita', 'Ana', 1234567, 9223372036854775807)");
+    db.close();
+    const { words } = easyWorshipDbs();
+    const res = await upload([['Songs.db', readFileSync(join(d, 'Songs.db'))], ['SongWords.db', words]], '?save=none');
+    rmSync(d, { recursive: true, force: true });
+    expect(res.problems).toEqual([]);
+    expect(res.items[0].song).toMatchObject({ title: 'Drita', ccliNumber: '1234567' });
+  });
+
+  it('imports the songs of an EasyWorship schedule', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'ew-'));
+    const db = new DatabaseSync(join(d, 'main.db'));
+    db.exec(`CREATE TABLE presentation (rowid INTEGER PRIMARY KEY, title TEXT, author TEXT, presentation_type INTEGER, order_index INTEGER);
+      CREATE TABLE slide (rowid INTEGER PRIMARY KEY, presentation_id INTEGER, order_index INTEGER);
+      CREATE TABLE element (rowid INTEGER PRIMARY KEY, slide_id INTEGER, element_uid TEXT, foreground_resource_id INTEGER, order_index INTEGER);
+      CREATE TABLE resource_text (rowid INTEGER PRIMARY KEY, resource_id INTEGER, rtf TEXT);
+      INSERT INTO presentation VALUES (1, 'Dita e re', 'Beni', 6, 0);
+      INSERT INTO slide VALUES (1, 1, 1), (2, 1, 0);
+      INSERT INTO element VALUES (1, 1, 'WORDS', 1, 0), (2, 2, 'WORDS', 2, 0);
+      INSERT INTO resource_text VALUES (1, 1, '{\\rtf1\\ansi Dora e tij na mban}'), (2, 2, '{\\rtf1\\ansi Lind nje dite e re}');`);
+    db.close();
+    const zip = await makeZip({ 'main.db': readFileSync(join(d, 'main.db')) });
+    rmSync(d, { recursive: true, force: true });
+    const res = await upload([['Sunday.ewsx', zip]], '?save=none');
+    expect(res.problems).toEqual([]);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0].kind).toBe('song');
+    expect(res.items[0].song.title).toBe('Dita e re');
+    expect(res.items[0].song.sections.flatMap((s: any) => Object.values(s.lines).flat())).toEqual(['Lind nje dite e re', 'Dora e tij na mban']);
+  });
+
+  it('stores the pictures of a ProPresenter bundle and names the ones that are missing', async () => {
+    const picture = (path: string): Pb => [[1, [[1, [
+      [3, [[2, [[1, new Float64Array([400])], [2, new Float64Array([300])]]]]],
+      [9, [[3, [[2, [[1, path]]], [5, []]]], [4, 1]]],
+    ]]]]];
+    const doc = pb([
+      [3, 'Njoftime'],
+      [12, [[1, [[1, [[1, 'g']]]]], [2, [[1, 'c']]]]],
+      [13, [[1, [[1, 'c']]], [10, [[23, [[2, [[1, [...picture('file:///a/here.png'), ...picture('file:///a/gone.png')]]]]]]]]]],
+    ]);
+    const res = await upload([['Njoftime.probundle', await makeZip({ 'Njoftime.pro': doc, 'a/here.png': PNG_1PX })]]);
+    expect(res.problems).toEqual([]);
+    const [item] = res.items;
+    expect(item.missing).toEqual(['gone.png']);
+    const els = item.presentation.slides[0].design.elements;
+    expect(els).toHaveLength(1);
+    expect(els[0].kind).toBe('image');
+    expect((await get(els[0].url)).status).toBe(200);
   });
 
   it('stores presentation pictures and saves slides', async () => {

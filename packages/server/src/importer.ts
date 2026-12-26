@@ -59,6 +59,8 @@ export interface ImportItemView {
   /** Token for GET /api/import/render/:token, which returns a PDF to draw into slide pictures. */
   render?: string;
   alternative?: Omit<ImportItemView, 'key' | 'file' | 'format' | 'saved' | 'alternative' | 'duplicateOf'>;
+  /** Pictures and videos the slides use that were not among the files. */
+  missing?: string[];
   saved: boolean;
   duplicateOf?: { id: string; title: string };
 }
@@ -107,7 +109,17 @@ function sqliteOpener(tmpDir: string) {
       return null;
     }
     return {
-      all: (sql) => db.prepare(sql).all() as Array<Record<string, unknown>>,
+      all: (sql) => {
+        // EasyWorship keeps revision numbers and dates too large for a plain number.
+        const query = db.prepare(sql);
+        query.setReadBigInts(true);
+        return (query.all() as Array<Record<string, unknown>>).map((row) => {
+          for (const [k, v] of Object.entries(row)) {
+            if (typeof v === 'bigint') row[k] = v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : String(v);
+          }
+          return row;
+        });
+      },
       tables: () => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((r) => r.name),
       close: () => {
         db.close();
@@ -216,7 +228,7 @@ export function registerImportRoutes(ctx: ImportContext): void {
     let render: string | undefined;
     const data = item.renderData;
     if (data && (item.render === 'pdf' || (item.render === 'office' && canConvert))) render = keepForRender(file, data, item.render);
-    return { kind: 'presentation', presentation, needsReview: !!item.needsReview, ...(render ? { render } : {}) };
+    return { kind: 'presentation', presentation, needsReview: !!item.needsReview, ...(render ? { render } : {}), ...(item.missing ? { missing: item.missing } : {}) };
   };
 
   // ---- POST /api/import/files (multipart) -------------------------------

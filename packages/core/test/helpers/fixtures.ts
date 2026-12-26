@@ -82,13 +82,18 @@ function varint(n: number): number[] {
   return out;
 }
 
-export type Pb = Array<[number, string | number | Uint8Array | Pb]>;
+/** A Float64Array of one number is written as a protobuf double. */
+export type Pb = Array<[number, string | number | Uint8Array | Float64Array | Pb]>;
 
 export function pb(fields: Pb): Uint8Array {
   const out: number[] = [];
   for (const [field, value] of fields) {
     if (typeof value === 'number') {
       out.push(...varint((field << 3) | 0), ...varint(value));
+      continue;
+    }
+    if (value instanceof Float64Array) {
+      out.push(...varint((field << 3) | 1), ...new Uint8Array(value.buffer, value.byteOffset, 8));
       continue;
     }
     const bytes = typeof value === 'string' ? enc.encode(value) : value instanceof Uint8Array ? value : pb(value);
