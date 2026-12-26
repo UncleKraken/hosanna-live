@@ -242,6 +242,7 @@
   "importFiles.songOrSlides": "Cântare sau diapozitive? Alege cum să fie păstrat.",
   "importFiles.unclear": "Părțile nu au fost clare.",
   "importFiles.failed": "Diapozitivele nu au putut fi pregătite.",
+  "importFiles.missing": "Imagini sau videoclipuri negăsite: {list}. Trage-le aici împreună cu acest fișier sau exportă un pachet (.probundle) din ProPresenter și trage-l aici.",
   "importFiles.asSong": "Cântare",
   "importFiles.asSlides": "Diapozitive",
   "importFiles.willDraw": "Diapozitivele vor fi copiate exact cum arată în fișier.",

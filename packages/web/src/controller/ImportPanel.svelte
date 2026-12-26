@@ -92,6 +92,11 @@
   const presDone = $derived(done.filter((i) => i.kind === 'presentation').length);
 
   /** "12 slides · 38 text boxes · 9 pictures · 1 video · 1 music track" for an editable deck. */
+  /** The first few names of a long list. */
+  function someOf(names: string[]): string {
+    return names.slice(0, 4).join(', ') + (names.length > 4 ? ` … (${names.length})` : '');
+  }
+
   function contents(p: Presentation | undefined): string {
     if (!p) return '';
     const els = p.slides.flatMap((s) => s.design?.elements ?? []);
@@ -236,6 +241,7 @@
     {:else if view.presentation}
       <input bind:value={reviewTitle} placeholder={view.presentation.title} aria-label={app.t('import.titleLabel')} />
       {#if view.render}<p class="muted small">{app.t('importFiles.willDraw')}</p>{/if}
+      {#if view.missing?.length}<p class="warn small">{app.t('importFiles.missing', { list: someOf(view.missing) })}</p>{/if}
       <div class="slides">
         {#each view.presentation.slides.slice(0, 60) as s, i (s.id)}
           <div class="slide" title={s.lines.join('\n')}>
@@ -324,6 +330,7 @@
                       <span class="grow t">{titleOf(i)}</span>
                     </div>
                     <span class="muted small">{contents(i.presentation)}</span>
+                    {#if i.missing?.length}<p class="warn small">{app.t('importFiles.missing', { list: someOf(i.missing) })}</p>{/if}
                     <div class="row acts">
                       <button class="small-btn" onclick={() => app.openDesigner({ kind: 'edit', presentationId: i.presentation!.id })}>{app.t('slides.edit')}</button>
                       <button class="small-btn" onclick={() => showItem(i)}>{app.t('songs.showNow')}</button>

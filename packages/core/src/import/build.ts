@@ -97,6 +97,35 @@ export function guessLanguage(lines: string[]): LangCode {
   return 'und';
 }
 
+// Common words of the other languages the app speaks, for the second language of bilingual songs.
+const OTHER_WORDS: Record<LangCode, string[]> = {
+  de: ['und', 'der', 'die', 'das', 'ich', 'du', 'dein', 'deine', 'mein', 'ist', 'nicht', 'mich', 'dich', 'herr', 'wir', 'zu', 'den', 'auf'],
+  it: ['il', 'che', 'di', 'tuo', 'tua', 'mio', 'mia', 'sei', 'signore', 'gesù', 'io', 'nel', 'per', 'non', 'con', 'noi'],
+  es: ['el', 'que', 'tu', 'mi', 'señor', 'jesús', 'los', 'en', 'eres', 'yo', 'con', 'por', 'no', 'dios', 'es', 'y'],
+  pt: ['o', 'que', 'teu', 'tua', 'meu', 'minha', 'senhor', 'jesus', 'não', 'em', 'és', 'eu', 'com', 'deus', 'os', 'é'],
+  fr: ['le', 'la', 'les', 'et', 'je', 'tu', 'ton', 'ta', 'mon', 'ma', 'est', 'seigneur', 'dieu', 'nous', 'dans', 'pour', 'jésus'],
+  ro: ['și', 'în', 'este', 'tu', 'meu', 'mea', 'tău', 'ta', 'doamne', 'domnul', 'isus', 'eu', 'pe', 'cu', 'sunt', 'nu', 'să'],
+};
+
+/** Like guessLanguage, but also tells the app's other languages apart. */
+export function guessAnyLanguage(lines: string[]): LangCode {
+  const known = guessLanguage(lines);
+  const words = lines.join(' ').toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  if (words.length < 4) return known;
+  if (words.filter((w) => /\p{Script=Greek}/u.test(w)).length > words.length / 2) return 'el';
+  const share = (set: Set<string>) => words.filter((w) => set.has(w)).length / words.length;
+  let best = known;
+  let score = known === 'en' ? share(EN_WORDS) : known === 'sq' ? share(SQ_WORDS) + words.filter((w) => /ë/.test(w)).length / words.length : 0.1;
+  for (const [lang, list] of Object.entries(OTHER_WORDS)) {
+    const s = share(new Set(list));
+    if (s > score) {
+      best = lang;
+      score = s;
+    }
+  }
+  return best;
+}
+
 export function buildSong(input: SongInput): LyricsImportResult {
   let lang = input.language ?? 'und';
   if (lang === 'und') {
@@ -139,8 +168,7 @@ export function buildSong(input: SongInput): LyricsImportResult {
 
   // ---- no labels at all: find the structure from repeats ----------------
   const hasLabels = resolved.some((r) => r.kind);
-  let parts = hasLabels ? resolved : stanzas(resolved, primary);
-  if (!hasLabels) parts = mergeRepeatedRuns(resolved, primary);
+  const parts = hasLabels ? resolved : mergeRepeatedRuns(stanzas(resolved, primary), primary);
   const counts = new Map<string, number>();
   for (const r of parts) counts.set(contentKey(r.lines, primary), (counts.get(contentKey(r.lines, primary)) ?? 0) + 1);
   if (!hasLabels) {

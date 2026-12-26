@@ -150,9 +150,31 @@ export const SHAPE_CLIP: Partial<Record<ShapeKind, string>> = {
   parallelogram: 'polygon(25% 0, 100% 0, 75% 100%, 0 100%)',
 };
 
+/**
+ * Outline drawn inside a 100 by 100 box ("M0 0 L100 50 L0 100 Z"; only M, L, C
+ * and Z, absolute numbers), scaled to the size of the shape.
+ */
+const SHAPE_PATH_RE = /^M(?:[MLCZ ]|-?\d{1,4}(?:\.\d{1,3})?(?=[MLCZ ]|$))+$/;
+export const MAX_SHAPE_PATH = 20_000;
+
+export function isShapePath(v: unknown): v is string {
+  return typeof v === 'string' && v.length <= MAX_SHAPE_PATH && SHAPE_PATH_RE.test(v);
+}
+
+/** The outline of a shape for a box of w by h, or undefined for shapes drawn with borders and rounding. */
+export function shapeOutline(el: Pick<ShapeElement, 'shape' | 'path'>, w: number, h: number): string | undefined {
+  const clip = SHAPE_CLIP[el.shape];
+  const path = el.path ?? (clip && `M${clip.replace(/^polygon\(|\)$|%/g, '').split(',').map((p) => p.trim()).join(' L')} Z`);
+  if (!path) return undefined;
+  let i = 0;
+  return path.replace(/-?\d+(?:\.\d+)?/g, (n) => String(Math.round(Number(n) * (i++ % 2 ? h : w)) / 100));
+}
+
 export interface ShapeElement extends ElementBase {
   kind: 'shape';
   shape: ShapeKind;
+  /** Outline of an imported shape that is not one of SHAPES; drawn instead of `shape`. */
+  path?: string;
   /** Hex colour, or "transparent" for an outline only. */
   fill: string;
   /** Second colour for a gradient fill; null = solid. */
@@ -395,6 +417,7 @@ export function sanitizeElement(input: unknown, opts: { allowContent?: boolean }
         ...base,
         kind: 'shape',
         shape: pick(e.shape, SHAPES, 'rect'),
+        ...(isShapePath(e.path) ? { path: e.path } : {}),
         // "transparent": an outline only (PowerPoint shapes with no fill).
         fill: e.fill === 'transparent' ? 'transparent' : hex(e.fill, '#f2c14e'),
         fillTo: typeof e.fillTo === 'string' && HEX_RE.test(e.fillTo) ? e.fillTo.toLowerCase() : null,

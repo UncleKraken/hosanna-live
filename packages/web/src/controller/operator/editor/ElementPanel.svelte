@@ -258,7 +258,7 @@
       {#if element.kind === 'shape'}
         <div class="grid5">
           {#each SHAPES as sh (sh)}
-            <button aria-pressed={element.shape === sh} onclick={() => onpatch(sh === 'line' && element.shape !== 'line' ? { shape: sh, h: 14, y: Math.round(element.y + element.h / 2 - 7) } : element.shape === 'line' && sh !== 'line' ? { shape: sh, h: Math.max(element.h, element.w / 2), y: Math.round(element.y - element.w / 4) } : { shape: sh })} aria-label={app.t(`editor.shape.${sh}`)} use:hint={app.t(`editor.shape.${sh}`)}>
+            <button aria-pressed={element.shape === sh && !element.path} onclick={() => onpatch({ path: undefined, ...(sh === 'line' && element.shape !== 'line' ? { shape: sh, h: 14, y: Math.round(element.y + element.h / 2 - 7) } : element.shape === 'line' && sh !== 'line' ? { shape: sh, h: Math.max(element.h, element.w / 2), y: Math.round(element.y - element.w / 4) } : { shape: sh }) })} aria-label={app.t(`editor.shape.${sh}`)} use:hint={app.t(`editor.shape.${sh}`)}>
               <span class="shp {sh}" style:clip-path={SHAPE_CLIP[sh]}></span>
             </button>
           {/each}
@@ -274,16 +274,14 @@
         {#if element.fillTo}
           <input class="picker wide-picker" type="color" value={element.fillTo} oninput={(e) => onpatch({ fillTo: (e.target as HTMLInputElement).value })} aria-label={app.t('editor.gradient')} />
         {/if}
-        {#if element.shape === 'rect'}
+        {#if element.shape === 'rect' && !element.path}
           <label class="slider">{app.t('editor.corners')} <span>{element.radius}</span>
             <input type="range" min="0" max="300" step="2" value={element.radius} oninput={(e) => onpatch({ radius: num(e) })} />
           </label>
         {/if}
-        {#if !SHAPE_CLIP[element.shape]}
-          <label class="slider">{app.t('editor.border')} <span>{element.strokeWidth}</span>
-            <input type="range" min="0" max="40" step="1" value={element.strokeWidth} oninput={(e) => onpatch({ strokeWidth: num(e) })} />
-          </label>
-        {/if}
+        <label class="slider">{app.t('editor.border')} <span>{element.strokeWidth}</span>
+          <input type="range" min="0" max="40" step="1" value={element.strokeWidth} oninput={(e) => onpatch({ strokeWidth: num(e) })} />
+        </label>
       {/if}
 
       <label class="slider" use:hint={h('seeThrough')}>{app.t('editor.seeThrough')} <span>{Math.round(element.opacity * 100)}%</span>

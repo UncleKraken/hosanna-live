@@ -14,12 +14,13 @@ import type {
   ElementAnimation,
   FontKey,
   MotionPreset,
+  ShapeElement,
   SlideDesign,
   SlideElement,
   TextStyle,
   TransitionKind,
 } from '@hosanna/core';
-import { isLoop, SHAPE_CLIP } from '@hosanna/core';
+import { isLoop, shapeOutline } from '@hosanna/core';
 import { buildLoop } from './loops/player';
 
 /** System stacks for the classic names, then the open fonts bundled with the app. */
@@ -248,6 +249,34 @@ export interface BuildOptions {
  * One element as DOM. Structure: .hl-el (place, rotation, opacity) >
  * .hl-el-anim (in/out animations) > .hl-el-loop (looping motion) > content.
  */
+let gradientId = 0;
+
+/** Stars, arrows and imported outlines: drawn as SVG so that they can have a border. */
+function outlineSvg(el: ShapeElement, outline: string): SVGSVGElement {
+  const make = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>): SVGElementTagNameMap[K] => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  };
+  const svg = make('svg', { viewBox: `0 0 ${el.w} ${el.h}`, preserveAspectRatio: 'none', width: '100%', height: '100%' });
+  svg.style.cssText = 'display:block;overflow:visible';
+  let fill = el.fill === 'transparent' ? 'none' : el.fill;
+  if (el.fillTo) {
+    const id = `hl-grad-${++gradientId}`;
+    const g = make('linearGradient', { id, x1: '0', y1: '0', x2: '1', y2: '1' });
+    g.append(make('stop', { offset: '0', 'stop-color': el.fill }), make('stop', { offset: '1', 'stop-color': el.fillTo }));
+    svg.append(g);
+    fill = `url(#${id})`;
+  }
+  const path = make('path', { d: outline, fill, 'fill-rule': 'evenodd' });
+  if (el.strokeWidth > 0) {
+    path.setAttribute('stroke', el.strokeColor);
+    path.setAttribute('stroke-width', String(el.strokeWidth));
+  }
+  svg.append(path);
+  return svg;
+}
+
 export function buildElement(el: SlideElement, opts: BuildOptions = {}): HTMLDivElement {
   const outer = div(`hl-el k-${el.kind}`);
   outer.dataset.id = el.id;
@@ -295,12 +324,17 @@ export function buildElement(el: SlideElement, opts: BuildOptions = {}): HTMLDiv
     case 'shape': {
       const sh = div('hl-shape');
       const st = sh.style;
+      const outline = shapeOutline(el, el.w, el.h);
+      if (outline) {
+        sh.append(outlineSvg(el, outline));
+        loop.append(sh);
+        break;
+      }
       st.background = el.fillTo ? `linear-gradient(135deg, ${el.fill}, ${el.fillTo})` : el.fill;
       if (el.shape === 'ellipse') st.borderRadius = '50%';
-      else if (SHAPE_CLIP[el.shape]) st.clipPath = SHAPE_CLIP[el.shape]!;
       else if (el.shape === 'rect') st.borderRadius = `${el.radius}px`;
       else if (el.shape === 'line') st.borderRadius = `${Math.min(el.h, el.w) / 2}px`;
-      if (el.strokeWidth > 0 && !SHAPE_CLIP[el.shape]) st.border = `${el.strokeWidth}px solid ${el.strokeColor}`;
+      if (el.strokeWidth > 0) st.border = `${el.strokeWidth}px solid ${el.strokeColor}`;
       loop.append(sh);
       break;
     }

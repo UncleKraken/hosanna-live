@@ -242,6 +242,7 @@
   "importFiles.songOrSlides": "Ύμνος ή διαφάνειες; Επιλέξτε πώς θα κρατηθεί.",
   "importFiles.unclear": "Τα μέρη δεν ήταν σαφή.",
   "importFiles.failed": "Δεν ήταν δυνατή η προετοιμασία των διαφανειών.",
+  "importFiles.missing": "Δεν βρέθηκαν εικόνες ή βίντεο: {list}. Σύρετέ τα εδώ μαζί με αυτό το αρχείο ή εξαγάγετε ένα πακέτο (.probundle) από το ProPresenter και σύρετέ το εδώ.",
   "importFiles.asSong": "Ύμνος",
   "importFiles.asSlides": "Διαφάνειες",
   "importFiles.willDraw": "Οι διαφάνειες θα αντιγραφούν ακριβώς όπως φαίνονται στο αρχείο.",

@@ -47,6 +47,8 @@ export interface ImportedPresentation {
   renderData?: Uint8Array;
   /** Unsure whether this is slides or a song: ask the user. */
   needsReview?: boolean;
+  /** Names of pictures, videos and sounds the slides use that were not among the files. */
+  missing?: string[];
 }
 
 export type ImportedItem = (ImportedSong | ImportedPresentation) & {

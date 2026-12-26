@@ -242,6 +242,7 @@
   "importFiles.songOrSlides": "Canto o diapositive? Scegli come conservarlo.",
   "importFiles.unclear": "Le parti non erano chiare.",
   "importFiles.failed": "Non è stato possibile preparare le diapositive.",
+  "importFiles.missing": "Immagini o video non trovati: {list}. Trascinali qui insieme a questo file, oppure esporta un pacchetto (.probundle) da ProPresenter e trascina quello.",
   "importFiles.asSong": "Canto",
   "importFiles.asSlides": "Diapositive",
   "importFiles.willDraw": "Le diapositive saranno copiate esattamente come appaiono nel file.",

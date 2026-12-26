@@ -242,6 +242,7 @@
   "importFiles.songOrSlides": "Lied oder Folien? Wähle, wie es gespeichert wird.",
   "importFiles.unclear": "Die Teile waren nicht eindeutig.",
   "importFiles.failed": "Die Folien konnten nicht vorbereitet werden.",
+  "importFiles.missing": "Bilder oder Videos nicht gefunden: {list}. Ziehe sie zusammen mit dieser Datei hierher, oder exportiere aus ProPresenter ein Bundle (.probundle) und ziehe es hierher.",
   "importFiles.asSong": "Lied",
   "importFiles.asSlides": "Folien",
   "importFiles.willDraw": "Die Folien werden genau so übernommen, wie sie in der Datei aussehen.",
