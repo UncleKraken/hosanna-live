@@ -12,7 +12,9 @@
 
 This is test build 0.4.0-test.8. If Windows warns you, click **More info**, then **Run anyway**.
 
-*Shkarko për Windows me lidhjen e parë. Nëse Windows të paralajmëron, kliko **More info**, pastaj **Run anyway**.*
+**Do you use Keynote (`.key`) or old PowerPoint (`.ppt`) files, or OpenDocument slides (`.odp`)?** Then also install the free **[LibreOffice](https://www.libreoffice.org/download/)** on the church computer, and restart Hosanna Live. It is needed to open those files directly. Normal PowerPoint (`.pptx`), PDF and ProPresenter files work without it.
+
+*Shkarko për Windows me lidhjen e parë. Nëse Windows të paralajmëron, kliko **More info**, pastaj **Run anyway**. Për skedarët Keynote (`.key`) ose PowerPoint të vjetër (`.ppt`), instalo edhe programin falas [LibreOffice](https://www.libreoffice.org/download/) në kompjuterin e kishës dhe rihap Hosanna Live. Skedarët e zakonshëm PowerPoint (`.pptx`), PDF dhe ProPresenter punojnë pa të.*
 
 > Status: **v0.4, the first public release**. It runs a real service end to end (songs, Bible, countdowns, messages, phone and tablet control), but expect rough edges and please [report problems](https://github.com/UncleKraken/hosanna-live/issues). The apps are not code-signed yet, so Windows and macOS ask you to confirm once (see [Install](#install)).
 
@@ -74,7 +76,7 @@ This is test build 0.4.0-test.8. If Windows warns you, click **More info**, then
   | CCLI SongSelect | `.usr` or lyrics `.txt` | Songs with CCLI number, authors and copyright |
   | ChordPro | `.cho`, `.chordpro`, `.chopro`, `.crd`, `.pro` | Songs with chords |
   | EasyWorship 6/7 | `Songs.db` + `SongWords.db` together, or a schedule (`.ewsx`) | All songs |
-  | Keynote, old `.ppt`, `.odp` | the file | Exact slides when the free [LibreOffice](https://www.libreoffice.org) is installed on the church computer; otherwise Hosanna Live explains how to export to PowerPoint or PDF |
+  | Keynote, old `.ppt`, `.odp` | the file | Exact slides when the free [LibreOffice](https://www.libreoffice.org/download/) is installed on the church computer; otherwise Hosanna Live explains how to export to PowerPoint or PDF |
 
   With LibreOffice installed, an **exact copy** (each slide as a picture) can be made as well; without it, save the deck as PDF for an exact copy. Keynote, Canva and Google Slides: download as PowerPoint to keep it editable, or as PDF for an exact copy. Imported presentations appear in the library next to songs, go into the service like anything else, show on every screen, and the preacher's tablet shows each slide's speaker notes.
 
